@@ -16,8 +16,10 @@ import { MenuComandos } from "@/components/editor/MenuComandos";
 import { MenuSelecao } from "@/components/editor/MenuSelecao";
 import { CaixaDeDependencia } from "@/components/editor/vinculos/CaixaDeDependencia";
 import { criarDadosDeVinculos, type DadosDeVinculos } from "@/components/editor/vinculos/dados";
+import { ListaDePessoas } from "@/components/editor/pessoas/ListaDePessoas";
 import { SeletorDeVinculo } from "@/components/editor/vinculos/SeletorDeVinculo";
 import { idsCitados } from "@/lib/vinculos/referencias";
+import { BID } from "@/lib/editor/bid";
 import { Botao } from "@/components/ui/Botao";
 import { dataRelativa } from "@/lib/datas";
 import { hrefSeguro, type Documento } from "@/lib/editor/documento";
@@ -111,20 +113,17 @@ function useDadosAoVivo(editor: Editor | null, dados: DadosDeVinculos) {
   }, [editor, dados]);
 }
 
-const CITACAO = /^((?:tarefa|grupo):[0-9a-f-]{36}):(\d{1,4})$/i;
-
-/** "?ref=tarefa:<id>:<n>" (vindo do "Mencionada em"): rola até a citação e destaca por 2 s. */
+/** "?bid=<uuid>" (de uma notificação ou do "Mencionada em"): rola até a citação e destaca por 2 s. */
 function useRolarAteCitacao(editor: Editor | null) {
-  const ref = useSearchParams().get("ref");
+  const bid = useSearchParams().get("bid");
   useEffect(() => {
-    const achado = ref ? CITACAO.exec(ref) : null;
-    if (!editor || !achado) return;
+    if (!editor || !bid || !BID.test(bid)) return;
     let alvo: HTMLElement | undefined;
     let fim = 0;
     let tentativas = 0;
     // Os blocos aparecem logo depois do editor: tenta por até 5 s.
     const procura = window.setInterval(() => {
-      alvo = editor.view.dom.querySelectorAll<HTMLElement>(`[data-ref="${achado[1].toLowerCase()}"]`)[Number(achado[2])];
+      alvo = editor.view.dom.querySelector<HTMLElement>(`[data-bid="${bid.toLowerCase()}"]`) ?? undefined;
       if (!alvo && ++tentativas < 50) return;
       window.clearInterval(procura);
       if (!alvo) return;
@@ -133,7 +132,7 @@ function useRolarAteCitacao(editor: Editor | null) {
       fim = window.setTimeout(() => {
         delete alvo!.dataset.destaque;
         const url = new URL(window.location.href);
-        url.searchParams.delete("ref");
+        url.searchParams.delete("bid");
         window.history.replaceState(null, "", url);
       }, 2000);
     }, 100);
@@ -142,7 +141,7 @@ function useRolarAteCitacao(editor: Editor | null) {
       window.clearTimeout(fim);
       if (alvo) delete alvo.dataset.destaque;
     };
-  }, [editor, ref]);
+  }, [editor, bid]);
 }
 
 /** Painel de link logo abaixo do trecho selecionado. */
@@ -170,9 +169,10 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
   const [dependencia, setDependencia] = useState(false);
   const [canal] = useState(criarCanalDeComandos);
   const [seletor] = useState(criarCanalDeComandos);
+  const [pessoas] = useState(criarCanalDeComandos);
   const [dados] = useState(criarDadosDeVinculos);
   const [extensoes] = useState(() =>
-    criarExtensoesPagina({ abaId, canal, seletor, dados, aoPedirLink: () => setLink(true), aoRecusar: setAviso }),
+    criarExtensoesPagina({ abaId, canal, seletor, dados, pessoas, aoPedirLink: () => setLink(true), aoRecusar: setAviso }),
   );
   const editorRef = useRef<Editor | null>(null);
 
@@ -308,9 +308,11 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
           tarefa: () => abrirSeletor("tarefas"),
           grupo: () => abrirSeletor("grupos"),
           dependencia: () => setDependencia(true),
+          pessoa: () => editorRef.current?.chain().focus().insertContent("@").run(),
         }}
       />
       <SeletorDeVinculo editor={editor} canal={seletor} projetoId={projetoId} />
+      <ListaDePessoas editor={editor} canal={pessoas} contexto={`projeto=${projetoId}`} />
       {dependencia && (
         <CaixaDeDependencia
           projetoId={projetoId}

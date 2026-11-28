@@ -1,5 +1,6 @@
 // Documento do editor rico (JSON do Tiptap): tipos, texto puro e validação.
 // Sem "server-only": o navegador usa o texto puro e os tipos; o servidor usa a validação.
+import { BID, bidUnico } from "./bid";
 
 export type Marca = { type: string; attrs?: Record<string, unknown> };
 export type No = { type: string; attrs?: Record<string, unknown>; content?: No[]; marks?: Marca[]; text?: string };
@@ -11,6 +12,8 @@ const LIMITE_NOS = 5_000;
 const LIMITE_PROFUNDIDADE = 12;
 
 export type TipoAnexo = "tarefa" | "comentario";
+/** Nome atual de uma pessoa mencionada. */
+export type NomeDePessoa = (contaId: string) => string;
 const CAMINHO_ANEXO = /^(tarefa|comentario)\/([0-9a-f-]{36})\/([0-9a-f-]{36})\.webp$/i;
 export const caminhoDoAnexo = (caminho: string) => CAMINHO_ANEXO.exec(caminho);
 
@@ -24,12 +27,14 @@ export function documentoDeTexto(texto: string | null | undefined): Documento {
 }
 
 /** Texto puro do documento (busca, prévias e conferência de tamanho). Uma linha por bloco. */
-export function textoPuro(doc: Documento | null | undefined): string {
+export function textoPuro(doc: Documento | null | undefined, nome: NomeDePessoa = () => "pessoa"): string {
   const linhas: string[] = [];
   const andar = (no: No, prefixo = "") => {
     if (no.type === "text") return;
     if (no.type === "paragraph" || no.type === "heading" || no.type === "codeBlock") {
-      linhas.push(prefixo + (no.content ?? []).map((n) => (n.type === "hardBreak" ? "\n" : (n.text ?? ""))).join(""));
+      const deLinha = (n: No) =>
+        n.type === "hardBreak" ? "\n" : n.type === "pessoaMencao" ? `@${nome(String(n.attrs?.contaId ?? ""))}` : (n.text ?? "");
+      linhas.push(prefixo + (no.content ?? []).map(deLinha).join(""));
       return;
     }
     if (no.type === "horizontalRule") return;
@@ -53,7 +58,7 @@ export const estaVazio = (doc: Documento | null | undefined) => textoPuro(doc).l
 
 const BLOCOS = ["paragraph", "heading", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock", "horizontalRule", "image"];
 const BLOCOS_DE_ITEM = ["paragraph", "bulletList", "orderedList", "taskList", "blockquote", "codeBlock", "image"];
-const INLINE = ["text", "hardBreak"];
+const INLINE = ["text", "hardBreak", "pessoaMencao"];
 const FILHOS: Record<string, string[]> = {
   doc: BLOCOS,
   paragraph: INLINE,
@@ -68,6 +73,7 @@ const FILHOS: Record<string, string[]> = {
   horizontalRule: [],
   hardBreak: [],
   image: [],
+  pessoaMencao: [],
 };
 
 /** Só http, https e mailto. Qualquer outro esquema (javascript:, data:…) é descartado. */
@@ -91,7 +97,7 @@ export function srcExternoSeguro(src: unknown): string | null {
   }
 }
 
-type Contexto = { tipo: TipoAnexo; tarefaId: string; nos: number };
+type Contexto = { tipo: TipoAnexo; tarefaId: string; nos: number; bids: Set<string> };
 
 const MARCAS = ["bold", "italic", "underline", "strike", "code", "link"];
 
@@ -123,6 +129,13 @@ function limparNo(bruto: unknown, pai: string, profundidade: number, ctx: Contex
     return { type: "text", text: no.text, ...(marcas ? { marks: marcas } : {}) };
   }
   if (no.type === "hardBreak" || no.type === "horizontalRule") return { type: no.type };
+
+  if (no.type === "pessoaMencao") {
+    // Guarda só quem é; o nome vem ao vivo.
+    const conta = no.attrs?.contaId;
+    if (typeof conta !== "string" || !BID.test(conta)) return null;
+    return { type: "pessoaMencao", attrs: { contaId: conta.toLowerCase(), bid: bidUnico(no.attrs?.bid, ctx.bids) } };
+  }
 
   if (no.type === "image") {
     const alt = typeof no.attrs?.alt === "string" ? no.attrs.alt.slice(0, 200) : undefined;
@@ -179,7 +192,7 @@ function limparNo(bruto: unknown, pai: string, profundidade: number, ctx: Contex
 export function validarDocumento(bruto: unknown, tipo: TipoAnexo, tarefaId: string): { doc: Documento } | { erro: string } {
   if (typeof bruto !== "object" || bruto === null || (bruto as No).type !== "doc") return { erro: "Conteúdo inválido." };
   if (JSON.stringify(bruto).length > LIMITE_JSON) return { erro: "O conteúdo é grande demais." };
-  const ctx: Contexto = { tipo, tarefaId, nos: 0 };
+  const ctx: Contexto = { tipo, tarefaId, nos: 0, bids: new Set() };
   const filhos: No[] = [];
   for (const f of Array.isArray((bruto as No).content) ? (bruto as No).content! : []) {
     const limpo = limparNo(f, "doc", 1, ctx);

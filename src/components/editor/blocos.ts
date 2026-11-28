@@ -21,6 +21,7 @@ import {
   TbHash,
   TbUsers,
   TbBinaryTree,
+  TbAt,
 } from "react-icons/tb";
 import { criarAlternante } from "./blocos-pagina";
 import { criarColunas } from "./colunas";
@@ -39,6 +40,7 @@ export type AcoesDaTela = {
   tarefa: () => void;
   grupo: () => void;
   dependencia: () => void;
+  pessoa: () => void;
 };
 
 export type Bloco = {
@@ -78,6 +80,7 @@ export const BLOCOS_DA_PAGINA: Bloco[] = [
   { id: "tarefa", secao: "vinculo", rotulo: "Tarefa", atalho: "{", icone: TbHash, busca: "mencionar vincular bloco", transforma: false, direto: true, aplicar: (_e, a) => a?.tarefa() },
   { id: "grupo", secao: "vinculo", rotulo: "Grupo", icone: TbUsers, busca: "mencionar vincular", transforma: false, direto: true, aplicar: (_e, a) => a?.grupo() },
   { id: "dependencia", secao: "vinculo", rotulo: "Dependência", icone: TbBinaryTree, busca: "depende bloqueia ordem", transforma: false, direto: true, aplicar: (_e, a) => a?.dependencia() },
+  { id: "pessoa", secao: "vinculo", rotulo: "Mencionar pessoa", atalho: "@", icone: TbAt, busca: "marcar arroba avisar", transforma: false, direto: true, aplicar: (_e, a) => a?.pessoa() },
   { id: "imagem", secao: "midia", rotulo: "Imagem", icone: TbPhoto, busca: "foto print figura", transforma: false, direto: true, aplicar: (_e, a) => a?.imagem() },
   { id: "arquivo", secao: "midia", rotulo: "Arquivo", icone: TbPaperclip, busca: "anexo pdf docx xlsx pptx", transforma: false, direto: true, aplicar: (_e, a) => a?.arquivo() },
   { id: "cartao", secao: "midia", rotulo: "Link com prévia", icone: TbLink, busca: "cartão url youtube vídeo", transforma: false, direto: true, aplicar: (_e, a) => a?.cartao() },

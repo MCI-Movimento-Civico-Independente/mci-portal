@@ -47,7 +47,6 @@ type Opcoes = { canal: CanalDeComandos | null };
 
 /**
  * Um caractere que abre uma lista junto do cursor, no começo de um bloco ou depois de um espaço.
- * "@" fica reservado para a próxima etapa (pessoas).
  */
 function criarGatilho(nome: string, caractere: string, prefixos: string[], maximo: number) {
   const chave = new PluginKey(nome);
@@ -92,3 +91,5 @@ function criarGatilho(nome: string, caractere: string, prefixos: string[], maxim
 export const Comandos = criarGatilho("comandos", "/", [" "], 40);
 /** Seletor de tarefas e grupos "{". */
 export const Seletor = criarGatilho("seletorDeVinculo", "{", [" ", "("], 120);
+/** Lista de pessoas "@" (um "a@b.com" não abre: o "@" precisa vir depois de espaço). */
+export const Pessoas = criarGatilho("pessoas", "@", [" ", "("], 40);

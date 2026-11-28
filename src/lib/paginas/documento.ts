@@ -3,6 +3,7 @@
 import { hrefSeguro, type Documento, type Marca, type No } from "@/lib/editor/documento";
 import { PAGINA, TABELA } from "@/lib/limites";
 import { NOS_DE_REFERENCIA, referenciaDe, type Rotulo } from "@/lib/vinculos/referencias";
+import { bidUnico } from "@/lib/editor/bid";
 import { extensaoDe, nomeLimpo, type Especie } from "./arquivos-tipos";
 
 const MAX_NOS = 20_000;
@@ -15,7 +16,7 @@ const BLOCOS = [
   "table", "imagem", "arquivo", "cartaoLink", "tarefaBloco", "grupoBloco",
 ];
 /** O que cabe numa linha de texto (as menções de tarefa e grupo são parte da frase). */
-const NA_LINHA = ["text", "hardBreak", "tarefaMencao", "grupoMencao"];
+const NA_LINHA = ["text", "hardBreak", "tarefaMencao", "grupoMencao", "pessoaMencao"];
 const NA_CELULA = ["paragraph", "bulletList", "orderedList", "taskList"];
 const FILHOS: Record<string, string[]> = {
   // Colunas só no primeiro nível: assim nunca há colunas dentro de colunas.
@@ -36,6 +37,7 @@ const FILHOS: Record<string, string[]> = {
   tarefaMencao: [],
   grupoBloco: [],
   grupoMencao: [],
+  pessoaMencao: [],
   bulletList: ["listItem"],
   orderedList: ["listItem"],
   taskList: ["taskItem"],
@@ -53,7 +55,7 @@ const MARCAS = ["bold", "italic", "underline", "strike", "code", "link", "highli
 class Recusado extends Error {}
 
 export type AnexoCitado = { id: string; especie: Especie };
-type Contexto = { nos: number; anexos: AnexoCitado[]; imagens: number };
+type Contexto = { nos: number; anexos: AnexoCitado[]; imagens: number; bids: Set<string> };
 
 const texto = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 const inteiro = (v: unknown, min: number, max: number, padrao: number) =>
@@ -194,7 +196,12 @@ function limparNo(bruto: unknown, pai: string, profundidade: number, ctx: Contex
       const atributo = NOS_DE_REFERENCIA[no.type].atributo;
       const id = no.attrs?.[atributo];
       if (typeof id !== "string" || !UUID.test(id)) throw new Recusado();
-      return { type: no.type, attrs: { [atributo]: id.toLowerCase() } };
+      return { type: no.type, attrs: { [atributo]: id.toLowerCase(), bid: bidUnico(no.attrs?.bid, ctx.bids) } };
+    }
+    case "pessoaMencao": {
+      const conta = no.attrs?.contaId;
+      if (typeof conta !== "string" || !UUID.test(conta)) throw new Recusado();
+      return { type: "pessoaMencao", attrs: { contaId: conta.toLowerCase(), bid: bidUnico(no.attrs?.bid, ctx.bids) } };
     }
     default:
       throw new Recusado();
@@ -211,7 +218,7 @@ export function validarPagina(bruto: unknown): { doc: Documento; anexos: AnexoCi
   }
   if (bytes(bruto) > PAGINA.conteudoMaxBytes) return { erro: GRANDE, grande: true };
   try {
-    const ctx: Contexto = { nos: 0, anexos: [], imagens: 0 };
+    const ctx: Contexto = { nos: 0, anexos: [], imagens: 0, bids: new Set() };
     const filhos = (bruto as No).content!.map((f) => limparNo(f, "doc", 1, ctx));
     const doc: Documento = { type: "doc", content: filhos.length ? filhos : [{ type: "paragraph" }] };
     // A limpeza acrescenta atributos aos links: confere de novo.
@@ -227,6 +234,7 @@ export function validarPagina(bruto: unknown): { doc: Documento; anexos: AnexoCi
 export function textoPagina(doc: Documento | null | undefined, rotulo: Rotulo = () => ""): string {
   const linhas: string[] = [];
   const deLinha = (n: No) => {
+    if (n.type === "pessoaMencao") return `@${rotulo("pessoa", String(n.attrs?.contaId ?? ""))}`;
     const r = referenciaDe(n);
     return r ? rotulo(r.tipo, r.id) : n.type === "hardBreak" ? "\n" : (n.text ?? "");
   };

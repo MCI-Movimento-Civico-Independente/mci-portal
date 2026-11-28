@@ -3,7 +3,7 @@
 import { mergeAttributes, Node, type Editor } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type NodeViewProps } from "@tiptap/react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { TbArrowUpRight, TbLock, TbTrash } from "react-icons/tb";
 import { atualizarCampoAction } from "@/app/org/tarefas/acoes";
 import { comConfirmacao } from "@/components/org/confirmacao";
@@ -21,11 +21,12 @@ import {
   type GrupoVinculo,
   type TarefaVinculo,
 } from "@/lib/vinculos/tipos";
+import { CartaoFlutuante } from "../CartaoFlutuante";
 import type { DadosDeVinculos } from "./dados";
 
 /*
  * Blocos e menções de tarefas e grupos. No documento fica só o id; o resto vem ao vivo do
- * quadro (dados.ts). Cada um marca `data-ref` para o "Mencionada em" conseguir rolar até ele.
+ * quadro (dados.ts). Cada um marca `data-bid` para um link conseguir rolar até ele.
  */
 
 export type OpcoesDeVinculo = { dados: DadosDeVinculos | null };
@@ -167,11 +168,10 @@ function TarefaBlocoView(props: NodeViewProps) {
   });
   const dados = (props.extension.options as OpcoesDeVinculo).dados!;
   const estado = useSyncExternalStore(dados.assinar, dados.ler, dados.ler);
-  const referencia = `tarefa:${id}`;
 
   if (s.tipo !== "ok") {
     return (
-      <NodeViewWrapper className="my-2" contentEditable={false} data-ref={referencia}>
+      <NodeViewWrapper className="my-2" contentEditable={false} data-bid={props.node.attrs.bid}>
         {s.tipo === "carregando" ? (
           <Aviso carregando texto={estado.falhou ? "Não deu para carregar a tarefa." : "Carregando a tarefa…"} />
         ) : s.tipo === "removido" ? (
@@ -214,7 +214,7 @@ function TarefaBlocoView(props: NodeViewProps) {
     );
 
   return (
-    <NodeViewWrapper className="my-2" contentEditable={false} data-ref={referencia}>
+    <NodeViewWrapper className="my-2" contentEditable={false} data-bid={props.node.attrs.bid}>
       {libera && (
         <div aria-label="A tarefa de cima libera esta" className="-mt-2 ml-5 flex h-9 items-center border-l-2 border-inverso">
           <span className="rotulo ml-2 border border-borda bg-menu px-1.5 py-0.5 text-[10px]">Libera a próxima</span>
@@ -269,30 +269,10 @@ function TarefaBlocoView(props: NodeViewProps) {
 function TarefaMencaoView(props: NodeViewProps) {
   const id = props.node.attrs.tarefaId as string;
   const s = useVinculo<TarefaVinculo>(props, "tarefas", id);
-  const idCartao = useId();
-  const etiqueta = useRef<HTMLButtonElement>(null);
-  const cartao = useRef<HTMLSpanElement>(null);
-  const fechar = useRef(0);
-  const referencia = `tarefa:${id}`;
-  useEffect(() => () => window.clearTimeout(fechar.current), []);
-
-  const abrir = () => {
-    window.clearTimeout(fechar.current);
-    const c = cartao.current;
-    const r = etiqueta.current?.getBoundingClientRect();
-    if (!c || !r || c.matches(":popover-open")) return;
-    c.showPopover();
-    c.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - c.offsetWidth - 8))}px`;
-    c.style.top = `${r.bottom + 6 + c.offsetHeight > window.innerHeight ? Math.max(8, r.top - c.offsetHeight - 6) : r.bottom + 6}px`;
-  };
-  const agendarFechar = () => {
-    window.clearTimeout(fechar.current);
-    fechar.current = window.setTimeout(() => cartao.current?.matches(":popover-open") && cartao.current.hidePopover(), 180);
-  };
 
   if (s.tipo !== "ok") {
     return (
-      <NodeViewWrapper as="span" data-ref={referencia} contentEditable={false}>
+      <NodeViewWrapper as="span" data-bid={props.node.attrs.bid} contentEditable={false}>
         <span className="border border-dashed border-borda-forte px-1.5 text-[0.9em] text-suave">
           {s.tipo === "carregando" ? "tarefa…" : s.tipo === "removido" ? "Tarefa removida" : "Tarefa sem acesso"}
         </span>
@@ -301,31 +281,16 @@ function TarefaMencaoView(props: NodeViewProps) {
   }
   const t = s.valor;
   return (
-    <NodeViewWrapper as="span" data-ref={referencia} contentEditable={false}>
-      <button
-        ref={etiqueta}
-        type="button"
-        aria-describedby={idCartao}
-        onPointerEnter={(e) => e.pointerType === "mouse" && abrir()}
-        onPointerLeave={(e) => e.pointerType === "mouse" && agendarFechar()}
-        onFocus={abrir}
-        onBlur={agendarFechar}
-        onClick={abrir}
+    <NodeViewWrapper as="span" data-bid={props.node.attrs.bid} contentEditable={false}>
+      <CartaoFlutuante
         className={`inline-flex max-w-full items-baseline gap-1.5 border bg-menu px-1.5 align-baseline text-[0.9em] hover:border-texto ${props.selected ? "border-marca-texto outline-2 outline-marca-texto" : "border-borda"}`}
-      >
-        <span aria-label={rotuloDoStatus(t.status)} className={`size-2.5 shrink-0 self-center ${COR_DO_STATUS[t.status]}`} />
-        <span className="font-mono text-[0.85em] text-suave">{codigo(t.numero)}</span>
-        <span className="max-w-[16rem] truncate font-bold">{t.titulo}</span>
-      </button>
-      <span
-        ref={cartao}
-        id={idCartao}
-        popover="manual"
-        onPointerEnter={() => window.clearTimeout(fechar.current)}
-        onPointerLeave={agendarFechar}
-        onFocus={() => window.clearTimeout(fechar.current)}
-        onBlur={agendarFechar}
-        className="fixed m-0 w-80 max-w-[calc(100vw-1rem)] border border-texto bg-menu p-4 text-left text-sm text-texto"
+        etiqueta={
+          <>
+            <span aria-label={rotuloDoStatus(t.status)} className={`size-2.5 shrink-0 self-center ${COR_DO_STATUS[t.status]}`} />
+            <span className="font-mono text-[0.85em] text-suave">{codigo(t.numero)}</span>
+            <span className="max-w-[16rem] truncate font-bold">{t.titulo}</span>
+          </>
+        }
       >
         <span className="flex items-start justify-between gap-3">
           <span className="rotulo text-[10px] text-suave">
@@ -357,7 +322,7 @@ function TarefaMencaoView(props: NodeViewProps) {
           Abrir no quadro principal
           <TbArrowUpRight size={15} aria-hidden="true" />
         </Link>
-      </span>
+      </CartaoFlutuante>
     </NodeViewWrapper>
   );
 }
@@ -367,10 +332,9 @@ function TarefaMencaoView(props: NodeViewProps) {
 function GrupoBlocoView(props: NodeViewProps) {
   const id = props.node.attrs.grupoId as string;
   const s = useVinculo<GrupoVinculo>(props, "grupos", id);
-  const referencia = `grupo:${id}`;
   if (s.tipo !== "ok") {
     return (
-      <NodeViewWrapper className="my-2" contentEditable={false} data-ref={referencia}>
+      <NodeViewWrapper className="my-2" contentEditable={false} data-bid={props.node.attrs.bid}>
         {s.tipo === "carregando" ? (
           <Aviso carregando texto="Carregando o grupo…" />
         ) : s.tipo === "removido" ? (
@@ -385,7 +349,7 @@ function GrupoBlocoView(props: NodeViewProps) {
   const total = Object.values(g.contagem).reduce((a, b) => a + b, 0);
   const pct = total ? Math.round((g.contagem.concluida / total) * 100) : 0;
   return (
-    <NodeViewWrapper className="my-2" contentEditable={false} data-ref={referencia}>
+    <NodeViewWrapper className="my-2" contentEditable={false} data-bid={props.node.attrs.bid}>
       <div className={`border bg-menu p-3 ${props.selected ? "border-marca-texto outline-2 outline-marca-texto" : "border-borda"}`}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span aria-hidden="true" className="size-3.5 shrink-0" style={{ background: g.cor }} />
@@ -420,7 +384,7 @@ function GrupoMencaoView(props: NodeViewProps) {
   const id = props.node.attrs.grupoId as string;
   const s = useVinculo<GrupoVinculo>(props, "grupos", id);
   return (
-    <NodeViewWrapper as="span" data-ref={`grupo:${id}`} contentEditable={false}>
+    <NodeViewWrapper as="span" data-bid={props.node.attrs.bid} contentEditable={false}>
       {s.tipo === "ok" ? (
         <Link
           href={linkDoGrupo(s.valor)}
@@ -450,6 +414,11 @@ function no(nome: string, atributo: "tarefaId" | "grupoId", linha: boolean, Visa
     atom: true,
     addOptions: () => ({ dados: null }),
     addAttributes: () => ({
+      bid: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute("data-bid"),
+        renderHTML: (attrs: Record<string, unknown>) => (attrs.bid ? { "data-bid": attrs.bid as string } : {}),
+      },
       [atributo]: {
         default: null,
         parseHTML: (el: HTMLElement) => el.getAttribute(marca),

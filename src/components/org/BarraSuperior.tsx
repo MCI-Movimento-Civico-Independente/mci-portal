@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { TbBell, TbPlus, TbSearch } from "react-icons/tb";
+import { TbPlus, TbSearch } from "react-icons/tb";
 import { MenuAvatar } from "@/components/MenuAvatar";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { Sininho } from "./Sininho";
 import { Botao } from "@/components/ui/Botao";
 import { Logo } from "@/components/ui/Logo";
 import type { Sessao } from "@/lib/auth/sessao";
@@ -28,6 +29,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
           <button type="button" aria-label="Buscar" className="flex size-11 items-center justify-center hover:text-ouro">
             <TbSearch size={20} aria-hidden="true" />
           </button>
+          <Sininho className="hover:text-ouro" />
           {menu}
         </div>
       </header>
@@ -49,14 +51,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
             <TbPlus size={17} aria-hidden="true" />
             Nova tarefa
           </Botao>
-          <button
-            type="button"
-            aria-label="Notificações"
-            className="relative flex size-11 items-center justify-center border-2 border-borda-forte bg-superficie hover:border-texto"
-          >
-            <TbBell size={19} aria-hidden="true" />
-            <span aria-hidden="true" className="absolute right-2 top-2 size-2 rounded-full bg-marca" />
-          </button>
+          <Sininho className="border-2 border-borda-forte bg-superficie hover:border-texto" />
           <ThemeToggle />
           <div className="flex items-center gap-3">
             {menu}

@@ -110,7 +110,7 @@ export function VinculosDaTarefa({ tarefaId, projetoId, versao }: { tarefaId: st
             {dados.mencoes.map((m) => (
               <li key={`${m.abaId}-${m.blocoId}`}>
                 <Link
-                  href={`/org/projetos/${m.projetoId}/${m.abaId}?ref=tarefa:${tarefaId}:${m.blocoId}`}
+                  href={`/org/projetos/${m.projetoId}/${m.abaId}?bid=${m.blocoId}`}
                   className="flex items-center gap-3 border border-borda bg-menu p-3 hover:border-texto"
                 >
                   <TbFile size={17} aria-hidden="true" className="shrink-0" />

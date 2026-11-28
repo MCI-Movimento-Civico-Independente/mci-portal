@@ -39,12 +39,12 @@ function Aba({ href, ativa, children }: { href: string; ativa: boolean; children
 export default async function TarefasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string; quem?: string; tarefa?: string; nova?: string; comite?: string; projeto?: string }>;
+  searchParams: Promise<{ vista?: string; quem?: string; tarefa?: string; nova?: string; comite?: string; projeto?: string; pessoa?: string }>;
 }) {
   const sessao = await getSessao();
   if (!sessao) redirect("/login?next=/org/tarefas");
 
-  const { vista, quem, tarefa: tarefaId, comite: comiteParam, projeto: projetoParam } = await searchParams;
+  const { vista, quem, tarefa: tarefaId, comite: comiteParam, projeto: projetoParam, pessoa: pessoaParam } = await searchParams;
   const quadro = vista === "quadro";
   const todas = quem === "todas";
 
@@ -59,10 +59,13 @@ export default async function TarefasPage({
   // Só aceita filtros que existem de verdade.
   const comite = comites.find((c) => c.slug === comiteParam)?.slug;
   const projeto = projetos.find((p) => p.id === projetoParam)?.id;
+  // "Ver tarefas desta pessoa" (cartão da menção).
+  const pessoa = membros.find((m) => m.id === pessoaParam);
 
   // Query que a janela da tarefa conserva ao abrir e ao fechar.
-  const montarQs = (v: boolean, t: boolean) =>
+  const montarQs = (v: boolean, t: boolean, comPessoa = true) =>
     new URLSearchParams({
+      ...(pessoa && comPessoa ? { pessoa: pessoa.id } : {}),
       ...(v ? { vista: "quadro" } : {}),
       ...(t ? { quem: "todas" } : {}),
       ...(comite ? { comite } : {}),
@@ -72,13 +75,13 @@ export default async function TarefasPage({
   const base = `/org/tarefas${qs ? `?${qs}` : ""}`;
   const semFiltrosQs = new URLSearchParams({ ...(quadro ? { vista: "quadro" } : {}), ...(todas ? { quem: "todas" } : {}) }).toString();
   const semFiltros = `/org/tarefas${semFiltrosQs ? `?${semFiltrosQs}` : ""}`;
-  const href = (v: boolean, t: boolean) => {
-    const p = montarQs(v, t);
+  const href = (v: boolean, t: boolean, comPessoa = true) => {
+    const p = montarQs(v, t, comPessoa);
     return `/org/tarefas${p ? `?${p}` : ""}`;
   };
 
   const [tarefas, aberta] = await Promise.all([
-    listarTarefas({ executorId: todas ? undefined : sessao.conta.id, comite, projetoId: projeto }),
+    listarTarefas({ executorId: pessoa?.id ?? (todas ? undefined : sessao.conta.id), comite, projetoId: projeto }),
     tarefaId && UUID.test(tarefaId) ? tarefaPorId(tarefaId) : Promise.resolve(null),
   ]);
   if (tarefaId && !aberta) notFound();
@@ -92,7 +95,7 @@ export default async function TarefasPage({
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-titulo font-black uppercase tracking-tight text-3xl md:text-4xl">
-          {todas ? "Todas as tarefas" : "Minhas tarefas"}
+          {pessoa ? `Tarefas de ${pessoa.nome?.trim() || "membro"}` : todas ? "Todas as tarefas" : "Minhas tarefas"}
         </h1>
         <Botao href={novaTarefaHref} local>
           <TbPlus size={16} aria-hidden="true" />
@@ -102,10 +105,10 @@ export default async function TarefasPage({
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <nav aria-label="Quem" className="flex gap-2">
-          <Aba href={href(quadro, false)} ativa={!todas}>
+          <Aba href={href(quadro, false, false)} ativa={!todas && !pessoa}>
             Minhas
           </Aba>
-          <Aba href={href(quadro, true)} ativa={todas}>
+          <Aba href={href(quadro, true, false)} ativa={todas && !pessoa}>
             Todas
           </Aba>
         </nav>
@@ -122,6 +125,7 @@ export default async function TarefasPage({
       <form method="get" action="/org/tarefas" className="flex flex-wrap items-end gap-3">
         {quadro && <input type="hidden" name="vista" value="quadro" />}
         {todas && <input type="hidden" name="quem" value="todas" />}
+        {pessoa && <input type="hidden" name="pessoa" value={pessoa.id} />}
         <label className="flex flex-col gap-1 text-xs font-bold">
           Comitê
           <select name="comite" defaultValue={comite ?? ""} className="min-h-11 w-64 max-w-full rounded-lg border border-borda bg-superficie px-2 text-sm font-medium hover:border-borda-forte">

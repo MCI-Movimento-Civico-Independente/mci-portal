@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Prioridade, StatusTarefa } from "./tarefas-campos";
+import { aoAtribuir, aoConcluir } from "./notificacoes/eventos";
 import { bloqueiosAbertos } from "./vinculos/dependencias";
 import { premiarConclusao, type PremioXp, type TarefaConcluida } from "./xp";
 
@@ -229,7 +230,9 @@ export async function criarTarefa(criadoPor: string, dados: NovaTarefa): Promise
     .select("id")
     .single();
   if (error) throw error;
-  return data.id as string;
+  const id = data.id as string;
+  if (dados.responsavel_id) await aoAtribuir(id, [dados.responsavel_id], criadoPor);
+  return id;
 }
 
 export type Alteracao = Partial<
@@ -252,8 +255,9 @@ export type Alteracao = Partial<
 >;
 
 /**
- * Aplica a alteração. Mudar o status também ajusta concluida_em, e passar para "concluída" registra
- * o XP (por `autorId`, quem fez a mudança). Devolve null se a tarefa não existe.
+ * Aplica a alteração. Mudar o status também ajusta concluida_em; passar para "concluída" registra
+ * o XP e avisa quem pediu e quem ficou liberado; executor novo é avisado. `autorId` é quem fez a
+ * mudança. Devolve null se a tarefa não existe.
  */
 export async function atualizarTarefa(id: string, alteracao: Alteracao, autorId: string): Promise<{ premios: PremioXp[] } | null> {
   const db = createAdminClient();
@@ -267,8 +271,19 @@ export async function atualizarTarefa(id: string, alteracao: Alteracao, autorId:
       .neq("status", "concluida")
       .select("id, pai_id, projeto_id, prazo, criado_por, responsavel_id, executores_extra");
     if (error) throw error;
-    if (data?.length) return { premios: await premiarConclusao(data[0] as TarefaConcluida, autorId) };
+    if (data?.length) {
+      const premios = await premiarConclusao(data[0] as TarefaConcluida, autorId);
+      await aoConcluir(id, autorId);
+      return { premios };
+    }
     // Já estava concluída (ou não existe): aplica abaixo sem mexer em concluida_em.
+  }
+  // Quem já era executor antes, para avisar só quem entrou.
+  let antes: string[] | null = null;
+  if ("responsavel_id" in alteracao || "executores_extra" in alteracao) {
+    const r = await db.from("tarefas").select("responsavel_id, executores_extra").eq("id", id).maybeSingle();
+    if (r.error) throw r.error;
+    antes = r.data ? executoresDe(r.data as Executores) : null;
   }
   const { data, error } = await db
     .from("tarefas")
@@ -278,10 +293,18 @@ export async function atualizarTarefa(id: string, alteracao: Alteracao, autorId:
       ...(alteracao.status && alteracao.status !== "concluida" ? { concluida_em: null } : {}),
     })
     .eq("id", id)
-    .select("id");
+    .select("id, responsavel_id, executores_extra");
   if (error) throw error;
-  return data?.length ? { premios: [] } : null;
+  if (!data?.length) return null;
+  if (antes) {
+    const novos = executoresDe(data[0] as Executores).filter((i) => !antes.includes(i));
+    if (novos.length) await aoAtribuir(id, novos, autorId);
+  }
+  return { premios: [] };
 }
+
+type Executores = { responsavel_id: string | null; executores_extra: string[] | null };
+const executoresDe = (t: Executores) => [t.responsavel_id, ...(t.executores_extra ?? [])].filter((i): i is string => !!i);
 
 /** Apaga a tarefa e, por cascata no banco, as subtarefas dela. */
 export async function excluirTarefa(id: string): Promise<void> {

@@ -5,6 +5,9 @@ import { redirect } from "next/navigation";
 import { criarComentario, editarComentario, excluirComentario, listarComentarios, listarHistorico, niveisDosAutores, registrarEvento, type Evento } from "@/lib/atividade";
 import { assinarDocumento } from "@/lib/editor/anexos";
 import { documentoDeTexto, estaVazio, textoPuro, validarDocumento, type Documento } from "@/lib/editor/documento";
+import { mencoesDePessoas } from "@/lib/editor/bid";
+import { aoMencionar } from "@/lib/notificacoes/eventos";
+import { nomesDasContas, saoDaOrg } from "@/lib/pessoas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSessao } from "@/lib/auth/sessao";
 import { dataRelativa, dataValida, formatarDataCurta, formatarDataHora } from "@/lib/datas";
@@ -241,7 +244,8 @@ export async function criarTarefaAction(_anterior: EstadoForm, form: FormData): 
   const v = validarDocumento(bruto, "tarefa", tarefaId);
   if ("erro" in v) return { erro: v.erro };
   if (estaVazio(v.doc)) return { erro: "Escreva a descrição da tarefa." };
-  const descricao = textoPuro(v.doc) || "(imagem)";
+  if (!(await mencoesValidas(v.doc, null))) return { erro: PESSOA_INVALIDA };
+  const descricao = (await textoComNomes(v.doc)) || "(imagem)";
   if (lido.data_inicio && lido.prazo && lido.data_inicio > lido.prazo) return { erro: ERRO_PERIODO };
 
   // O grupo precisa ser do projeto escolhido.
@@ -290,6 +294,7 @@ export async function criarTarefaAction(_anterior: EstadoForm, form: FormData): 
     return { erro: "Algo deu errado. Tente de novo em alguns minutos." };
   }
   await registrarEvento({ tarefa_id: id, autor_id: sessao.conta.id, tipo: "criada" });
+  await aoMencionar(v.doc, null, { tipo: "descricao", tarefaId: id }, sessao.conta.id, descricao);
   revalidatePath("/org", "layout");
   // Volta para a página de onde veio (lista de tarefas ou página do projeto), com a tarefa aberta.
   const retorno = texto(form.get("retorno"));
@@ -307,10 +312,16 @@ export async function salvarDescricaoRicaAction(id: string, bruto: unknown): Pro
 
   const v = validarDocumento(bruto, "tarefa", id);
   if ("erro" in v) return { erro: v.erro };
-  const texto = textoPuro(v.doc);
   if (estaVazio(v.doc)) return { erro: "A descrição não pode ficar vazia." };
+  let texto = "";
+  let antigo: Documento | null = null;
 
   try {
+    const antes = await createAdminClient().from("tarefas").select("descricao_doc").eq("id", id).maybeSingle();
+    if (antes.error) throw antes.error;
+    antigo = (antes.data?.descricao_doc as Documento | null) ?? null;
+    if (!(await mencoesValidas(v.doc, antigo))) return { erro: PESSOA_INVALIDA };
+    texto = await textoComNomes(v.doc);
     const { error } = await createAdminClient()
       .from("tarefas")
       .update({ descricao: texto || "(imagem)", descricao_doc: v.doc, atualizado_em: new Date().toISOString() })
@@ -323,6 +334,7 @@ export async function salvarDescricaoRicaAction(id: string, bruto: unknown): Pro
   if ((atual.descricao ?? "") !== texto) {
     await registrarEvento({ tarefa_id: id, autor_id: sessao.conta.id, tipo: "descricao" });
   }
+  await aoMencionar(v.doc, antigo, { tipo: "descricao", tarefaId: id }, sessao.conta.id, texto);
   revalidatePath("/org", "layout");
   return {};
 }
@@ -404,9 +416,17 @@ export async function excluirTarefaAction(id: string): Promise<void> {
   redirect(atual?.pai_id ? `/org/tarefas?tarefa=${atual.pai_id}` : "/org/tarefas");
 }
 
-function textoDoComentario(doc: Documento) {
-  return textoPuro(doc) || "(imagem)";
+/** Texto puro com os nomes das pessoas mencionadas. */
+async function textoComNomes(doc: Documento) {
+  return textoPuro(doc, await nomesDasContas([...new Set(mencoesDePessoas(doc).map((m) => m.contaId))]));
 }
+
+/** Menções novas precisam ser de pessoas da organização. */
+function mencoesValidas(doc: Documento, antigo: Documento | null) {
+  const antigas = new Set(mencoesDePessoas(antigo).map((m) => m.contaId));
+  return saoDaOrg([...new Set(mencoesDePessoas(doc).map((m) => m.contaId))].filter((i) => !antigas.has(i)));
+}
+const PESSOA_INVALIDA = "Uma das pessoas mencionadas não faz parte da organização.";
 
 export async function comentarAction(tarefaId: string, bruto: unknown): Promise<EstadoForm> {
   const sessao = await exigirOrg();
@@ -417,7 +437,8 @@ export async function comentarAction(tarefaId: string, bruto: unknown): Promise<
   if (!(await tarefaPorId(tarefaId))) return { erro: "Tarefa não encontrada." };
 
   try {
-    await criarComentario(tarefaId, sessao.conta.id, v.doc, textoDoComentario(v.doc));
+    if (!(await mencoesValidas(v.doc, null))) return { erro: PESSOA_INVALIDA };
+    await criarComentario(tarefaId, sessao.conta.id, v.doc, (await textoComNomes(v.doc)) || "(imagem)");
   } catch (erro) {
     console.error("Falha ao comentar:", erro);
     return { erro: "Algo deu errado. Tente de novo em alguns minutos." };
@@ -434,7 +455,9 @@ export async function editarComentarioAction(id: string, tarefaId: string, bruto
   if ("erro" in v) return { erro: v.erro };
   if (estaVazio(v.doc)) return { erro: "O comentário não pode ficar vazio." };
   try {
-    if (!(await editarComentario(id, sessao.conta.id, v.doc, textoDoComentario(v.doc)))) {
+    const { data: antigo } = await createAdminClient().from("tarefa_comentarios").select("conteudo").eq("id", id).maybeSingle();
+    if (!(await mencoesValidas(v.doc, (antigo?.conteudo as Documento | null) ?? null))) return { erro: PESSOA_INVALIDA };
+    if (!(await editarComentario(id, sessao.conta.id, v.doc, (await textoComNomes(v.doc)) || "(imagem)"))) {
       return { erro: "Só o autor pode editar este comentário." };
     }
   } catch (erro) {

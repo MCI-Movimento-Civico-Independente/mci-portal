@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Documento } from "@/lib/editor/documento";
+import { aoComentar, aoMencionar } from "@/lib/notificacoes/eventos";
 import type { Pessoa } from "@/lib/tarefas";
 
 export type Comentario = {
@@ -66,23 +67,34 @@ export async function listarHistorico(tarefaId: string): Promise<Evento[]> {
 }
 
 export async function criarComentario(tarefaId: string, autorId: string, conteudo: Documento, texto: string) {
-  const { error } = await createAdminClient()
+  const { data, error } = await createAdminClient()
     .from("tarefa_comentarios")
-    .insert({ tarefa_id: tarefaId, autor_id: autorId, conteudo, texto });
+    .insert({ tarefa_id: tarefaId, autor_id: autorId, conteudo, texto })
+    .select("id")
+    .single();
   if (error) throw error;
+  const comentarioId = data.id as string;
+  const onde = { tipo: "comentario" as const, tarefaId, comentarioId };
+  const mencionados = await aoMencionar(conteudo, null, onde, autorId, texto);
+  await aoComentar(tarefaId, comentarioId, autorId, texto, mencionados);
 }
 
 /** Só o autor edita o próprio comentário. */
 export async function editarComentario(id: string, contaId: string, conteudo: Documento, texto: string): Promise<boolean> {
+  const antes = await createAdminClient().from("tarefa_comentarios").select("conteudo").eq("id", id).maybeSingle();
+  if (antes.error) throw antes.error;
   const { data, error } = await createAdminClient()
     .from("tarefa_comentarios")
     .update({ conteudo, texto, editado_em: new Date().toISOString() })
     .eq("id", id)
     .eq("autor_id", contaId)
     .is("excluido_em", null)
-    .select("id");
+    .select("id, tarefa_id");
   if (error) throw error;
-  return (data?.length ?? 0) > 0;
+  if (!data?.length) return false;
+  const onde = { tipo: "comentario" as const, tarefaId: data[0].tarefa_id as string, comentarioId: id };
+  await aoMencionar(conteudo, (antes.data?.conteudo as Documento | null) ?? null, onde, contaId, texto);
+  return true;
 }
 
 /** Exclusão lógica (excluido_em). O autor apaga o próprio; a coordenação (admin) apaga qualquer um. */

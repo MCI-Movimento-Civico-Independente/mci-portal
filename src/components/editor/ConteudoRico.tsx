@@ -3,6 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { hrefSeguro, srcExternoSeguro, type Documento, type No } from "@/lib/editor/documento";
 import { Lightbox } from "./Lightbox";
+import { PessoaChip } from "./pessoas/PessoaChip";
 
 /**
  * Exibe o conteúdo do editor sem carregar o editor: lê o JSON direto e monta o HTML.
@@ -31,6 +32,13 @@ function Imagem({ no }: { no: No }) {
 
 function inline(no: No, i: number): ReactNode {
   if (no.type === "hardBreak") return <br key={i} />;
+  if (no.type === "pessoaMencao" && typeof no.attrs?.contaId === "string") {
+    return (
+      <span key={i} data-bid={typeof no.attrs.bid === "string" ? no.attrs.bid : undefined}>
+        <PessoaChip contaId={no.attrs.contaId} />
+      </span>
+    );
+  }
   if (no.type !== "text" || !no.text) return null;
   let conteudo: ReactNode = no.text;
   for (const marca of no.marks ?? []) {

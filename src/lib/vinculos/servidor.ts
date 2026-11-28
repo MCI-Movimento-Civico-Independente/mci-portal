@@ -1,6 +1,8 @@
 import "server-only";
 import { podeVerProjeto, type Quem } from "@/lib/auth/projetos";
 import type { Documento } from "@/lib/editor/documento";
+import { mencoesDePessoas } from "@/lib/editor/bid";
+import { nomesDasContas, saoDaOrg } from "@/lib/pessoas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { extrairReferencias, idsCitados, type Referencia, type Rotulo } from "./referencias";
 import { codigo, temAcesso, type GrupoVinculo, type TarefaVinculo, type TipoRef, type Vinculos } from "./tipos";
@@ -28,15 +30,21 @@ export async function citacoesValidas(novo: Documento, antigo: Documento | null,
   const antes = idsCitados(antigo);
   const tarefas = [...agora.tarefa].filter((id) => !antes.tarefa.has(id));
   const grupos = [...agora.grupo].filter((id) => !antes.grupo.has(id));
-  const v = await buscarVinculos(tarefas, grupos, quem);
-  return tarefas.every((id) => temAcesso(v.tarefas[id])) && grupos.every((id) => temAcesso(v.grupos[id]));
+  const antigas = new Set(mencoesDePessoas(antigo).map((m) => m.contaId));
+  const pessoas = [...new Set(mencoesDePessoas(novo).map((m) => m.contaId))].filter((id) => !antigas.has(id));
+  const [v, daOrg] = await Promise.all([buscarVinculos(tarefas, grupos, quem), saoDaOrg(pessoas)]);
+  return daOrg && tarefas.every((id) => temAcesso(v.tarefas[id])) && grupos.every((id) => temAcesso(v.grupos[id]));
 }
 
 /** Nomes para o texto de busca e para os trechos do "Mencionada em". */
 export async function rotulosDe(doc: Documento, quem: Quem) {
   const ids = idsCitados(doc);
-  const v = await buscarVinculos([...ids.tarefa], [...ids.grupo], quem);
-  return (tipo: TipoRef, id: string) => {
+  const [v, nome] = await Promise.all([
+    buscarVinculos([...ids.tarefa], [...ids.grupo], quem),
+    nomesDasContas([...new Set(mencoesDePessoas(doc).map((m) => m.contaId))]),
+  ]);
+  return (tipo: TipoRef | "pessoa", id: string) => {
+    if (tipo === "pessoa") return nome(id);
     if (tipo === "grupo") {
       const g = v.grupos[id];
       return temAcesso(g) ? g.nome : "grupo removido";
@@ -88,5 +96,5 @@ export async function mencoesDe(tipo: TipoRef, refId: string, quem: Quem): Promi
   return (data as unknown as Linha[])
     .filter((l) => !l.aba.excluido_em && podeVerProjeto(quem, l.aba.projeto_id))
     .map((l) => ({ projetoId: l.aba.projeto_id, abaId: l.aba.id, pagina: l.aba.titulo, blocoId: l.bloco_id, trecho: l.trecho }))
-    .sort((a, b) => a.pagina.localeCompare(b.pagina, "pt-BR") || Number(a.blocoId) - Number(b.blocoId));
+    .sort((a, b) => a.pagina.localeCompare(b.pagina, "pt-BR"));
 }

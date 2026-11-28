@@ -29,7 +29,9 @@ import {
 import { LIMITE_CARACTERES, type TipoAnexo } from "@/lib/editor/documento";
 import { AtalhoAlternante, Divisor, FraseDestaque } from "./blocos-pagina";
 import { Coluna, Colunas, DocumentoPagina } from "./colunas";
-import { Comandos, Seletor, type CanalDeComandos } from "./comandos";
+import { Bids } from "./bids";
+import { Comandos, Pessoas, Seletor, type CanalDeComandos } from "./comandos";
+import { PessoaMencao } from "./pessoas/no";
 import type { DadosDeVinculos } from "./vinculos/dados";
 import { GrupoBloco, GrupoMencao, TarefaBloco, TarefaMencao } from "./vinculos/nos";
 import { LimitesDaPagina } from "./limites-editor";
@@ -48,6 +50,8 @@ export type OpcoesExtensoes = {
   tarefaId: string;
   /** Ctrl/Cmd+K: abre o painel de link. */
   aoPedirLink: () => void;
+  /** Canal da lista "@" de pessoas. */
+  pessoas: CanalDeComandos;
 };
 
 /** Uma célula de tabela só leva texto e listas. */
@@ -58,7 +62,10 @@ function criarBasico({
   starter,
   placeholder,
   aoPedirLink,
+  pessoas,
 }: {
+  /** Canal da lista "@". */
+  pessoas: CanalDeComandos;
   starter: Partial<StarterKitOptions>;
   placeholder: Partial<PlaceholderOptions>;
   aoPedirLink: () => void;
@@ -77,6 +84,9 @@ function criarBasico({
     }),
     TaskList,
     TaskItem.configure({ nested: true }),
+    PessoaMencao,
+    Pessoas.configure({ canal: pessoas }),
+    Bids,
     Placeholder.configure(placeholder),
     Extension.create({
       name: "atalhoLink",
@@ -93,12 +103,13 @@ function criarBasico({
 }
 
 /** Descrição das tarefas e comentários. */
-export function criarExtensoes({ placeholder, tipo, tarefaId, aoPedirLink }: OpcoesExtensoes): Extensions {
+export function criarExtensoes({ placeholder, tipo, tarefaId, aoPedirLink, pessoas }: OpcoesExtensoes): Extensions {
   return [
     ...criarBasico({
       starter: { heading: { levels: [2, 3] } }, // o H1 é o título da tarefa
       placeholder: { placeholder },
       aoPedirLink,
+      pessoas,
     }),
     ImagemAnexo.configure({ tipo, tarefaId, inline: false, allowBase64: false }),
     CharacterCount.configure({ limit: LIMITE_CARACTERES }),
@@ -106,14 +117,15 @@ export function criarExtensoes({ placeholder, tipo, tarefaId, aoPedirLink }: Opc
 }
 
 /**
- * Páginas dos projetos: o básico com os blocos de documento. "{" abre o seletor de tarefas e
- * grupos; "@" (pessoas) fica reservado para a próxima etapa: nada aqui usa esse gatilho.
+ * Páginas dos projetos: o básico (que já traz o "@" de pessoas) com os blocos de documento.
+ * "{" abre o seletor de tarefas e grupos.
  */
 export function criarExtensoesPagina({
   abaId,
   canal,
   seletor,
   dados,
+  pessoas,
   aoPedirLink,
   aoRecusar,
 }: {
@@ -122,6 +134,7 @@ export function criarExtensoesPagina({
   /** Canal do seletor "{" e os dados ao vivo das citações. */
   seletor: CanalDeComandos;
   dados: DadosDeVinculos;
+  pessoas: CanalDeComandos;
   aoPedirLink: () => void;
   /** Um limite da página barrou a mudança. */
   aoRecusar: (mensagem: string) => void;
@@ -146,6 +159,7 @@ export function criarExtensoesPagina({
         },
       },
       aoPedirLink,
+      pessoas,
     }),
     Highlight,
     Details.configure({

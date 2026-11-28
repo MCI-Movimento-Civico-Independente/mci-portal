@@ -1,7 +1,9 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Quem } from "@/lib/auth/projetos";
-import type { Documento } from "@/lib/editor/documento";
+import { mencoesNovas, renovarBids } from "@/lib/editor/bid";
+import type { Documento, No } from "@/lib/editor/documento";
+import { aoMencionar } from "@/lib/notificacoes/eventos";
 import { citacoesValidas, rotulosDe, sincronizarReferencias } from "@/lib/vinculos/servidor";
 import { PAGINA } from "@/lib/limites";
 import { sincronizarArquivos, trazerAnexos, usoDoProjeto } from "./arquivos";
@@ -115,14 +117,19 @@ export async function duplicarAba(id: string, quem: Quem): Promise<string | null
   const titulo = `${aba.titulo.slice(0, PAGINA.tituloMaxCaracteres - 8)} (cópia)`;
   const nova = await inserirPagina(
     { projeto_id: aba.projeto_id, titulo, posicao: aba.posicao + 1, criado_por: autorId },
+    // A cópia ganha bids novos: cada citação dela é outra.
     data
-      ? { conteudo: data.conteudo as Documento, conteudo_texto: data.conteudo_texto as string, arquivos: data.arquivos as string[] }
+      ? { conteudo: renovarBids(data.conteudo as Documento), conteudo_texto: data.conteudo_texto as string, arquivos: data.arquivos as string[] }
       : undefined,
   );
   const ordem = (await listarAbas(aba.projeto_id)).map((a) => a.id).filter((i) => i !== nova);
   ordem.splice(ordem.indexOf(id) + 1, 0, nova);
   await gravarOrdem(ordem);
-  if (data) await atualizarCitacoes(nova, data.conteudo as Documento, quem);
+  if (data) {
+    // Lê o que foi gravado na cópia (com os bids novos).
+    const copia = await linhaDaPagina(nova);
+    if (copia) await atualizarCitacoes(nova, copia.conteudo, quem);
+  }
   return nova;
 }
 
@@ -226,6 +233,21 @@ export async function carregarPagina(abaId: string): Promise<PaginaCarregada | n
   };
 }
 
+/** A linha em que está a primeira menção nova, para o corpo do aviso. */
+function trechoDaMencao(novo: Documento, antigo: Documento | null, rotulo: Rotulo) {
+  const bid = mencoesNovas(novo, antigo)[0]?.bid;
+  const linha = (no: No): No | null => {
+    if (no.content?.some((f) => f.type === "pessoaMencao" && f.attrs?.bid === bid)) return no;
+    for (const f of no.content ?? []) {
+      const achada = linha(f);
+      if (achada) return achada;
+    }
+    return null;
+  };
+  const achada = bid ? linha(novo as unknown as No) : null;
+  return achada ? textoPagina({ type: "doc", content: [achada] }, rotulo) : "";
+}
+
 /** O "Mencionada em" não pode derrubar o salvamento: se falhar, acerta no próximo. */
 async function atualizarCitacoes(abaId: string, conteudo: Documento, quem: Quem, rotulo?: Rotulo) {
   try {
@@ -302,5 +324,7 @@ export async function salvarPagina(
   }
   if (!gravou) return conflito();
   await atualizarCitacoes(abaId, conteudo, quem, rotulo);
+  const onde = { tipo: "pagina" as const, abaId, projetoId: aba.projeto_id, titulo: aba.titulo };
+  await aoMencionar(conteudo, antes.conteudo as Documento | null, onde, quem.contaId, trechoDaMencao(conteudo, antes.conteudo as Documento | null, rotulo));
   return { tipo: "ok", versao: versao + 1, atualizadoEm: agora, uso: await usoDoProjeto(aba.projeto_id), trocas };
 }

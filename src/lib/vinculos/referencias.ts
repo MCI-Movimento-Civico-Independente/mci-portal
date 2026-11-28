@@ -16,7 +16,7 @@ export function referenciaDe(no: No): { tipo: TipoRef; id: string; bloco: boolea
 }
 
 export type Referencia = { tipo: TipoRef; refId: string; blocoId: string; trecho: string };
-export type Rotulo = (tipo: TipoRef, id: string) => string;
+export type Rotulo = (tipo: TipoRef | "pessoa", id: string) => string;
 
 const MAX_TRECHO = 160;
 const cortar = (t: string) => {
@@ -27,6 +27,7 @@ const cortar = (t: string) => {
 const textoDaLinha = (no: No, rotulo: Rotulo) =>
   (no.content ?? [])
     .map((n) => {
+      if (n.type === "pessoaMencao") return `@${rotulo("pessoa", String(n.attrs?.contaId ?? ""))}`;
       const r = referenciaDe(n);
       return r ? rotulo(r.tipo, r.id) : n.type === "hardBreak" ? " " : (n.text ?? "");
     })
@@ -45,28 +46,24 @@ export function idsCitados(doc: Documento | null | undefined) {
 }
 
 /**
- * Uma entrada por citação. `blocoId` é a ordem dela entre as citações da mesma tarefa ou grupo
- * (a tela usa a mesma ordem para rolar até lá). O trecho de uma menção é a linha em que está;
- * o de um bloco, o título acima dele.
+ * Uma entrada por citação de tarefa ou grupo, identificada pelo `bid` fixo dela. O trecho de uma
+ * menção é a linha em que está; o de um bloco, o título acima dele.
  */
 export function extrairReferencias(doc: Documento, rotulo: Rotulo): Referencia[] {
   const saida: Referencia[] = [];
-  const vezes = new Map<string, number>();
   let titulo = "";
-  const registrar = (tipo: TipoRef, refId: string, trecho: string) => {
-    const chave = `${tipo}:${refId}`;
-    const n = vezes.get(chave) ?? 0;
-    vezes.set(chave, n + 1);
-    saida.push({ tipo, refId, blocoId: String(n), trecho: cortar(trecho) });
+  const registrar = (no: No, tipo: TipoRef, refId: string, trecho: string) => {
+    const blocoId = no.attrs?.bid;
+    if (typeof blocoId === "string" && blocoId) saida.push({ tipo, refId, blocoId, trecho: cortar(trecho) });
   };
   const andar = (no: No) => {
     if (no.type === "heading") titulo = textoDaLinha(no, rotulo);
     const r = referenciaDe(no);
-    if (r?.bloco) return registrar(r.tipo, r.id, titulo ? `Bloco em “${titulo}”` : "Bloco na página");
+    if (r?.bloco) return registrar(no, r.tipo, r.id, titulo ? `Bloco em “${titulo}”` : "Bloco na página");
     const linha = (no.content ?? []).some((n) => referenciaDe(n)?.bloco === false) ? textoDaLinha(no, rotulo) : "";
     for (const filho of no.content ?? []) {
       const f = referenciaDe(filho);
-      if (f && !f.bloco) registrar(f.tipo, f.id, linha);
+      if (f && !f.bloco) registrar(filho, f.tipo, f.id, linha);
       else andar(filho);
     }
   };

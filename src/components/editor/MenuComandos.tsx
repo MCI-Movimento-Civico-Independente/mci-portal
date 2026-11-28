@@ -2,13 +2,8 @@
 
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { IconType } from "react-icons";
-import { TbAt } from "react-icons/tb";
 import { BLOCOS_DA_PAGINA, cabe, combina, transformar, type AcoesDaTela, type Bloco } from "./blocos";
 import type { CanalDeComandos, EstadoComandos } from "./comandos";
-
-// Chega numa próxima etapa, com as notificações.
-const EM_BREVE: { rotulo: string; icone: IconType }[] = [{ rotulo: "Mencionar pessoa", icone: TbAt }];
 
 /** Posiciona a caixa junto do cursor: abaixo, ou acima se faltar espaço. */
 export function usePosicaoNoCursor(onde: () => DOMRect | null) {
@@ -47,7 +42,6 @@ function Lista({ editor, canal, acoes, estado }: Props & { estado: NonNullable<E
   const vinculos = achados.filter((b) => b.secao === "vinculo");
   const midia = achados.filter((b) => b.secao === "midia");
   const itens = [...basicos, ...vinculos, ...midia];
-  const breve = EM_BREVE.filter((i) => combina(consulta, i.rotulo));
   // "/ " no meio do texto, ou palavras que não são comando: o menu sai da frente.
   const esconder = consulta.startsWith(" ") || (consulta.includes(" ") && !itens.length);
 
@@ -117,18 +111,11 @@ function Lista({ editor, canal, acoes, estado }: Props & { estado: NonNullable<E
       <div ref={rolagem} role="listbox" aria-label="Comandos" className="overflow-y-auto p-1.5">
         {basicos.length > 0 && <p className="rotulo px-3 py-2 text-suave">Blocos básicos</p>}
         {basicos.map(opcao)}
-        {(vinculos.length > 0 || breve.length > 0) && <p className="rotulo px-3 pb-2 pt-3 text-suave">Vínculos do projeto</p>}
+        {vinculos.length > 0 && <p className="rotulo px-3 pb-2 pt-3 text-suave">Vínculos do projeto</p>}
         {vinculos.map(opcao)}
-        {breve.map((i) => (
-          <div key={i.rotulo} role="option" aria-disabled="true" aria-selected="false" className={`${linha} cursor-not-allowed text-suave`}>
-            <i.icone size={17} aria-hidden="true" />
-            <span className="flex-1">{i.rotulo}</span>
-            <span className="rotulo text-[10px]">Em breve</span>
-          </div>
-        ))}
         {midia.length > 0 && <p className="rotulo px-3 pb-2 pt-3 text-suave">Mídia</p>}
         {midia.map(opcao)}
-        {itens.length === 0 && breve.length === 0 && <p className="px-3 py-2 text-sm text-suave">Nenhum comando.</p>}
+        {itens.length === 0 && <p className="px-3 py-2 text-sm text-suave">Nenhum comando.</p>}
       </div>
       <p className="rotulo flex justify-between gap-3 border-t border-borda px-3 py-2 text-[10px] text-suave">
         <span>↑↓ navegar · Enter inserir</span>

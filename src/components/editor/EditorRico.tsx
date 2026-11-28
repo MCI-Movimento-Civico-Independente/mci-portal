@@ -6,7 +6,9 @@ import { useRef, useState } from "react";
 import { Botao } from "@/components/ui/Botao";
 import { documentoDeTexto, estaVazio, LIMITE_CARACTERES, type Documento } from "@/lib/editor/documento";
 import { BarraFerramentas, MenuFlutuante, PainelDaBarra, type Painel } from "./BarraFerramentas";
+import { criarCanalDeComandos } from "./comandos";
 import { ConteudoRico } from "./ConteudoRico";
+import { ListaDePessoas } from "./pessoas/ListaDePessoas";
 import { criarExtensoes } from "./extensoes";
 import { imagensPendentes, inserirImagens } from "./upload";
 
@@ -113,8 +115,10 @@ function Corpo({
   const salvoRef = useRef(JSON.stringify(inicial));
   const timer = useRef<number | undefined>(undefined);
   const editorRef = useRef<Editor | null>(null);
+  const [pessoas] = useState(criarCanalDeComandos);
   const [extensoes] = useState(() =>
     criarExtensoes({
+      pessoas,
       placeholder: placeholder ?? (ehDescricao ? "Descreva o que precisa ser feito e o resultado esperado" : "Escreva uma atualização, dúvida ou decisão"),
       tipo,
       tarefaId,
@@ -251,7 +255,8 @@ function Corpo({
         void salvar(editor).then((ok) => ok && aoSair?.(JSON.parse(salvoRef.current)));
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && editor && !painel) {
+        // Esc que fechou a lista "@" não cancela a edição.
+        if (e.key === "Escape" && !e.defaultPrevented && editor && !painel) {
           e.preventDefault();
           e.stopPropagation(); // não fecha a janela da tarefa
           if (ehCampo) return;
@@ -266,6 +271,7 @@ function Corpo({
           <PainelDaBarra painel={painel} editor={editor} tipo={tipo} tarefaId={tarefaId} aoFechar={() => setPainel(null)} />
           <MenuFlutuante editor={editor} aoMudarPainel={setPainel} />
           <EditorContent editor={editor} className={altura} />
+          <ListaDePessoas editor={editor} canal={pessoas} contexto={ehCampo ? "" : `tarefa=${tarefaId}`} />
         </>
       ) : (
         <div className={altura} aria-busy="true">
