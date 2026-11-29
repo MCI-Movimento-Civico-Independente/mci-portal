@@ -5,7 +5,15 @@ import { quandoPorExtenso } from "./tipos";
 
 // Avisos das reuniões: só os convidados recebem, inclusive quem não entra no portal.
 
-export type Aviso = "convite" | "remarcada" | "alterada" | "cancelada" | "retirado" | "lembrete-1d" | "lembrete-1h";
+export type Aviso =
+  | "convite"
+  | "remarcada"
+  | "remarcada-organizador"
+  | "alterada"
+  | "cancelada"
+  | "retirado"
+  | "lembrete-1d"
+  | "lembrete-1h";
 
 export type ReuniaoAvisada = {
   id: string;
@@ -35,6 +43,7 @@ function titulo(aviso: Aviso, r: ReuniaoAvisada, ator: string) {
   return {
     convite: `${ator} convidou você: ${r.titulo}`,
     remarcada: `Reunião remarcada: ${r.titulo}`,
+    "remarcada-organizador": `Reunião remarcada: ${r.titulo}`,
     alterada: `Reunião alterada: ${r.titulo}`,
     cancelada: `Reunião cancelada: ${r.titulo}`,
     retirado: `Você saiu da lista: ${r.titulo}`,
@@ -48,7 +57,12 @@ function corpo(aviso: Aviso, r: ReuniaoAvisada, pendente: boolean) {
   if (aviso === "cancelada") return r.motivo ? `${quando}. Motivo: ${r.motivo}` : quando;
   if (aviso === "retirado") return `${quando}. Você não está mais entre os convidados.`;
   const onde = [r.local && `Local: ${r.local}`, r.link && `Link: ${r.link}`].filter(Boolean).join(". ");
-  const falta = pendente && aviso.startsWith("lembrete") ? "Você ainda não respondeu." : "";
+  const falta =
+    pendente && aviso.startsWith("lembrete")
+      ? "Você ainda não respondeu."
+      : aviso === "remarcada-organizador"
+        ? "Você organiza, e a sua resposta voltou para Vou."
+        : "";
   const resumo = [quando, onde, falta].filter(Boolean).join(". ");
   // O convite leva o começo da pauta, depois da data e do local.
   const pauta = COM_BOTOES.includes(aviso) ? trechoDaPauta(r.pauta ?? "") : "";
@@ -58,7 +72,7 @@ function corpo(aviso: Aviso, r: ReuniaoAvisada, pendente: boolean) {
 /**
  * Avisa os convidados. `marca` identifica o acontecimento: o mesmo não chega duas vezes à mesma
  * pessoa. `atorId` é quem fez a mudança; null nos lembretes. Essa pessoa só recebe na
- * remarcação, porque o convite antigo dela deixa de valer.
+ * remarcação (e se não for quem organiza), porque o convite antigo dela deixa de valer.
  */
 export async function avisarConvidados(
   aviso: Aviso,

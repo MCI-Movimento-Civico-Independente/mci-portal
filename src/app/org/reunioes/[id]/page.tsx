@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { TbBrandTelegram, TbExternalLink, TbPencil } from "react-icons/tb";
 import { CancelarReuniao, Presenca } from "@/components/reunioes/AcoesDaReuniao";
-import { Alcance } from "@/components/reunioes/SeletorDeConvidados";
+import { Alcance, SeloDeOrganizador } from "@/components/reunioes/SeletorDeConvidados";
 import { Avatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { getSessao } from "@/lib/auth/sessao";
@@ -135,7 +135,7 @@ export default async function ReuniaoPage({ params }: { params: Promise<{ id: st
                           {c.contaId === sessao.conta.id && " (você)"}
                         </span>
                         {nomeDoComite.has(c.origem) && <span className="block truncate text-xs text-suave">{nomeDoComite.get(c.origem)}</span>}
-                        {c.resposta === "pendente" && <Alcance acesso={c.acesso} telegram={c.telegram} />}
+                        {c.contaId === r.criadoPor ? <SeloDeOrganizador /> : c.resposta === "pendente" && <Alcance acesso={c.acesso} telegram={c.telegram} />}
                       </span>
                       {c.respondidoPor === "telegram" && (
                         <span title="Respondeu pelo Telegram" className="text-suave">

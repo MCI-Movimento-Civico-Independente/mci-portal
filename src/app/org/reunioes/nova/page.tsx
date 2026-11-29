@@ -4,7 +4,6 @@ import { getSessao } from "@/lib/auth/sessao";
 import { dataValida, hojeSP } from "@/lib/datas";
 import { comitesBasicos } from "@/lib/organizacao";
 import { pessoasConvidaveis } from "@/lib/reunioes/servidor";
-import { ORIGEM_AVULSA } from "@/lib/reunioes/tipos";
 
 export const metadata = { title: "Nova reunião · MCi" };
 
@@ -34,13 +33,14 @@ export default async function NovaReuniaoPage({ searchParams }: { searchParams: 
           local: "",
           link: "",
           pauta: "",
-          // Quem agenda já vem marcado; dá para desmarcar.
-          convidados: [{ contaId: sessao.conta.id, origem: ORIGEM_AVULSA }],
+          convidados: [],
         }}
         hoje={hoje}
         pessoas={pessoas}
         comites={comites}
         voltar={voltar}
+        // Quem agenda organiza e já vai.
+        organizador={sessao.conta.id}
       />
     </div>
   );

@@ -160,21 +160,22 @@ export async function listarReunioes(
 }
 
 /**
- * Confere os convidados. Quem já estava continua como estava; gente nova precisa ser da
- * organização ou de um comitê, e só guarda o comitê de origem se for membro dele.
+ * Confere os convidados. Quem organiza sempre entra. Quem já estava continua como estava; gente
+ * nova precisa ser da organização ou de um comitê, e só guarda o comitê de origem se for membro.
  */
-async function conferirConvidados(pedidos: Convite[], antes: Map<string, string>): Promise<Convite[] | null> {
+async function conferirConvidados(pedidos: Convite[], antes: Map<string, string>, organizador: string | null): Promise<Convite[] | null> {
   const pessoas = new Map((await pessoasConvidaveis()).map((p) => [p.id, p]));
   const saida: Convite[] = [];
-  for (const c of pedidos) {
+  const falta = organizador && !pedidos.some((c) => c.contaId === organizador);
+  for (const c of falta ? [{ contaId: organizador, origem: ORIGEM_AVULSA }, ...pedidos] : pedidos) {
     const ficava = antes.get(c.contaId);
     if (ficava !== undefined) {
       saida.push({ contaId: c.contaId, origem: ficava });
       continue;
     }
     const p = pessoas.get(c.contaId);
-    if (!p) return null;
-    saida.push({ contaId: c.contaId, origem: p.comites.includes(c.origem) ? c.origem : ORIGEM_AVULSA });
+    if (!p && c.contaId !== organizador) return null;
+    saida.push({ contaId: c.contaId, origem: p?.comites.includes(c.origem) ? c.origem : ORIGEM_AVULSA });
   }
   return saida;
 }
@@ -190,13 +191,24 @@ const campos = (d: DadosReuniao) => ({
   link: d.link || null,
 });
 
-const linhasDeConvidados = (reuniaoId: string, lista: Convite[]) =>
-  lista.map((c) => ({ reuniao_id: reuniaoId, conta_id: c.contaId, origem: c.origem }));
+/** Quem organiza já entra com "vou"; os outros, sem resposta. */
+const linhasDeConvidados = (reuniaoId: string, lista: Convite[], organizador: string | null, quando: string) =>
+  lista.map((c) => {
+    const organiza = c.contaId === organizador;
+    return {
+      reuniao_id: reuniaoId,
+      conta_id: c.contaId,
+      origem: c.origem,
+      resposta: organiza ? "vou" : "pendente",
+      respondido_em: organiza ? quando : null,
+      respondido_por: organiza ? "portal" : null,
+    };
+  });
 
 export async function criarReuniao(autor: Quem, d: DadosReuniao, agora = Date.now()): Promise<Resultado> {
   const inicio = instante(d.data, d.hora);
   if (Date.parse(inicio) <= agora) return { erro: NO_PASSADO };
-  const convidados = await conferirConvidados(d.convidados, new Map());
+  const convidados = await conferirConvidados(d.convidados, new Map(), autor.contaId);
   if (!convidados) return { erro: CONVIDADO_INVALIDO };
 
   const db = createAdminClient();
@@ -207,14 +219,16 @@ export async function criarReuniao(autor: Quem, d: DadosReuniao, agora = Date.no
     .single();
   if (error) throw error;
   const id = data.id as string;
-  const { error: erroConvidados } = await db.from("reuniao_convidados").insert(linhasDeConvidados(id, convidados));
+  const carimbo = new Date(agora).toISOString();
+  const { error: erroConvidados } = await db.from("reuniao_convidados").insert(linhasDeConvidados(id, convidados, autor.contaId, carimbo));
   if (erroConvidados) {
     // Sem convidados a reunião não faz sentido: desfaz.
     await db.from("reunioes").delete().eq("id", id);
     throw erroConvidados;
   }
   const r = { id, titulo: d.titulo, inicioEm: inicio, duracao: d.duracao, local: d.local || null, link: d.link || null, pauta: d.pauta };
-  await avisarConvidados("convite", r, convidados, autor.contaId, new Date(agora).toISOString());
+  // Quem organiza não recebe convite: é quem está agendando.
+  await avisarConvidados("convite", r, convidados.filter((c) => c.contaId !== autor.contaId), autor.contaId, carimbo);
   return { id };
 }
 
@@ -238,7 +252,8 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
   if (remarcou && Date.parse(inicio) <= agora) return { erro: NO_PASSADO };
 
   const antes = await convidadosDe([id]);
-  const convidados = await conferirConvidados(d.convidados, new Map(antes.map((c) => [c.conta_id, c.origem])));
+  const organizador = r.criado_por;
+  const convidados = await conferirConvidados(d.convidados, new Map(antes.map((c) => [c.conta_id, c.origem])), organizador);
   if (!convidados) return { erro: CONVIDADO_INVALIDO };
 
   const db = createAdminClient();
@@ -252,8 +267,8 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
   if (error) throw error;
   if (!mudou?.length) return { erro: "Esta reunião foi cancelada." };
 
-  // Ao mudar inicio_em, o próprio banco volta as respostas para "pendente", na mesma transação
-  // (gatilho reunioes_remarcada).
+  // Ao mudar inicio_em, o próprio banco volta as respostas para "pendente" (a de quem organiza,
+  // para "vou"), na mesma transação (gatilho reunioes_remarcada).
   const estava = new Set(antes.map((c) => c.conta_id));
   const fica = new Set(convidados.map((c) => c.contaId));
   const entram = convidados.filter((c) => !estava.has(c.contaId));
@@ -263,7 +278,7 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
     if (erroSair) throw erroSair;
   }
   if (entram.length) {
-    const { error: erroEntrar } = await db.from("reuniao_convidados").insert(linhasDeConvidados(id, entram));
+    const { error: erroEntrar } = await db.from("reuniao_convidados").insert(linhasDeConvidados(id, entram, organizador, carimbo));
     if (erroEntrar) throw erroEntrar;
   }
 
@@ -271,12 +286,16 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
   const continuam = convidados.filter((c) => estava.has(c.contaId));
   // Mudança de título ou pauta não incomoda ninguém.
   const mudouOnde = nova.local !== r.local || nova.link !== r.link || nova.duracao !== r.duracao_min;
-  await avisarConvidados("convite", nova, entram, quem.contaId, carimbo);
+  await avisarConvidados("convite", nova, entram.filter((c) => c.contaId !== organizador), quem.contaId, carimbo);
   await avisarConvidados("retirado", nova, saem, quem.contaId, carimbo);
   if (remarcou) {
-    // Quem remarcou, se for convidado, também recebe os botões novos.
-    const comBotoes = convidados.filter((c) => estava.has(c.contaId) || c.contaId === quem.contaId);
+    // Todos respondem de novo, menos quem organiza. Um admin convidado que remarca também
+    // recebe os botões, porque o convite antigo dele deixa de valer.
+    const comBotoes = convidados.filter((c) => c.contaId !== organizador && (estava.has(c.contaId) || c.contaId === quem.contaId));
     await avisarConvidados("remarcada", nova, comBotoes, quem.contaId, carimbo);
+    // Se outra pessoa remarcou, quem organiza fica sabendo, sem botões.
+    const avisarOrganizador = convidados.filter((c) => c.contaId === organizador);
+    await avisarConvidados("remarcada-organizador", nova, avisarOrganizador, quem.contaId, carimbo);
   } else if (mudouOnde) await avisarConvidados("alterada", nova, continuam, quem.contaId, carimbo);
   return { id };
 }

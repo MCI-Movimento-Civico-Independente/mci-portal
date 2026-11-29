@@ -13,6 +13,10 @@ export type Selecao = Record<string, string>;
 
 const semMaiusculasNemAcentos = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+export function SeloDeOrganizador() {
+  return <span className="rotulo bg-ouro px-1.5 py-0.5 text-[10px] font-bold text-sobre-ouro">Organiza</span>;
+}
+
 /** O que muda para quem não entra no portal ou não tem Telegram. */
 export function Alcance({ acesso, telegram }: { acesso: boolean; telegram: boolean }) {
   if (acesso && telegram) return null;
@@ -29,7 +33,10 @@ export function SeletorDeConvidados({
   comites,
   selecao,
   aoMudar,
+  organizador,
 }: {
+  /** Quem criou a reunião: está sempre na lista. */
+  organizador: string | null;
   pessoas: Convidavel[];
   comites: ComiteBasico[];
   selecao: Selecao;
@@ -38,8 +45,10 @@ export function SeletorDeConvidados({
   const [busca, setBusca] = useState("");
   const nomeDoComite = new Map(comites.map((c) => [c.slug, c.nome]));
   const escolhidas = pessoas.filter((p) => p.id in selecao);
-  const semPortal = escolhidas.filter((p) => !p.acesso && p.telegram).length;
-  const semAviso = escolhidas.filter((p) => !p.acesso && !p.telegram).length;
+  // Quem organiza não recebe convite.
+  const aConvidar = escolhidas.filter((p) => p.id !== organizador);
+  const semPortal = aConvidar.filter((p) => !p.acesso && p.telegram).length;
+  const semAviso = aConvidar.filter((p) => !p.acesso && !p.telegram).length;
   const termo = semMaiusculasNemAcentos(busca.trim());
   const visiveis = pessoas.filter((p) => !termo || semMaiusculasNemAcentos(p.nome).includes(termo));
 
@@ -48,7 +57,9 @@ export function SeletorDeConvidados({
     const novo = { ...selecao };
     const todos = membros.every((m) => m.id in novo);
     for (const m of membros) {
-      if (todos) delete novo[m.id];
+      if (todos) {
+        if (m.id !== organizador) delete novo[m.id];
+      }
       else novo[m.id] ??= slug;
     }
     aoMudar(novo);
@@ -103,12 +114,18 @@ export function SeletorDeConvidados({
         {visiveis.map((p) => (
           <li key={p.id} className="border-b border-borda last:border-b-0">
             <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-sutil">
-              <input type="checkbox" checked={p.id in selecao} onChange={() => alternarPessoa(p.id)} className="size-5 shrink-0 accent-marca" />
+              <input
+                type="checkbox"
+                checked={p.id in selecao}
+                disabled={p.id === organizador}
+                onChange={() => alternarPessoa(p.id)}
+                className="size-5 shrink-0 accent-marca"
+              />
               <Avatar pessoa={p} tamanho="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-bold">{p.nome}</span>
                 {p.comites.length > 0 && <span className="block truncate text-xs text-suave">{p.comites.map((s) => nomeDoComite.get(s) ?? s).join(", ")}</span>}
-                <Alcance acesso={p.acesso} telegram={p.telegram} />
+                {p.id === organizador ? <SeloDeOrganizador /> : <Alcance acesso={p.acesso} telegram={p.telegram} />}
               </span>
             </label>
           </li>

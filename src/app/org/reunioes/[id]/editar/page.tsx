@@ -48,6 +48,7 @@ export default async function EditarReuniaoPage({ params }: { params: Promise<{ 
         pessoas={[...pessoas, ...forasteiras]}
         comites={comites}
         voltar={`/org/reunioes/${id}`}
+        organizador={reuniao.criadoPor}
       />
     </div>
   );

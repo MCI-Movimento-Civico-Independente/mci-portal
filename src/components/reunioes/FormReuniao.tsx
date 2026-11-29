@@ -6,7 +6,7 @@ import { salvarReuniaoAction } from "@/app/org/reunioes/acoes";
 import { campo, rotulo } from "@/components/tarefas/estilos";
 import { Botao } from "@/components/ui/Botao";
 import type { ComiteBasico } from "@/lib/organizacao";
-import { LIMITE_REUNIAO as L, type Convidavel, type DadosReuniao } from "@/lib/reunioes/tipos";
+import { LIMITE_REUNIAO as L, ORIGEM_AVULSA, type Convidavel, type DadosReuniao } from "@/lib/reunioes/tipos";
 import { SeletorDeConvidados, type Selecao } from "./SeletorDeConvidados";
 
 const DURACOES = [30, 60, 90, 120];
@@ -18,7 +18,10 @@ export function FormReuniao({
   pessoas,
   comites,
   voltar,
+  organizador,
 }: {
+  /** Quem criou a reunião (ou está criando). Null se a conta foi removida. */
+  organizador: string | null;
   /** null numa reunião nova. */
   id: string | null;
   inicial: DadosReuniao;
@@ -30,7 +33,10 @@ export function FormReuniao({
 }) {
   const router = useRouter();
   const [dados, setDados] = useState(inicial);
-  const [selecao, setSelecao] = useState<Selecao>(() => Object.fromEntries(inicial.convidados.map((c) => [c.contaId, c.origem])));
+  const [selecao, setSelecao] = useState<Selecao>(() => ({
+    ...(organizador && { [organizador]: ORIGEM_AVULSA }),
+    ...Object.fromEntries(inicial.convidados.map((c) => [c.contaId, c.origem])),
+  }));
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
   const mudar = (parte: Partial<DadosReuniao>) => setDados((d) => ({ ...d, ...parte }));
@@ -100,7 +106,7 @@ export function FormReuniao({
       </div>
       {remarcando && (
         <p role="status" className="border-2 border-ouro bg-superficie p-3 text-sm font-bold">
-          Mudar a data ou a hora remarca a reunião: as respostas voltam para pendente e os convidados recebem o aviso para responder de novo.
+          Mudar a data ou a hora remarca a reunião: as respostas voltam para pendente (a de quem organiza volta para Vou) e os convidados recebem o aviso para responder de novo.
         </p>
       )}
 
@@ -126,7 +132,7 @@ export function FormReuniao({
         <textarea id="pauta" rows={5} maxLength={L.pauta} value={dados.pauta} onChange={(e) => mudar({ pauta: e.target.value })} className={`${campo} py-2`} />
       </div>
 
-      <SeletorDeConvidados pessoas={pessoas} comites={comites} selecao={selecao} aoMudar={setSelecao} />
+      <SeletorDeConvidados pessoas={pessoas} comites={comites} selecao={selecao} aoMudar={setSelecao} organizador={organizador} />
 
       {erro && (
         <p role="alert" className="border-2 border-absurdo bg-superficie p-3 text-sm font-bold text-marca-texto">

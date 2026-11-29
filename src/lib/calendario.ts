@@ -1,6 +1,6 @@
 // Datas e montagem do calendário. Funções puras, usadas na tela e no servidor: as datas são
 // sempre "AAAA-MM-DD" (dia em Brasília) e as contas são feitas em UTC, sem fuso no meio.
-import type { StatusTarefa } from "./tarefas-campos";
+import { STATUS_OPCOES, type StatusTarefa } from "./tarefas-campos";
 
 export type ItemTarefa = {
   tipo: "tarefa";
@@ -87,6 +87,22 @@ export const nomeDoMes = (mes: string) => comMaiuscula(formatar(`${mes}-01`, { m
 export const nomeDoDia = (dia: string) => comMaiuscula(formatar(dia, { weekday: "long", day: "numeric", month: "long" }));
 /** "29/11". */
 export const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
+
+/**
+ * Quando é o item, em uma linha: o período da tarefa (do início à conclusão), o horário da
+ * reunião ou o do debate. O ano só aparece quando não é o do dia que se está olhando.
+ */
+export function detalheDoItem(item: ItemCalendario, dia: string): string {
+  if (item.tipo === "debate") return `Debate · às ${item.hora}${item.publicado ? "" : " · ainda não publicado"}`;
+  if (item.tipo === "reuniao") {
+    return ["Reunião", `das ${item.hora} às ${item.fim}`, item.local, item.cancelada ? "cancelada" : null].filter(Boolean).join(" · ");
+  }
+  const data = (d: string) => (d.slice(0, 4) === dia.slice(0, 4) ? diaCurto(d) : `${diaCurto(d)}/${d.slice(0, 4)}`);
+  const quando =
+    item.de !== item.ate ? `De ${data(item.de)} até ${data(item.ate)}` : item.prazo ? `Conclusão em ${data(item.ate)}` : `Começa em ${data(item.de)}, sem data de conclusão`;
+  const status = STATUS_OPCOES.find((o) => o.valor === item.status)?.rotulo;
+  return [quando, status, item.atrasada ? "atrasada" : null].filter(Boolean).join(" · ");
+}
 
 export const noDia = (item: ItemCalendario, dia: string) => item.de <= dia && dia <= item.ate;
 
