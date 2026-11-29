@@ -48,7 +48,7 @@ export function CelulaOpcao({
         value={valor}
         disabled={pendente}
         onChange={(e) => salvar(e.target.value)}
-        className={`min-h-11 md:min-h-8 w-full rounded-lg border px-2.5 text-xs md:text-[11px] font-semibold hover:brightness-95 disabled:opacity-60 dark:hover:brightness-125 ${atual.classes}`}
+        className={`min-h-11 md:min-h-8 w-full rounded-lg border px-2.5 max-md:px-1 text-[11px] font-semibold hover:brightness-95 disabled:opacity-60 dark:hover:brightness-125 ${atual.classes}`}
       >
         {opcoes.map((o) => (
           <option key={o.valor} value={o.valor} className="bg-superficie text-texto">
@@ -258,12 +258,15 @@ export function CelulaTitulo({
   href,
   riscado = false,
   grande = false,
+  compacto = false,
 }: {
   id: string;
   valor: string;
   href?: string;
   riscado?: boolean;
   grande?: boolean;
+  /** Nas tabelas: em tela pequena o assunto fica em uma linha só (edita-se abrindo a tarefa). */
+  compacto?: boolean;
 }) {
   const { valor, salvar, pendente, erro } = useCampo(id, "titulo", valorServidor);
   const [editando, setEditando] = useState(false);
@@ -278,7 +281,7 @@ export function CelulaTitulo({
     if (texto.trim()) salvar(texto.trim());
   }
 
-  const tamanho = grande ? "font-titulo text-2xl font-extrabold leading-tight tracking-tight md:text-3xl" : "text-sm font-bold leading-snug md:text-[13px]";
+  const tamanho = grande ? "font-titulo text-2xl font-extrabold leading-tight tracking-tight md:text-3xl" : "text-[13px] font-bold leading-snug";
 
   if (editando) {
     return (
@@ -309,7 +312,8 @@ export function CelulaTitulo({
         {href ? (
           <LinkLocal
             href={href}
-            className={`min-w-0 hover:text-marca-texto hover:underline ${tamanho} ${riscado ? "line-through opacity-60" : ""} ${pendente ? "opacity-60" : ""}`}
+            title={compacto ? valor : undefined}
+            className={`min-w-0 hover:text-marca-texto hover:underline ${tamanho} ${compacto ? "max-md:flex-1 max-md:truncate max-md:py-3" : ""} ${riscado ? "line-through opacity-60" : ""} ${pendente ? "opacity-60" : ""}`}
           >
             {valor}
           </LinkLocal>
@@ -320,7 +324,7 @@ export function CelulaTitulo({
           type="button"
           aria-label="Editar assunto"
           onClick={() => setEditando(true)}
-          className="flex size-11 md:size-7 shrink-0 items-center justify-center text-suave hover:bg-sutil hover:text-texto md:opacity-0 md:focus-visible:opacity-100 md:group-hover/titulo:opacity-100"
+          className={`flex size-11 md:size-7 shrink-0 items-center justify-center text-suave hover:bg-sutil hover:text-texto md:opacity-0 md:focus-visible:opacity-100 md:group-hover/titulo:opacity-100 ${compacto ? "max-md:hidden" : ""}`}
         >
           <TbPencil size={14} aria-hidden="true" />
         </button>

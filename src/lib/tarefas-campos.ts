@@ -9,13 +9,13 @@ export type Prioridade = "baixa" | "media" | "alta" | "urgente";
 export type Opcao = { valor: string; rotulo: string; classes: string };
 
 // Etiquetas do manual: mono, caixa alta, cor chapada.
-// A FAZER (inverso) · EM ANDAMENTO (amarelo) · EM REVISÃO (laranja) · CONCLUÍDA (contorno).
+// A FAZER (inverso) · EM ANDAMENTO (amarelo) · EM REVISÃO (laranja) · CONCLUÍDA (verde).
 const ETIQUETA = "font-mono uppercase tracking-wide";
 export const STATUS_OPCOES: Opcao[] = [
   { valor: "a_fazer", rotulo: "A fazer", classes: `${ETIQUETA} border-inverso bg-inverso text-sobre-inverso` },
   { valor: "em_andamento", rotulo: "Em andamento", classes: `${ETIQUETA} border-ouro bg-ouro text-sobre-ouro` },
   { valor: "em_revisao", rotulo: "Em revisão", classes: `${ETIQUETA} border-marca bg-marca text-sobre-marca` },
-  { valor: "concluida", rotulo: "Concluída", classes: `${ETIQUETA} border-inverso bg-transparent text-texto` },
+  { valor: "concluida", rotulo: "Concluída", classes: `${ETIQUETA} border-verde bg-verde text-sobre-verde` },
 ];
 
 export const PRIORIDADE_OPCOES: Opcao[] = [

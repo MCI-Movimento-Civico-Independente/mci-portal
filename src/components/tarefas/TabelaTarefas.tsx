@@ -26,14 +26,17 @@ import { Progresso } from "./Progresso";
  *
  * Modo projeto (arrastável): alça | expandir | tarefa | executor | status | prioridade | período
  * Modo lista:                        expandir | tarefa | projeto | executor | status | prioridade | período
+ *
+ * Em tela pequena (max-md) cada tarefa ocupa uma linha só: o assunto é cortado com "…" e a
+ * coluna dele acompanha a largura da área, deixando as próximas à vista para rolar.
  */
 const COLUNAS_PROJETO =
-  "grid-cols-[20px_24px_minmax(160px,1fr)_84px_96px_84px_150px] @6xl:grid-cols-[20px_24px_minmax(160px,1fr)_84px_84px_96px_84px_150px]";
+  "grid-cols-[20px_24px_minmax(160px,1fr)_84px_96px_84px_150px] @6xl:grid-cols-[20px_24px_minmax(160px,1fr)_84px_84px_96px_84px_150px] max-md:grid-cols-[20px_24px_clamp(180px,calc(100cqw_-_112px),360px)_56px_104px_80px_128px]";
 const COLUNAS_LISTA =
-  "grid-cols-[24px_minmax(160px,1fr)_130px_84px_96px_84px_150px] @6xl:grid-cols-[24px_minmax(160px,1fr)_130px_84px_84px_96px_84px_150px]";
+  "grid-cols-[24px_minmax(160px,1fr)_130px_84px_96px_84px_150px] @6xl:grid-cols-[24px_minmax(160px,1fr)_130px_84px_84px_96px_84px_150px] max-md:grid-cols-[24px_clamp(180px,calc(100cqw_-_84px),360px)_120px_56px_104px_80px_128px]";
 // Largura mínima do conteúdo: abaixo disso a barra de rolagem aparece.
-const LARGURA_PROJETO = "min-w-[680px]";
-const LARGURA_LISTA = "min-w-[780px]";
+const LARGURA_PROJETO = "min-w-[680px] max-md:w-max max-md:min-w-full";
+const LARGURA_LISTA = "min-w-[780px] max-md:w-max max-md:min-w-full";
 
 type Props = {
   tarefas: TarefaDb[];
@@ -102,7 +105,7 @@ function Linha({ t, membros, comites, projetos, hoje, qs, caminho = "/org/tarefa
         }`}
       >
         <Cadeado bloqueios={t.bloqueios} status={t.status} />
-        <CelulaTitulo id={t.id} valor={t.titulo} href={href} riscado={t.status === "concluida"} />
+        <CelulaTitulo id={t.id} valor={t.titulo} href={href} riscado={t.status === "concluida"} compacto />
         <Progresso feitas={feitas} total={t.subtarefas.length} />
       </div>
 

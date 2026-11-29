@@ -143,7 +143,7 @@ export function SubtarefasOrdenaveis({
 
   const chaveBarra = ids.join(",");
   return (
-    <div className="border-t border-borda @container">
+    <div className="border-t border-borda">
       <div className="flex min-h-9 items-center gap-2 border-b border-borda px-2">
         <input
           ref={todas}
@@ -160,7 +160,7 @@ export function SubtarefasOrdenaveis({
       </div>
 
       {ids.length > 0 && (
-        <div role="toolbar" aria-label="Ações para as subtarefas selecionadas" className="flex flex-wrap items-center gap-2 bg-bloco px-3 py-2 text-sobre-bloco">
+        <div role="toolbar" aria-label="Ações para as subtarefas selecionadas" className="flex flex-wrap items-center gap-2 bg-bloco px-3 py-2 text-sobre-bloco max-md:sticky max-md:left-0 max-md:w-[100cqw]">
           <span className="rotulo mr-1 text-[11px] font-bold">
             {ids.length} {ids.length === 1 ? "selecionada" : "selecionadas"}
           </span>

@@ -32,7 +32,7 @@ export function LinhaNovaSubtarefa({ paiId }: { paiId: string }) {
   }
 
   return (
-    <div className="border-b border-borda bg-sutil/60 pl-12 pr-2">
+    <div className="border-b border-borda bg-sutil/60 pl-12 pr-2 max-md:sticky max-md:left-0 max-md:w-[100cqw]">
       {aberto ? (
         <div className="flex flex-wrap items-center gap-2 py-1">
           <input

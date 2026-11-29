@@ -15,7 +15,8 @@ import { duplicar, elementoDe, ehLista, escolherVaga, excluir, mover, unidades, 
 
 type Alca = { u: Unidade; topo: number; x: number; inteiro: boolean };
 
-const LARGURA = 24;
+/** Largura de cada alça: menor em tela pequena, onde o recuo da página também é menor. */
+const larguraDaAlca = () => (window.matchMedia("(max-width: 767px)").matches ? 20 : 24);
 const TEXTUAIS = new Set(["paragraph", "heading", "bulletList", "orderedList", "taskList", "blockquote", "details", "fraseDestaque"]);
 
 /** Alças para a unidade mais interna e para os blocos que a contêm. */
@@ -25,6 +26,7 @@ function alcasPara(e: Editor, todas: Unidade[], alvo: Unidade, base: DOMRect): A
   // Do mais interno para o mais externo: o próprio, o bloco da coluna e o bloco do documento.
   const cadeia = [alvo, ...contem.reverse()];
   let limite = Infinity;
+  const largura = larguraDaAlca();
   return cadeia.flatMap((u, i) => {
     const dom = elementoDe(e, u.pos);
     if (!dom) return [];
@@ -32,8 +34,8 @@ function alcasPara(e: Editor, todas: Unidade[], alvo: Unidade, base: DOMRect): A
     // O marcador da lista fica no recuo dela: a alça vai antes dele.
     const recuo = u.item && dom.parentElement ? parseFloat(getComputedStyle(dom.parentElement).paddingLeft) || 0 : 0;
     const noDoc = doc.resolve(u.pos).depth === 0;
-    const natural = noDoc && i > 0 ? 0 : r.left - recuo - LARGURA - base.left;
-    const x = Math.max(0, Math.min(natural, limite - LARGURA));
+    const natural = noDoc && i > 0 ? 0 : r.left - recuo - largura - base.left;
+    const x = Math.max(0, Math.min(natural, limite - largura));
     limite = x;
     return [{ u, x, topo: r.top - base.top, inteiro: i > 0 }];
   });
@@ -188,7 +190,7 @@ export function AlcaBloco({ editor, area }: { editor: Editor; area: RefObject<HT
                   if (!andou.current) setMenu((m) => (m === a.u.pos ? null : a.u.pos));
                   andou.current = false;
                 }}
-                className="flex h-7 w-6 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
+                className="flex h-7 w-6 max-md:w-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
               >
                 <Icone size={15} aria-hidden="true" />
               </button>

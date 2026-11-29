@@ -2,8 +2,9 @@
 
 import { LinkLocal } from "@/components/LinkLocal";
 import { useState, type ReactNode } from "react";
-import { TbArrowDown, TbArrowUp, TbChevronRight, TbPencil, TbPlus, TbTrash } from "react-icons/tb";
+import { TbArrowDown, TbArrowUp, TbChevronRight, TbDots, TbPencil, TbPlus, TbTrash } from "react-icons/tb";
 import { excluirGrupoAction, moverGrupoAction } from "@/app/org/projetos/acoes";
+import { itemDeMenu, MenuSuspenso } from "@/components/paginas/MenuSuspenso";
 import { BotaoAcao } from "@/components/ui/BotaoAcao";
 import type { GrupoBasico } from "@/lib/grupos-tipos";
 import { FormEditarGrupo, PaletaCor } from "./FormGrupo";
@@ -28,6 +29,7 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
   const nome = grupo.nome;
   const idConteudo = `grupo-${grupo.id}`;
   const pct = total > 0 ? Math.round((feitas / total) * 100) : 0;
+  const avisoExcluir = `Excluir o grupo "${nome}"?${total > 0 ? ` As ${total} tarefas dele não são apagadas: vão para o primeiro grupo que sobrar.` : ""}`;
 
   return (
     <section id={`secao-grupo-${grupo.id}`} aria-label={nome} className="scroll-mt-24 border-2 border-borda bg-superficie">
@@ -46,16 +48,19 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
             className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 text-left hover:text-marca-texto"
           >
             <TbChevronRight size={18} aria-hidden="true" className={`shrink-0 transition-transform ${aberto ? "rotate-90" : ""}`} />
-            <span className="truncate font-titulo text-lg font-extrabold uppercase tracking-tight">{nome}</span>
-            <span className="rotulo shrink-0 text-suave">
-              {total} {total === 1 ? "tarefa" : "tarefas"}
-              {total > 0 && ` · ${pct}%`}
+            {/* Em tela pequena a contagem desce para a linha de baixo, sem disputar espaço. */}
+            <span className="flex min-w-0 flex-col py-1 md:flex-row md:items-center md:gap-2 md:py-0">
+              <span className="truncate font-titulo text-[15px] font-extrabold uppercase tracking-tight md:text-lg">{nome}</span>
+              <span className="rotulo shrink-0 text-suave max-md:text-[10px]">
+                {total} {total === 1 ? "tarefa" : "tarefas"}
+                {total > 0 && ` · ${pct}%`}
+              </span>
             </span>
           </button>
         )}
 
         {!editando && (
-          <div className="flex items-center">
+          <div className="flex items-center max-md:hidden">
             <LinkLocal
               href={hrefNovaTarefa}
               className="rotulo inline-flex min-h-11 items-center gap-1 px-2.5 font-bold hover:bg-inverso hover:text-sobre-inverso"
@@ -82,7 +87,7 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
                 {podeExcluir && (
                   <BotaoAcao
                     acao={excluirGrupoAction.bind(null, grupo.id)}
-                    aviso={`Excluir o grupo "${nome}"?${total > 0 ? ` As ${total} tarefas dele não são apagadas: vão para o primeiro grupo que sobrar.` : ""}`}
+                    aviso={avisoExcluir}
                     perigo
                     rotulo={`Excluir ${nome}`}
                   >
@@ -93,10 +98,56 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
             }
           </div>
         )}
+        {!editando && (
+          <MenuSuspenso
+            rotulo={`Ações do grupo ${nome}`}
+            botao={<TbDots size={20} aria-hidden="true" />}
+            className="flex size-11 shrink-0 items-center justify-center hover:bg-sutil md:hidden"
+          >
+            {(fechar) => (
+              <>
+                <LinkLocal
+                  href={hrefNovaTarefa}
+                  // Fecha o menu depois que o clique foi tratado.
+                  onClick={() => setTimeout(fechar)}
+                  className={itemDeMenu}
+                >
+                  <TbPlus size={16} aria-hidden="true" />
+                  Nova tarefa
+                </LinkLocal>
+                <button
+                  type="button"
+                  onClick={() => {
+                    fechar();
+                    setEditando(true);
+                  }}
+                  className={itemDeMenu}
+                >
+                  <TbPencil size={16} aria-hidden="true" />
+                  Renomear
+                </button>
+                <BotaoAcao acao={moverGrupoAction.bind(null, grupo.id, "cima")} desabilitado={primeiro} aoEnviar={fechar} className={itemDeMenu}>
+                  <TbArrowUp size={16} aria-hidden="true" />
+                  Subir grupo
+                </BotaoAcao>
+                <BotaoAcao acao={moverGrupoAction.bind(null, grupo.id, "baixo")} desabilitado={ultimo} aoEnviar={fechar} className={itemDeMenu}>
+                  <TbArrowDown size={16} aria-hidden="true" />
+                  Descer grupo
+                </BotaoAcao>
+                {podeExcluir && (
+                  <BotaoAcao acao={excluirGrupoAction.bind(null, grupo.id)} aviso={avisoExcluir} aoEnviar={fechar} className={`${itemDeMenu} text-marca-texto`}>
+                    <TbTrash size={16} aria-hidden="true" />
+                    Excluir grupo
+                  </BotaoAcao>
+                )}
+              </>
+            )}
+          </MenuSuspenso>
+        )}
       </div>
 
       {/* hidden em vez de desmontar: preserva o que a pessoa estava editando nas linhas. */}
-      <div id={idConteudo} hidden={!aberto} className="p-2 md:p-3">
+      <div id={idConteudo} hidden={!aberto} className="p-1 md:p-3">
         {children}
       </div>
     </section>

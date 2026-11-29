@@ -13,7 +13,7 @@ function JuntoDe({ editor, pos, children }: { editor: Editor; pos: number; child
     if (caixa.current && base) caixa.current.style.top = `${editor.view.coordsAtPos(pos).bottom - base.top + 8}px`;
   }, [editor, pos]);
   return (
-    <div ref={caixa} className="absolute left-12 right-0 z-30 max-w-md border border-texto bg-menu text-texto">
+    <div ref={caixa} className="absolute left-12 right-0 z-30 max-w-md border border-texto bg-menu text-texto max-md:left-10">
       {children}
     </div>
   );

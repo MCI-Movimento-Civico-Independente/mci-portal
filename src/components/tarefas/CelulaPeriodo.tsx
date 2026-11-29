@@ -131,7 +131,7 @@ export function CelulaPeriodo({
         className={
           massa
             ? "rotulo flex min-h-11 items-center gap-1.5 border-2 border-sobre-bloco/40 px-2.5 text-[11px] font-bold hover:bg-sobre-bloco hover:text-bloco disabled:opacity-60 md:min-h-8"
-            : `flex min-h-11 w-full items-center gap-1.5 border px-1.5 text-xs hover:brightness-95 disabled:opacity-60 md:min-h-8 md:text-[11px] dark:hover:brightness-125 ${cor}`
+            : `flex min-h-11 w-full items-center gap-1.5 border px-1.5 text-[11px] hover:brightness-95 disabled:opacity-60 md:min-h-8 md:text-[11px] dark:hover:brightness-125 ${cor}`
         }
       >
         <TbCalendar size={14} aria-hidden="true" className="shrink-0" />

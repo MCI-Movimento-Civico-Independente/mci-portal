@@ -54,30 +54,30 @@ export default async function ProjetoPage({
   const hrefNova = (grupoId?: string) => `${caminho}?nova=1${grupoId ? `&grupo=${grupoId}` : ""}`;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <p className="min-w-0 max-w-2xl flex-1 text-suave">{projeto.descricao}</p>
+    <div className="flex flex-col gap-4 md:gap-6">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between md:gap-4">
+        <p className="min-w-0 max-w-2xl text-sm text-suave md:flex-1 md:text-base">{projeto.descricao}</p>
         <div className="flex items-center gap-2">
-          <BotaoArquivar id={projeto.id} arquivado={arquivado} />
-          <Botao href={hrefNova()} local>
+          <Botao href={hrefNova()} local className="max-md:flex-1">
             <TbPlus size={17} aria-hidden="true" />
             Nova tarefa
           </Botao>
+          <BotaoArquivar id={projeto.id} arquivado={arquivado} />
         </div>
       </div>
 
-      <Card className="p-4 md:p-5">
+      <Card className="p-3 md:p-5">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <p className="flex items-end gap-3">
-            <span className="font-impacto text-5xl leading-[0.85]">{pct}%</span>
+            <span className="font-impacto text-3xl leading-[0.85] md:text-5xl">{pct}%</span>
             <span className="rotulo pb-0.5 text-suave">concluído</span>
           </p>
-          <p className="rotulo text-suave">
+          <p className="rotulo text-suave max-md:text-[10px]">
             {tarefas.length - feitasTotal} em aberto · {feitasTotal} concluídas · {tarefas.length} no total · {grupos.length}{" "}
             {grupos.length === 1 ? "grupo" : "grupos"}
           </p>
         </div>
-        <div role="progressbar" aria-label="Tarefas concluídas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-4 h-2.5 bg-sutil">
+        <div role="progressbar" aria-label="Tarefas concluídas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-2 bg-sutil md:mt-4 md:h-2.5">
           <div className="h-full bg-ouro" style={{ width: `${pct}%` }} />
         </div>
       </Card>

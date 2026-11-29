@@ -21,7 +21,7 @@ export default async function ProjetoLayout({ children, params }: { children: Re
   const nomeComite = comites.find((c) => c.slug === projeto.comite_slug)?.nome ?? projeto.comite_slug;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-4 md:gap-6">
       <header>
         <p className="rotulo flex flex-wrap items-center gap-x-2 text-suave">
           <Link href="/org/projetos" className="inline-flex min-h-11 items-center text-marca-texto hover:underline">
@@ -30,7 +30,7 @@ export default async function ProjetoLayout({ children, params }: { children: Re
           <span aria-hidden="true">/</span>
           <span>{nomeComite}</span>
         </p>
-        <h1 className="mb-3 font-titulo text-3xl font-black uppercase leading-none tracking-tight md:text-4xl">
+        <h1 className="mb-3 font-titulo text-2xl font-black uppercase leading-none tracking-tight md:text-4xl">
           {projeto.nome}
           {projeto.status === "arquivado" && (
             <span className="rotulo ml-3 border-2 border-borda-forte px-2 py-1 align-middle font-bold normal-case">Arquivado</span>

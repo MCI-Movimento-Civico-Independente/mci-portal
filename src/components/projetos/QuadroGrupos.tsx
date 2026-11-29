@@ -181,7 +181,7 @@ export function QuadroGrupos({
               ultimo={i === grupos.length - 1}
               podeExcluir={grupos.length > 1}
             >
-              {lista.length === 0 && <p className="px-2 py-2 text-sm text-suave">Nenhuma tarefa. Arraste uma para cá ou use “+ Tarefa”.</p>}
+              {lista.length === 0 && <p className="px-2 py-2 text-sm text-suave">Nenhuma tarefa. Arraste uma para cá ou crie uma nova.</p>}
               <TabelaTarefas
                 tarefas={lista}
                 membros={membros}

@@ -152,7 +152,7 @@ function LinkJuntoAoTexto({ editor, aoFechar }: { editor: Editor; aoFechar: () =
     if (caixa.current && base) caixa.current.style.top = `${editor.view.coordsAtPos(editor.state.selection.to).bottom - base.top + 8}px`;
   }, [editor]);
   return (
-    <div ref={caixa} className="absolute left-12 right-0 z-30 border border-texto bg-menu">
+    <div ref={caixa} className="absolute left-12 right-0 z-30 border border-texto bg-menu max-md:left-10">
       <PainelLink editor={editor} aoFechar={aoFechar} />
     </div>
   );
@@ -291,7 +291,7 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
 
   if (!editor) return <div className="h-48 animate-pulse bg-sutil" aria-busy="true" />;
   return (
-    <div ref={area} className="relative pl-12">
+    <div ref={area} className="relative pl-12 max-md:-ml-[18px] max-md:-mr-1.5 max-md:pl-10">
       <EditorContent editor={editor} />
       {/* Área clicável no fim, para continuar escrevendo. */}
       <div aria-hidden="true" onClick={() => editor.chain().focus("end").run()} className="h-40 cursor-text" />
@@ -414,12 +414,12 @@ export function PaginaEditor({ abaId, projetoId, tituloInicial }: { abaId: strin
             e.currentTarget.closest("article")?.querySelector<HTMLElement>(".ProseMirror")?.focus();
           }
         }}
-        className="mb-4 block w-full resize-none overflow-hidden bg-transparent pl-12 font-titulo text-4xl font-extrabold leading-tight tracking-tight [field-sizing:content] placeholder:text-suave md:text-5xl"
+        className="mb-3 block w-full resize-none overflow-hidden bg-transparent pl-12 font-titulo text-[28px] font-extrabold leading-tight tracking-tight [field-sizing:content] placeholder:text-suave max-md:-ml-[18px] max-md:w-[calc(100%+24px)] max-md:pl-10 md:mb-4 md:text-5xl"
       />
 
-      {estado.fase === "carregando" && <div className="ml-12 h-48 animate-pulse bg-sutil" aria-busy="true" />}
+      {estado.fase === "carregando" && <div className="ml-12 h-48 animate-pulse bg-sutil max-md:ml-[22px]" aria-busy="true" />}
       {estado.fase === "erro" && (
-        <div role="alert" className="ml-12 flex flex-col items-start gap-3">
+        <div role="alert" className="ml-12 flex flex-col items-start gap-3 max-md:ml-[22px]">
           <p className="text-sm font-bold text-marca-texto">{estado.aviso}</p>
           <Botao variante="secundario" onClick={() => void pagina.abrir()}>
             Tentar de novo

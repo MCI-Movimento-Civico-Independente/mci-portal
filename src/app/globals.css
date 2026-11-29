@@ -597,6 +597,54 @@ summary::-webkit-details-marker {
   }
 }
 
+/* Tela pequena: texto e espaçamentos menores nas páginas. */
+@media (max-width: 767px) {
+  .conteudo-pagina {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .conteudo-pagina h1 {
+    font-size: 1.55em;
+  }
+  .conteudo-pagina h2 {
+    font-size: 1.3em;
+  }
+  .conteudo-pagina h3 {
+    font-size: 1.12em;
+  }
+  .conteudo-pagina h1,
+  .conteudo-pagina h2,
+  .conteudo-pagina h3 {
+    margin-top: 1em;
+  }
+  .conteudo-pagina > :first-child {
+    margin-top: 0;
+  }
+  .conteudo-pagina ul,
+  .conteudo-pagina ol {
+    padding-left: 1.25em;
+  }
+  .conteudo-pagina ul[data-type="taskList"] {
+    padding-left: 0;
+  }
+  .conteudo-pagina blockquote {
+    font-size: 1.2em;
+    padding-left: 0.65em;
+  }
+  .conteudo-pagina div[data-type="fraseDestaque"] {
+    padding: 0.6em 0.7em 0.6em 2.4em;
+  }
+  .conteudo-pagina div[data-type="fraseDestaque"]::after {
+    left: 0.65em;
+    top: calc(0.6em + 0.2em);
+  }
+  .conteudo-pagina th,
+  .conteudo-pagina td {
+    min-width: 7rem;
+    padding: 0.35em 0.5em;
+  }
+}
+
 /* O contorno de seleção dos blocos de mídia é desenhado por eles. */
 .conteudo-pagina .react-renderer.ProseMirror-selectednode {
   outline: none;
