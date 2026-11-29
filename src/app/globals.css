@@ -55,6 +55,26 @@
   --roxo: #8a63c9; /* coordenação */
   --sobre-roxo: #ffffff;
 
+  /* Cores das páginas: texto (tinta) e fundo (grifo), na paleta do movimento. */
+  --tinta-cinza: #55504e;
+  --tinta-marrom: #6e4429;
+  --tinta-laranja: #922c10;
+  --tinta-amarelo: #604f00;
+  --tinta-verde: #1b5f2d;
+  --tinta-azul: #1d5279;
+  --tinta-roxo: #5a3a96;
+  --tinta-rosa: #8a2a5e;
+  --tinta-vermelho: #96121e;
+  --grifo-cinza: #d8d1ce;
+  --grifo-marrom: #dfc9b5;
+  --grifo-laranja: #f4c6b1;
+  --grifo-amarelo: #e8dd8f;
+  --grifo-verde: #c3dec4;
+  --grifo-azul: #c3d9e8;
+  --grifo-roxo: #dacdee;
+  --grifo-rosa: #efc9db;
+  --grifo-vermelho: #f0bab5;
+
   /* Sem sombra no manual. As variáveis ficam para podermos reativar num lugar só. */
   --sombra-sm: 0 0 #0000;
   --sombra-md: 0 0 #0000;
@@ -99,6 +119,25 @@
 
   --roxo: #8a63c9;
   --sobre-roxo: #ffffff;
+
+  --tinta-cinza: #b0b0b8;
+  --tinta-marrom: #d0a481;
+  --tinta-laranja: #ff825f;
+  --tinta-amarelo: #d9c22b;
+  --tinta-verde: #6fd48a;
+  --tinta-azul: #7cbcea;
+  --tinta-roxo: #bda3ee;
+  --tinta-rosa: #ec97c5;
+  --tinta-vermelho: #ff8a8a;
+  --grifo-cinza: #38383c;
+  --grifo-marrom: #402e1f;
+  --grifo-laranja: #4f2519;
+  --grifo-amarelo: #3f3a08;
+  --grifo-verde: #183624;
+  --grifo-azul: #163146;
+  --grifo-roxo: #31274a;
+  --grifo-rosa: #432035;
+  --grifo-vermelho: #48191b;
 }
 
 /* Cantos retos: só o que for círculo (rounded-full) fica redondo, como no cartaz. */
@@ -395,7 +434,7 @@ summary::-webkit-details-marker {
 
 /*
  * Páginas dos projetos (somam-se a .conteudo-rico): corpo maior, títulos em Inter Tight 800,
- * citação em Instrument Serif com barra laranja, destaque e frase de destaque em amarelo.
+ * citação em Inter com barra laranja, destaque e frase de destaque em amarelo.
  */
 .conteudo-pagina {
   font-size: 16px;
@@ -427,10 +466,9 @@ summary::-webkit-details-marker {
   border-left: 4px solid var(--marca);
   background: none;
   padding: 0.15em 0 0.15em 0.9em;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 1.35em;
-  line-height: 1.4;
+  font-size: 1.1em;
+  font-weight: 500;
+  line-height: 1.6;
 }
 .conteudo-pagina mark {
   background: var(--ouro);
@@ -460,6 +498,74 @@ summary::-webkit-details-marker {
 .conteudo-pagina div[data-type="fraseDestaque"] mark {
   background: var(--superficie);
   color: var(--texto);
+}
+
+/* Cores escolhidas no menu de seleção (e as amostras da paleta). */
+[data-grifo] {
+  color: var(--texto);
+  box-decoration-break: clone;
+}
+.conteudo-pagina [data-grifo] {
+  padding: 0.05em 0.12em;
+}
+[data-tinta="cinza"] {
+  color: var(--tinta-cinza);
+}
+[data-grifo="cinza"] {
+  background: var(--grifo-cinza);
+}
+[data-tinta="marrom"] {
+  color: var(--tinta-marrom);
+}
+[data-grifo="marrom"] {
+  background: var(--grifo-marrom);
+}
+[data-tinta="laranja"] {
+  color: var(--tinta-laranja);
+}
+[data-grifo="laranja"] {
+  background: var(--grifo-laranja);
+}
+[data-tinta="amarelo"] {
+  color: var(--tinta-amarelo);
+}
+[data-grifo="amarelo"] {
+  background: var(--grifo-amarelo);
+}
+[data-tinta="verde"] {
+  color: var(--tinta-verde);
+}
+[data-grifo="verde"] {
+  background: var(--grifo-verde);
+}
+[data-tinta="azul"] {
+  color: var(--tinta-azul);
+}
+[data-grifo="azul"] {
+  background: var(--grifo-azul);
+}
+[data-tinta="roxo"] {
+  color: var(--tinta-roxo);
+}
+[data-grifo="roxo"] {
+  background: var(--grifo-roxo);
+}
+[data-tinta="rosa"] {
+  color: var(--tinta-rosa);
+}
+[data-grifo="rosa"] {
+  background: var(--grifo-rosa);
+}
+[data-tinta="vermelho"] {
+  color: var(--tinta-vermelho);
+}
+[data-grifo="vermelho"] {
+  background: var(--grifo-vermelho);
+}
+/* Sobre o amarelo (destaque e frase de destaque) o texto segue a cor do amarelo, para dar leitura. */
+.conteudo-pagina mark [data-tinta],
+.conteudo-pagina div[data-type="fraseDestaque"] [data-tinta]:not([data-grifo] [data-tinta]) {
+  color: inherit;
 }
 
 /* Lista de alternantes (extensão Details): setinha à esquerda, conteúdo recuado. */
@@ -628,7 +734,7 @@ summary::-webkit-details-marker {
     padding-left: 0;
   }
   .conteudo-pagina blockquote {
-    font-size: 1.2em;
+    font-size: 1.05em;
     padding-left: 0.65em;
   }
   .conteudo-pagina div[data-type="fraseDestaque"] {

@@ -2,7 +2,9 @@ import Link from "next/link";
 import { TbPlus } from "react-icons/tb";
 import { CartaoComite } from "@/components/org/CartaoComite";
 import { CartaoProjeto } from "@/components/projetos/CartaoProjeto";
+import { ANCORA_PROJETOS } from "@/components/projetos/ancora";
 import { FormNovoProjeto } from "@/components/projetos/FormNovoProjeto";
+import { SecaoDeProjetos } from "@/components/projetos/SecaoDeProjetos";
 import { comitesComResumo, projetosComResumo } from "@/lib/organizacao";
 
 export const metadata = { title: "Projetos · MCI" };
@@ -38,7 +40,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
               <CartaoComite
                 comite={c}
                 indice={i}
-                href={selecionado?.slug === c.slug ? "/org/projetos" : `/org/projetos?comite=${c.slug}`}
+                href={selecionado?.slug === c.slug ? "/org/projetos" : `/org/projetos?comite=${c.slug}#${ANCORA_PROJETOS}`}
                 selecionado={selecionado?.slug === c.slug}
               />
             </li>
@@ -46,7 +48,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         </ul>
       </section>
 
-      <section aria-labelledby="titulo-lista" className="flex flex-col gap-4">
+      <SecaoDeProjetos comite={selecionado?.slug} rotuladaPor="titulo-lista">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-borda pb-3">
           <h2 id="titulo-lista" className="font-titulo text-xl font-extrabold uppercase tracking-tight">
             {selecionado ? selecionado.nome : "Todos os projetos"}
@@ -80,7 +82,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             ))}
           </ul>
         )}
-      </section>
+      </SecaoDeProjetos>
 
       <details className="group border-2 border-borda bg-superficie">
         <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-5 py-2 text-sm font-bold hover:bg-sutil">

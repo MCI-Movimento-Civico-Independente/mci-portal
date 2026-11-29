@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { TbArrowUpRight } from "react-icons/tb";
+import { ANCORA_PROJETOS } from "@/components/projetos/ancora";
 import type { ComiteResumo } from "@/lib/organizacao";
 
 // Cartaz: blocos chapados que alternam preto, laranja e amarelo (manual: "alterne fundos
@@ -14,7 +15,7 @@ type Props = {
   comite: ComiteResumo;
   /** Posição na lista: define a cor do bloco. */
   indice: number;
-  /** Destino do clique. Por padrão, a página do comitê. */
+  /** Destino do clique. Por padrão, a lista de projetos do comitê. */
   href?: string;
   /** Realça o cartão (quando ele é o filtro ativo). */
   selecionado?: boolean;
@@ -24,9 +25,12 @@ type Props = {
 export function CartaoComite({ comite, indice, href, selecionado = false }: Props) {
   const { slug, nome, projetosAtivos, tarefasAbertas } = comite;
   const tom = TONS[indice % TONS.length];
+  const destino = href ?? `/org/projetos?comite=${slug}#${ANCORA_PROJETOS}`;
   return (
     <Link
-      href={href ?? `/org/projetos?comite=${slug}`}
+      href={destino}
+      // Com a âncora, quem rola é a própria lista de projetos, com movimento suave.
+      scroll={!destino.endsWith(`#${ANCORA_PROJETOS}`)}
       aria-current={selecionado ? "true" : undefined}
       className={`group relative flex min-h-[176px] flex-col justify-between gap-6 overflow-hidden border-2 p-5 hover:-translate-y-0.5 ${tom.bloco} ${
         selecionado ? "border-texto outline outline-2 outline-offset-2 outline-texto" : "border-transparent hover:border-texto"

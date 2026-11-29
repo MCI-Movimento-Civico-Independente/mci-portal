@@ -22,6 +22,7 @@ import type { Previa } from "@/lib/links/tipos";
 import { extensaoDe, formatarTamanho } from "@/lib/paginas/arquivos-tipos";
 import { enviarAnexo, podeRepetir } from "./envio";
 import { Lightbox } from "./Lightbox";
+import { useSegurar } from "./useSegurar";
 
 /*
  * Blocos de mídia das páginas: imagem, arquivo e cartão de link. No documento ficam só os dados
@@ -71,12 +72,17 @@ const ALINHAMENTOS = [
   { valor: "total", rotulo: "Largura total", icone: TbArrowsHorizontal },
 ];
 const ferramenta = "flex size-9 items-center justify-center hover:bg-superficie aria-pressed:bg-inverso aria-pressed:text-sobre-inverso";
-// No celular as opções ficam sempre à vista; com mouse, aparecem ao passar por cima.
+// Legenda vazia: no celular fica sempre à vista; com mouse, aparece ao passar por cima.
 const aoPassar = "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100";
 
 function ImagemView(props: NodeViewProps) {
   const { node, selected, updateAttributes, deleteNode, editor, getPos } = props;
   const [ampliada, setAmpliada] = useState(false);
+  // No toque as ferramentas só aparecem ao segurar o dedo na imagem; com mouse, ao passar por cima.
+  const { aberto, area, eventos, consumirToque, fechar } = useSegurar();
+  const visibilidade = aberto
+    ? ""
+    : "opacity-0 pointer-coarse:invisible pointer-fine:group-hover:opacity-100 pointer-fine:group-focus-within:opacity-100";
   const { arquivoId, previa, legenda, alinhamento, nome, estado } = node.attrs as DadosDeEnvio & {
     arquivoId: string | null;
     previa: string | null;
@@ -93,15 +99,18 @@ function ImagemView(props: NodeViewProps) {
       {estado === "erro" ? (
         <FalhaNoEnvio props={props} />
       ) : (
-        <figure className={`group relative ${caixa} ${selected ? "outline-2 outline-offset-2 outline-marca-texto" : ""}`}>
+        <figure ref={area} className={`group relative select-none ${caixa} ${selected ? "outline-2 outline-offset-2 outline-marca-texto" : ""}`}>
           {src ? (
             // eslint-disable-next-line @next/next/no-img-element -- endereço assinado na hora ou blob local
             <img
               src={src}
               alt={alt}
               loading="lazy"
-              onClick={() => estado !== "enviando" && setAmpliada(true)}
-              className={`block cursor-zoom-in ${alinhamento === "total" ? "w-full" : "max-h-[32rem] max-w-full"} ${estado === "enviando" ? "opacity-50" : ""}`}
+              draggable={false}
+              {...eventos}
+              // Um toque com as ferramentas abertas só as fecha.
+              onClick={() => !consumirToque() && estado !== "enviando" && setAmpliada(true)}
+              className={`block cursor-zoom-in select-none [-webkit-touch-callout:none] ${alinhamento === "total" ? "w-full" : "max-h-[32rem] max-w-full"} ${estado === "enviando" ? "opacity-50" : ""}`}
             />
           ) : (
             <div className="flex h-32 w-64 max-w-full items-center justify-center bg-sutil text-sm text-suave">Imagem indisponível.</div>
@@ -112,7 +121,7 @@ function ImagemView(props: NodeViewProps) {
               Enviando…
             </span>
           ) : (
-            <div contentEditable={false} className={`absolute right-2 top-2 flex border border-texto bg-menu text-texto ${aoPassar}`}>
+            <div contentEditable={false} className={`absolute right-2 top-2 flex border border-texto bg-menu text-texto ${visibilidade}`}>
               {ALINHAMENTOS.map((a) => (
                 <button
                   key={a.valor}
@@ -126,7 +135,16 @@ function ImagemView(props: NodeViewProps) {
                   <a.icone size={16} aria-hidden="true" />
                 </button>
               ))}
-              <button type="button" aria-label="Ampliar" title="Ampliar" onClick={() => setAmpliada(true)} className={ferramenta}>
+              <button
+                type="button"
+                aria-label="Ampliar"
+                title="Ampliar"
+                onClick={() => {
+                  fechar();
+                  setAmpliada(true);
+                }}
+                className={ferramenta}
+              >
                 <TbZoomIn size={16} aria-hidden="true" />
               </button>
               <button type="button" aria-label="Remover imagem" title="Remover imagem" onClick={deleteNode} className={ferramenta}>

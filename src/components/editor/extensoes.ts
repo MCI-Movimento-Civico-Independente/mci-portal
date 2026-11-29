@@ -29,6 +29,7 @@ import {
 import { LIMITE_CARACTERES, type TipoAnexo } from "@/lib/editor/documento";
 import { AtalhoAlternante, Divisor, FraseDestaque } from "./blocos-pagina";
 import { Coluna, Colunas, DocumentoPagina } from "./colunas";
+import { CorDoFundo, CorDoTexto } from "./marcas-de-cor";
 import { Bids } from "./bids";
 import { Comandos, Pessoas, Seletor, type CanalDeComandos } from "./comandos";
 import { PessoaMencao } from "./pessoas/no";
@@ -162,6 +163,9 @@ export function criarExtensoesPagina({
       pessoas,
     }),
     Highlight,
+    // Nesta ordem o texto colorido fica por dentro do fundo e vale a cor escolhida.
+    CorDoFundo,
+    CorDoTexto,
     Details.configure({
       persist: true, // a página lembra o que ficou aberto
       renderToggleButton: ({ element, isOpen }) => {

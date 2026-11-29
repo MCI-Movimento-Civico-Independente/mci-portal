@@ -5,6 +5,7 @@ import { PAGINA, TABELA } from "@/lib/limites";
 import { NOS_DE_REFERENCIA, referenciaDe, type Rotulo } from "@/lib/vinculos/referencias";
 import { bidUnico } from "@/lib/editor/bid";
 import { extensaoDe, nomeLimpo, type Especie } from "./arquivos-tipos";
+import { ehCor, MARCAS_DE_COR } from "./cores";
 
 const MAX_NOS = 20_000;
 const MAX_PROFUNDIDADE = 30;
@@ -50,7 +51,7 @@ const FILHOS: Record<string, string[]> = {
   horizontalRule: [],
   hardBreak: [],
 };
-const MARCAS = ["bold", "italic", "underline", "strike", "code", "link", "highlight"];
+const MARCAS = ["bold", "italic", "underline", "strike", "code", "link", "highlight", ...Object.keys(MARCAS_DE_COR)];
 
 class Recusado extends Error {}
 
@@ -84,7 +85,13 @@ function limparMarcas(marcas: unknown): Marca[] | undefined {
       const href = hrefSeguro(m.attrs?.href);
       if (href) saida.push({ type: "link", attrs: { href, target: "_blank", rel: "noopener noreferrer nofollow" } });
     } else if (!saida.some((x) => x.type === m.type)) {
-      saida.push({ type: m.type });
+      if (m.type in MARCAS_DE_COR) {
+        const cor = m.attrs?.cor;
+        if (!ehCor(cor)) throw new Recusado();
+        saida.push({ type: m.type, attrs: { cor } });
+      } else {
+        saida.push({ type: m.type });
+      }
     }
   }
   return saida.length ? saida : undefined;
