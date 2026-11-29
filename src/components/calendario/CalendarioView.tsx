@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState, type ComponentProps } from "react";
-import { TbChevronLeft, TbChevronRight } from "react-icons/tb";
+import { TbChevronLeft, TbChevronRight, TbPlus } from "react-icons/tb";
 import { JanelasTarefa } from "@/components/tarefas/JanelasTarefa";
+import { Botao } from "@/components/ui/Botao";
 import { nomeDoMes, semanasDoMes, somarMeses, type ItemCalendario } from "@/lib/calendario";
 import type { ComiteBasico, ProjetoBasico } from "@/lib/organizacao";
 import { LEGENDA } from "./cores";
@@ -87,6 +88,11 @@ export function CalendarioView({ mes, hoje, diaInicial, itens, filtros, comites,
       </div>
 
       <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-3">
+        {/* A reunião nova já vem com o dia escolhido. */}
+        <Botao href={`/org/reunioes/nova?dia=${dia}`} className="md:order-last md:ml-auto">
+          <TbPlus size={17} aria-hidden="true" />
+          Nova reunião
+        </Botao>
         <nav aria-label="Quem" className="flex gap-2">
           <Link href={ir(mes, { ...filtros, minhas: false })} scroll={false} aria-current={filtros.minhas ? undefined : "page"} className={aba(!filtros.minhas)}>
             Todas
@@ -131,7 +137,13 @@ export function CalendarioView({ mes, hoje, diaInicial, itens, filtros, comites,
           </li>
         ))}
       </ul>
-      {(filtros.comite || filtros.projeto) && <p className="text-xs text-suave">Com filtro de comitê ou projeto, os debates não aparecem.</p>}
+      {(filtros.comite || filtros.projeto) && (
+        <p className="text-xs text-suave">
+          {filtros.projeto
+            ? "Com filtro de projeto, reuniões e debates não aparecem."
+            : "Com filtro de comitê, aparecem só as reuniões em que ele foi convidado, sem os debates."}
+        </p>
+      )}
 
       <ListaDoDia dia={dia} itens={itens} membros={janela.membros} linkDaTarefa={linkDaTarefa} />
 

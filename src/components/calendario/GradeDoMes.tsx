@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import { LinkLocal } from "@/components/LinkLocal";
 import { diaCurto, faixasDaSemana, noDia, nomeDoDia, ordenarDoDia, type ItemCalendario } from "@/lib/calendario";
@@ -13,7 +14,14 @@ const PONTOS = 4;
 const SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
 const periodoDe = (i: ItemCalendario) =>
-  i.tipo === "debate" ? `debate às ${i.hora}` : i.de === i.ate ? diaCurto(i.ate) : `${diaCurto(i.de)} a ${diaCurto(i.ate)}`;
+  i.tipo === "debate"
+    ? `debate às ${i.hora}`
+    : i.tipo === "reuniao"
+      ? `reunião às ${i.hora}${i.cancelada ? ", cancelada" : ""}`
+      : i.de === i.ate
+        ? diaCurto(i.ate)
+        : `${diaCurto(i.de)} a ${diaCurto(i.ate)}`;
+const riscado = (i: ItemCalendario) => (i.tipo === "tarefa" && i.status === "concluida") || (i.tipo === "reuniao" && i.cancelada);
 
 /**
  * Mês em grade. Na tela grande cada item é uma barra do início à conclusão; no celular, cada
@@ -107,12 +115,19 @@ export function GradeDoMes({
                       !
                     </span>
                   )}
-                  <span className={`min-w-0 flex-1 truncate ${f.item.tipo === "tarefa" && f.item.status === "concluida" ? "line-through" : ""}`}>
-                    {f.item.tipo === "debate" ? `${f.item.hora} ${f.item.titulo}` : f.item.titulo}
+                  <span className={`min-w-0 flex-1 truncate ${riscado(f.item) ? "line-through" : ""}`}>
+                    {f.item.tipo === "tarefa" ? f.item.titulo : `${f.item.hora} ${f.item.titulo}`}
                   </span>
                   {f.continuaDepois && <span aria-hidden="true">›</span>}
                 </>
               );
+              if (f.item.tipo === "reuniao") {
+                return (
+                  <Link key={`reuniao-${f.item.id}`} href={`/org/reunioes/${f.item.id}`} title={titulo} style={estilo} className={classes}>
+                    {texto}
+                  </Link>
+                );
+              }
               return f.item.tipo === "tarefa" ? (
                 <LinkLocal key={f.item.id} href={linkDaTarefa(f.item.id)} title={titulo} style={estilo} className={classes}>
                   {texto}

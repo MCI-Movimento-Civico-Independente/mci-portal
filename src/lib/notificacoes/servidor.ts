@@ -12,9 +12,13 @@ export type NovaNotificacao = {
   link: string;
   /** Quem fez a ação (não é notificado do que fez). Null: aviso automático. */
   atorId: string | null;
-  origemTipo: "pagina" | "tarefa" | "comentario";
+  origemTipo: "pagina" | "tarefa" | "comentario" | "reuniao";
   origemId: string;
   referencia: string;
+  /** Avisa também quem não entra no portal (só pelo Telegram). */
+  externos?: boolean;
+  /** Campos a mais no pedido ao bot; vai junto "acesso_portal". */
+  telegram?: Record<string, unknown>;
 };
 
 const cortar = (t: string, max: number) => {
@@ -45,7 +49,7 @@ export async function notificar(lista: NovaNotificacao[]): Promise<number> {
     const db = createAdminClient();
     const ids = [...new Set(unicas.map((n) => n.contaId))];
     const [contas, preferencias] = await Promise.all([
-      // Só quem continua com acesso à organização recebe.
+      // Quem tem acesso à organização. Os outros só recebem os avisos marcados com `externos`.
       db.from("contas").select("id").in("id", ids).in("papel", ["organizacao", "admin"]),
       db.from("notificacao_preferencias").select("conta_id, tipo, no_portal, no_telegram").in("conta_id", ids),
     ]);
@@ -59,7 +63,7 @@ export async function notificar(lista: NovaNotificacao[]): Promise<number> {
     const preferencia = (n: NovaNotificacao) => escolha.get(`${n.contaId}|${n.tipo}`) ?? padrao[n.tipo];
 
     const linhas = unicas
-      .filter((n) => comAcesso.has(n.contaId) && (preferencia(n).portal || preferencia(n).telegram))
+      .filter((n) => (comAcesso.has(n.contaId) || n.externos) && (preferencia(n).portal || preferencia(n).telegram))
       .map((n) => ({
         conta_id: n.contaId,
         tipo: n.tipo,
@@ -70,17 +74,23 @@ export async function notificar(lista: NovaNotificacao[]): Promise<number> {
         origem_tipo: n.origemTipo,
         origem_id: n.origemId,
         referencia: n.referencia,
-        no_portal: preferencia(n).portal,
+        no_portal: preferencia(n).portal && comAcesso.has(n.contaId),
       }));
     if (!linhas.length) return 0;
     // ignoreDuplicates: volta só o que entrou agora, e só isso vai para o Telegram.
     const { data, error } = await db
       .from("notificacoes")
       .upsert(linhas, { onConflict: "conta_id,tipo,referencia", ignoreDuplicates: true })
-      .select("conta_id, tipo, titulo, corpo, link");
+      .select("conta_id, tipo, titulo, corpo, link, referencia");
     if (error) throw error;
-    const novas = (data ?? []) as { conta_id: string; tipo: TipoNotificacao; titulo: string; corpo: string; link: string }[];
-    const paraTelegram = novas.filter((n) => (escolha.get(`${n.conta_id}|${n.tipo}`) ?? padrao[n.tipo]).telegram);
+    const novas = (data ?? []) as { conta_id: string; tipo: TipoNotificacao; titulo: string; corpo: string; link: string; referencia: string }[];
+    const pedidos = new Map(unicas.map((n) => [`${n.contaId}|${n.tipo}|${n.referencia}`, n]));
+    const paraTelegram = novas
+      .filter((n) => (escolha.get(`${n.conta_id}|${n.tipo}`) ?? padrao[n.tipo]).telegram)
+      .map((n) => {
+        const extras = pedidos.get(`${n.conta_id}|${n.tipo}|${n.referencia}`)?.telegram;
+        return { ...n, extras: extras && { ...extras, acesso_portal: comAcesso.has(n.conta_id) } };
+      });
     if (paraTelegram.length) depois(() => avisarNoTelegram(paraTelegram));
     return novas.length;
   } catch (erro) {

@@ -55,6 +55,9 @@
   --roxo: #8a63c9; /* coordenação */
   --sobre-roxo: #ffffff;
 
+  --azul: #1f6690; /* reuniões */
+  --sobre-azul: #ffffff;
+
   /* Cores das páginas: texto (tinta) e fundo (grifo), na paleta do movimento. */
   --tinta-cinza: #55504e;
   --tinta-marrom: #6e4429;
@@ -120,6 +123,9 @@
   --roxo: #8a63c9;
   --sobre-roxo: #ffffff;
 
+  --azul: #2678a8;
+  --sobre-azul: #ffffff;
+
   --tinta-cinza: #b0b0b8;
   --tinta-marrom: #d0a481;
   --tinta-laranja: #ff825f;
@@ -180,6 +186,8 @@
   --color-sobre-absurdo: var(--sobre-absurdo);
   --color-roxo: var(--roxo);
   --color-sobre-roxo: var(--sobre-roxo);
+  --color-azul: var(--azul);
+  --color-sobre-azul: var(--sobre-azul);
 
   --shadow-suave: var(--sombra-sm);
   --shadow-elevado: var(--sombra-md);

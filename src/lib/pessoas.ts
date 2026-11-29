@@ -2,31 +2,22 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { PessoaDaOrg } from "./pessoas-tipos";
 
-const APROVADOS = ["aprovado", "aceito"];
-
-/** Comitês de cada conta, pelos dados do bot (pedidos aprovados e coordenação). Falha não derruba. */
+/** Nomes dos comitês de cada conta, pela lista de membros do portal. Falha não derruba. */
 async function comitesPorConta(contas: string[]): Promise<Map<string, string[]>> {
   const saida = new Map<string, string[]>();
   try {
     const db = createAdminClient();
-    const ident = await db.from("identidades").select("conta_id, externo_id").eq("provedor", "telegram").in("conta_id", contas);
-    if (ident.error) throw ident.error;
-    const contaDe = new Map((ident.data ?? []).map((i) => [String(i.externo_id), i.conta_id as string]));
-    const telegram = [...contaDe.keys()].filter((i) => /^\d+$/.test(i));
-    if (!telegram.length) return saida;
-    const [comites, pedidos] = await Promise.all([
-      db.from("comites").select("slug, nome, coordenador_id"),
-      db.from("pedidos_comite").select("telegram_id, comite, status").in("telegram_id", telegram).in("status", APROVADOS),
+    const [comites, membros] = await Promise.all([
+      db.from("comites_org").select("slug, nome"),
+      db.from("comite_membros").select("comite_slug, conta_id").in("conta_id", contas),
     ]);
     if (comites.error) throw comites.error;
-    if (pedidos.error) throw pedidos.error;
+    if (membros.error) throw membros.error;
     const nomes = new Map((comites.data ?? []).map((c) => [c.slug as string, c.nome as string]));
-    const juntar = (externo: string, nome: string) => {
-      const conta = contaDe.get(externo);
-      if (conta && !saida.get(conta)?.includes(nome)) saida.set(conta, [...(saida.get(conta) ?? []), nome]);
-    };
-    for (const p of pedidos.data ?? []) juntar(String(p.telegram_id), nomes.get(p.comite as string) ?? (p.comite as string));
-    for (const c of comites.data ?? []) if (c.coordenador_id) juntar(String(c.coordenador_id), c.nome as string);
+    for (const m of membros.data ?? []) {
+      const conta = m.conta_id as string;
+      saida.set(conta, [...(saida.get(conta) ?? []), nomes.get(m.comite_slug as string) ?? (m.comite_slug as string)]);
+    }
   } catch (erro) {
     console.error("Falha ao buscar os comitês das pessoas:", erro);
   }

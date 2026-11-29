@@ -7,6 +7,7 @@ import type { ItemCalendario } from "@/lib/calendario";
  */
 export function corDoItem(item: ItemCalendario): string {
   if (item.tipo === "debate") return "bg-roxo text-sobre-roxo";
+  if (item.tipo === "reuniao") return item.cancelada ? "border border-dashed border-borda-forte bg-menu text-suave" : "bg-azul text-sobre-azul";
   if (item.atrasada) return "bg-absurdo text-sobre-absurdo";
   return {
     a_fazer: "bg-inverso text-sobre-inverso",
@@ -25,4 +26,5 @@ export const LEGENDA = [
   { rotulo: "Concluída", cor: "bg-verde" },
   { rotulo: "Atrasada", cor: "bg-absurdo rounded-full" },
   { rotulo: "Debate", cor: "bg-roxo" },
+  { rotulo: "Reunião", cor: "bg-azul" },
 ];

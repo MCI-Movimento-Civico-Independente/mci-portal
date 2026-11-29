@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { TbAt, TbCircleCheck, TbClockExclamation, TbLockOpen, TbMessage, TbUserPlus } from "react-icons/tb";
+import { TbAt, TbCalendarEvent, TbCircleCheck, TbClockExclamation, TbLockOpen, TbMessage, TbUserPlus } from "react-icons/tb";
 import { dataRelativa, formatarDataHora } from "@/lib/datas";
 import type { NotificacaoView, TipoNotificacao } from "@/lib/notificacoes/tipos";
 import { marcarComoLidas } from "./notificacoes-dados";
@@ -13,6 +13,7 @@ const ICONES: Record<TipoNotificacao, typeof TbAt> = {
   concluida: TbCircleCheck,
   liberada: TbLockOpen,
   prazo: TbClockExclamation,
+  reuniao: TbCalendarEvent,
 };
 
 /** Uma linha da lista. Clicar marca como lida e abre o link. */

@@ -32,7 +32,25 @@ export type ItemDebate = {
   publicado: boolean;
 };
 
-export type ItemCalendario = ItemTarefa | ItemDebate;
+export type ItemReuniao = {
+  tipo: "reuniao";
+  id: string;
+  titulo: string;
+  de: string;
+  ate: string;
+  /** Início e fim, "19:00", em Brasília. */
+  hora: string;
+  fim: string;
+  local: string | null;
+  cancelada: boolean;
+  encerrada: boolean;
+  /** Resposta de quem está vendo; null se não foi convidado. */
+  minha: "pendente" | "vou" | "nao_vou" | null;
+  confirmados: number;
+  convidados: number;
+};
+
+export type ItemCalendario = ItemTarefa | ItemDebate | ItemReuniao;
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const emUtc = (dia: string) => Date.parse(`${dia}T12:00:00Z`);
@@ -72,12 +90,13 @@ export const diaCurto = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}
 
 export const noDia = (item: ItemCalendario, dia: string) => item.de <= dia && dia <= item.ate;
 
-/** No dia: debates por horário; depois o que vence no dia, o que está atrasado e o resto. */
+/** No dia: reuniões e debates por horário; depois o que vence no dia, o atrasado e o resto. */
 export function ordenarDoDia(itens: ItemCalendario[], dia: string): ItemCalendario[] {
-  const peso = (i: ItemCalendario) => (i.tipo === "debate" ? 0 : i.prazo === dia ? 1 : i.atrasada ? 2 : i.status === "concluida" ? 4 : 3);
+  const peso = (i: ItemCalendario) => (i.tipo !== "tarefa" ? 0 : i.prazo === dia ? 1 : i.atrasada ? 2 : i.status === "concluida" ? 4 : 3);
+  const horario = (i: ItemCalendario) => (i.tipo === "tarefa" ? "" : i.hora);
   return itens
     .filter((i) => noDia(i, dia))
-    .sort((a, b) => peso(a) - peso(b) || (a.tipo === "debate" && b.tipo === "debate" ? a.hora.localeCompare(b.hora) : a.titulo.localeCompare(b.titulo, "pt-BR")));
+    .sort((a, b) => peso(a) - peso(b) || horario(a).localeCompare(horario(b)) || a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
 
 export type Faixa = {

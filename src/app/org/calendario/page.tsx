@@ -9,6 +9,7 @@ import { listarDebates } from "@/lib/debates";
 import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
 import { comitesBasicos, projetosBasicos } from "@/lib/organizacao";
+import { listarReunioes } from "@/lib/reunioes/servidor";
 import { listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
 
 export const metadata = { title: "Calendário · MCi" };
@@ -43,11 +44,13 @@ export default async function CalendarioPage({
   const projeto = projetos.find((p) => p.id === projetoParam)?.id;
   const minhas = quem === "minhas";
 
-  const [tarefas, aberta, debates] = await Promise.all([
+  const [tarefas, aberta, debates, reunioes] = await Promise.all([
     listarTarefas({ comite, projetoId: projeto }),
     tarefaId && UUID.test(tarefaId) ? tarefaPorId(tarefaId) : Promise.resolve(null),
     // Os debates não são de um comitê nem de um projeto: saem de cena com esses filtros.
     comite || projeto ? Promise.resolve([]) : listarDebates(de, ate),
+    // Reunião não é de um projeto.
+    projeto ? Promise.resolve([]) : listarReunioes(de, ate, sessao.conta.id, { comite, soMinhas: minhas }),
   ]);
   if (tarefaId && !aberta) notFound();
   const { itens, semData } = itensDeTarefas(tarefas, { de, ate, hoje, executor: minhas ? sessao.conta.id : undefined });
@@ -63,7 +66,7 @@ export default async function CalendarioPage({
       mes={mes}
       hoje={hoje}
       diaInicial={diaInicial}
-      itens={[...debates, ...itens]}
+      itens={[...reunioes, ...debates, ...itens]}
       filtros={{ minhas, comite, projeto }}
       comites={comites}
       projetos={projetos}

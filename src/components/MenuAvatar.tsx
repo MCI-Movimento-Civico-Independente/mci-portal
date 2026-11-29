@@ -58,9 +58,15 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
           <p className="truncate px-3 pb-2 pt-2 text-sm font-bold">{nome}</p>
           <div className="border-t border-borda pt-1.5">
             {podeOrg && (
-              <Link role="menuitem" href="/org" className={item}>
-                Organização
-              </Link>
+              <>
+                <Link role="menuitem" href="/org" className={item}>
+                  Organização
+                </Link>
+                {/* No celular não há menu lateral: é por aqui que se chega aos comitês. */}
+                <Link role="menuitem" href="/org/membros" className={item}>
+                  Membros dos comitês
+                </Link>
+              </>
             )}
             {souAdmin && (
               <Link role="menuitem" href="/org/admin" className={item}>

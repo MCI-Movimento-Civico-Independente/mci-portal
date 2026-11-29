@@ -1,0 +1,70 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSessao } from "@/lib/auth/sessao";
+import {
+  adicionarMembro,
+  buscarContas,
+  mudarPapelNoComite,
+  podeGerir,
+  removerMembro,
+  type PapelNoComite,
+  type Quem,
+  type Situacao,
+} from "@/lib/comites/membros";
+import { comitesBasicos } from "@/lib/organizacao";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FALHOU = "Algo deu errado. Tente de novo em alguns minutos.";
+
+async function exigirOrg(): Promise<Quem> {
+  const sessao = await getSessao();
+  if (!sessao) redirect("/login?next=/org/membros");
+  if (!sessao.podeOrg) redirect("/comunidade");
+  return { contaId: sessao.conta.id, souAdmin: sessao.souAdmin };
+}
+
+const comiteExiste = async (slug: string) => (await comitesBasicos()).some((c) => c.slug === slug);
+const ehPapel = (p: string): p is PapelNoComite => p === "coordenador" || p === "membro";
+
+async function mudar(comite: string, contaId: string, fazer: () => Promise<{ erro?: string }>) {
+  try {
+    if (!UUID.test(contaId) || !(await comiteExiste(comite))) return { erro: "Pedido inválido." };
+    const r = await fazer();
+    if (!r.erro) revalidatePath("/org", "layout");
+    return r;
+  } catch (erro) {
+    console.error("Falha ao mudar os membros do comitê:", erro);
+    return { erro: FALHOU };
+  }
+}
+
+/** Busca de contas para adicionar: só para quem pode mexer no comitê. */
+export async function buscarContasAction(comite: string, busca: string): Promise<{ contas?: Situacao[]; erro?: string }> {
+  const quem = await exigirOrg();
+  try {
+    if (typeof busca !== "string" || !(await comiteExiste(comite)) || !(await podeGerir(comite, quem))) return { erro: "Pedido inválido." };
+    return { contas: await buscarContas(comite, busca) };
+  } catch (erro) {
+    console.error("Falha ao buscar contas:", erro);
+    return { erro: FALHOU };
+  }
+}
+
+export async function adicionarMembroAction(comite: string, contaId: string, papel: string) {
+  const quem = await exigirOrg();
+  if (!ehPapel(papel)) return { erro: "Pedido inválido." };
+  return mudar(comite, contaId, () => adicionarMembro(quem, comite, contaId, papel));
+}
+
+export async function removerMembroAction(comite: string, contaId: string) {
+  const quem = await exigirOrg();
+  return mudar(comite, contaId, () => removerMembro(quem, comite, contaId));
+}
+
+export async function mudarPapelNoComiteAction(comite: string, contaId: string, papel: string) {
+  const quem = await exigirOrg();
+  if (!ehPapel(papel)) return { erro: "Pedido inválido." };
+  return mudar(comite, contaId, () => mudarPapelNoComite(quem, comite, contaId, papel));
+}

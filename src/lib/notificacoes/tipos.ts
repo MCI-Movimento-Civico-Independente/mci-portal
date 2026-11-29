@@ -7,6 +7,7 @@ export const TIPOS = [
   { tipo: "concluida", rotulo: "Conclusões", descricao: "Uma tarefa que você pediu foi concluída.", telegram: false },
   { tipo: "liberada", rotulo: "Tarefas liberadas", descricao: "A dependência foi concluída e a sua tarefa pode começar.", telegram: true },
   { tipo: "prazo", rotulo: "Prazos", descricao: "Sua tarefa vence amanhã ou atrasou.", telegram: false },
+  { tipo: "reuniao", rotulo: "Reuniões", descricao: "Convites, mudanças, cancelamentos e lembretes de reuniões.", telegram: true },
 ] as const;
 
 export type TipoNotificacao = (typeof TIPOS)[number]["tipo"];

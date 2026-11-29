@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { LinkLocal } from "@/components/LinkLocal";
 import { Avatar } from "@/components/ui/Avatar";
 import { EtiquetaStatus } from "@/components/ui/EtiquetaStatus";
-import { diaCurto, nomeDoDia, ordenarDoDia, type ItemCalendario, type ItemTarefa } from "@/lib/calendario";
+import { diaCurto, nomeDoDia, ordenarDoDia, type ItemCalendario, type ItemReuniao, type ItemTarefa } from "@/lib/calendario";
 import type { Pessoa } from "@/lib/tarefas";
 import { codigo } from "@/lib/vinculos/tipos";
 import { corDoItem } from "./cores";
@@ -15,6 +16,33 @@ function situacao(t: ItemTarefa, dia: string) {
   if (!t.prazo) return "Começa neste dia · sem data de conclusão";
   if (t.dataInicio === dia) return `Começa neste dia${periodo}`;
   return `Em andamento${periodo}`;
+}
+
+const MINHA = { pendente: "Responda se vai", vou: "Você vai", nao_vou: "Você não vai" };
+
+function Reuniao({ r }: { r: ItemReuniao }) {
+  const pedir = r.minha === "pendente" && !r.cancelada && !r.encerrada;
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="rotulo flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-suave">
+        <span className="bg-azul px-1.5 py-0.5 font-bold text-sobre-azul">Reunião</span>
+        <span className="font-bold text-texto">
+          {r.hora} às {r.fim}
+        </span>
+        {r.cancelada && <span className="bg-absurdo px-1.5 py-0.5 font-bold text-sobre-absurdo">Cancelada</span>}
+      </p>
+      <Link href={`/org/reunioes/${r.id}`} className={`flex min-h-9 items-center text-sm font-bold hover:text-marca-texto hover:underline ${r.cancelada ? "line-through opacity-70" : ""}`}>
+        {r.titulo}
+      </Link>
+      <p className="text-xs text-suave">
+        {r.local && `${r.local} · `}
+        {r.confirmados} de {r.convidados} {r.confirmados === 1 ? "confirmado" : "confirmados"}
+        {r.minha && !r.cancelada && (
+          <span className={pedir ? "font-bold text-marca-texto" : ""}> · {pedir || r.minha !== "pendente" ? MINHA[r.minha] : "Você não respondeu"}</span>
+        )}
+      </p>
+    </div>
+  );
 }
 
 /** Tudo o que acontece no dia escolhido. */
@@ -43,7 +71,9 @@ export function ListaDoDia({
           {doDia.map((item) => (
             <li key={`${item.tipo}-${item.id}`} className="flex gap-3 border-b border-borda p-3 last:border-b-0 md:px-4">
               <span aria-hidden="true" className={`w-1.5 shrink-0 self-stretch ${corDoItem(item)}`} />
-              {item.tipo === "debate" ? (
+              {item.tipo === "reuniao" ? (
+                <Reuniao r={item} />
+              ) : item.tipo === "debate" ? (
                 <div className="min-w-0 flex-1">
                   <p className="rotulo flex flex-wrap items-center gap-x-2 text-[10px] text-suave">
                     <span className="bg-roxo px-1.5 py-0.5 font-bold text-sobre-roxo">Debate</span>
