@@ -213,7 +213,7 @@ export async function criarReuniao(autor: Quem, d: DadosReuniao, agora = Date.no
     await db.from("reunioes").delete().eq("id", id);
     throw erroConvidados;
   }
-  const r = { id, titulo: d.titulo, inicioEm: inicio, duracao: d.duracao, local: d.local || null, link: d.link || null };
+  const r = { id, titulo: d.titulo, inicioEm: inicio, duracao: d.duracao, local: d.local || null, link: d.link || null, pauta: d.pauta };
   await avisarConvidados("convite", r, convidados, autor.contaId, new Date(agora).toISOString());
   return { id };
 }
@@ -252,14 +252,8 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
   if (error) throw error;
   if (!mudou?.length) return { erro: "Esta reunião foi cancelada." };
 
-  if (remarcou) {
-    // Data nova: todo mundo responde de novo.
-    const { error: erroZerar } = await db
-      .from("reuniao_convidados")
-      .update({ resposta: "pendente", respondido_em: null, respondido_por: null })
-      .eq("reuniao_id", id);
-    if (erroZerar) throw erroZerar;
-  }
+  // Ao mudar inicio_em, o próprio banco volta as respostas para "pendente", na mesma transação
+  // (gatilho reunioes_remarcada).
   const estava = new Set(antes.map((c) => c.conta_id));
   const fica = new Set(convidados.map((c) => c.contaId));
   const entram = convidados.filter((c) => !estava.has(c.contaId));
@@ -273,14 +267,17 @@ export async function editarReuniao(quem: Quem, id: string, d: DadosReuniao, ago
     if (erroEntrar) throw erroEntrar;
   }
 
-  const nova = { id, titulo: d.titulo, inicioEm: inicio, duracao: d.duracao, local: d.local || null, link: d.link || null };
+  const nova = { id, titulo: d.titulo, inicioEm: inicio, duracao: d.duracao, local: d.local || null, link: d.link || null, pauta: d.pauta };
   const continuam = convidados.filter((c) => estava.has(c.contaId));
   // Mudança de título ou pauta não incomoda ninguém.
   const mudouOnde = nova.local !== r.local || nova.link !== r.link || nova.duracao !== r.duracao_min;
   await avisarConvidados("convite", nova, entram, quem.contaId, carimbo);
   await avisarConvidados("retirado", nova, saem, quem.contaId, carimbo);
-  if (remarcou) await avisarConvidados("remarcada", nova, continuam, quem.contaId, carimbo);
-  else if (mudouOnde) await avisarConvidados("alterada", nova, continuam, quem.contaId, carimbo);
+  if (remarcou) {
+    // Quem remarcou, se for convidado, também recebe os botões novos.
+    const comBotoes = convidados.filter((c) => estava.has(c.contaId) || c.contaId === quem.contaId);
+    await avisarConvidados("remarcada", nova, comBotoes, quem.contaId, carimbo);
+  } else if (mudouOnde) await avisarConvidados("alterada", nova, continuam, quem.contaId, carimbo);
   return { id };
 }
 
@@ -325,6 +322,45 @@ export async function responderReuniao(contaId: string, id: string, resposta: "v
 }
 
 const HORA = 3_600_000;
+const SEMANA = 7 * 24 * HORA;
+
+export type MinhaReuniao = { id: string; titulo: string; inicioEm: string; local: string | null; resposta: Resposta };
+
+/**
+ * Reuniões dos próximos 7 dias em que a pessoa é convidada e não disse que não vai (as que estão
+ * acontecendo contam). Null se não deu para ler.
+ */
+export async function minhasProximas(contaId: string, agora = Date.now()): Promise<MinhaReuniao[] | null> {
+  try {
+    const db = createAdminClient();
+    const { data, error } = await db
+      .from("reunioes")
+      .select(COLUNAS)
+      .is("cancelada_em", null)
+      // Uma reunião dura no máximo 12 horas: as que começaram antes disso já acabaram.
+      .gte("inicio_em", new Date(agora - 12 * HORA).toISOString())
+      .lte("inicio_em", new Date(agora + SEMANA).toISOString())
+      .order("inicio_em")
+      .limit(300);
+    if (error) throw error;
+    const abertas = ((data ?? []) as unknown as Linha[]).filter((r) => fimDe(r.inicio_em, r.duracao_min) > agora);
+    if (!abertas.length) return [];
+    const meus = await db
+      .from("reuniao_convidados")
+      .select("reuniao_id, resposta")
+      .eq("conta_id", contaId)
+      .in("reuniao_id", abertas.map((r) => r.id));
+    if (meus.error) throw meus.error;
+    const resposta = new Map((meus.data ?? []).map((c) => [c.reuniao_id as string, c.resposta as Resposta]));
+    return abertas.flatMap((r) => {
+      const minha = resposta.get(r.id);
+      return minha && minha !== "nao_vou" ? [{ id: r.id, titulo: r.titulo, inicioEm: r.inicio_em, local: r.local, resposta: minha }] : [];
+    });
+  } catch (erro) {
+    console.error("Falha ao buscar as próximas reuniões:", erro);
+    return null;
+  }
+}
 
 /**
  * Lembretes de 1 dia e de 1 hora antes, para quem não disse que não vai. Rodar várias vezes não

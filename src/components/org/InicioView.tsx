@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/Card";
 import { EtiquetaStatus } from "@/components/ui/EtiquetaStatus";
 import type { Sessao } from "@/lib/auth/sessao";
 import { formatarPrazo } from "@/lib/datas";
-import { proximos, saudacao } from "@/lib/mock";
+import type { Proximo, Saudacao } from "@/lib/inicio";
 import type { ComiteResumo } from "@/lib/organizacao";
 import type { TarefaDb } from "@/lib/tarefas";
 import { CartaoComite } from "./CartaoComite";
@@ -16,12 +16,19 @@ type Props = {
   abertas: TarefaDb[];
   comites: ComiteResumo[];
   hoje: string;
+  saudacao: Saudacao;
+  /** Reuniões dos próximos 7 dias; null se não deu para ler (a frase não fala delas). */
+  reunioes: number | null;
+  proximos: Proximo[];
 };
+
+const fraseDasReunioes = (n: number) =>
+  `${n === 0 ? "nenhuma reunião" : n === 1 ? "1 reunião" : `${n} reuniões`} nos próximos 7 dias`;
 
 const titulo2 = "font-titulo text-xl font-extrabold uppercase tracking-tight md:text-2xl";
 
 /** Conteúdo da página Início (recebe os dados prontos, sem consultar nada). */
-export function InicioView({ primeiroNome, nivel, abertas, comites, hoje }: Props) {
+export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudacao, reunioes, proximos }: Props) {
   const tarefas = abertas.slice(0, 4);
 
   return (
@@ -40,8 +47,8 @@ export function InicioView({ primeiroNome, nivel, abertas, comites, hoje }: Prop
             <span className="font-serif text-[1.15em] font-normal normal-case italic">{primeiroNome}.</span>
           </h1>
           <p className="mt-3 max-w-md text-base leading-snug opacity-90 md:text-lg">
-            Você tem {abertas.length} {abertas.length === 1 ? "tarefa em aberto" : "tarefas em aberto"} e{" "}
-            {saudacao.reunioes} reunião do comitê de {saudacao.comiteReuniao}.
+            Você tem {abertas.length} {abertas.length === 1 ? "tarefa em aberto" : "tarefas em aberto"}
+            {reunioes !== null && ` e ${fraseDasReunioes(reunioes)}`}.
           </p>
           <Link
             href="/org/tarefas"
@@ -124,21 +131,24 @@ export function InicioView({ primeiroNome, nivel, abertas, comites, hoje }: Prop
         {/* Próximos: só no desktop */}
         <Card className="hidden md:col-start-2 md:row-start-2 md:block">
           <h2 className={titulo2}>Próximos</h2>
-          <ul className="mt-4 flex flex-col gap-3">
+          {proximos.length === 0 && <p className="mt-4 text-sm text-suave">Nada marcado nos próximos 7 dias.</p>}
+          <ul className="mt-4 flex flex-col gap-3 empty:hidden">
             {proximos.map((e) => (
-              <li key={e.id} className="flex items-center gap-4">
-                <span
-                  className={`flex size-14 shrink-0 flex-col items-center justify-center leading-none ${
-                    e.destaque ? "bg-marca text-sobre-marca" : "bg-bloco text-sobre-bloco"
-                  }`}
-                >
-                  <span className="rotulo text-[9px]">{e.diaSemana}</span>
-                  <span className="mt-0.5 font-impacto text-2xl">{e.dia}</span>
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">{e.titulo}</p>
-                  <p className="text-xs text-suave">{e.detalhe}</p>
-                </div>
+              <li key={e.id}>
+                <Link href={e.href} className="group flex items-center gap-4">
+                  <span
+                    className={`flex size-14 shrink-0 flex-col items-center justify-center leading-none ${
+                      e.tipo === "debate" ? "bg-roxo text-sobre-roxo" : "bg-azul text-sobre-azul"
+                    }`}
+                  >
+                    <span className="rotulo text-[9px]">{e.diaSemana}</span>
+                    <span className="mt-0.5 font-impacto text-2xl">{e.dia}</span>
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold group-hover:text-marca-texto group-hover:underline">{e.titulo}</span>
+                    <span className="block text-xs text-suave">{e.detalhe}</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

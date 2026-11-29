@@ -164,6 +164,12 @@ export default function DesignPage() {
                 abertas={TAREFAS.filter((t) => t.status !== "concluida")}
                 comites={COMITES.map((c, i) => ({ ...c, projetosAtivos: 2 - (i % 2), tarefasAbertas: 7 - i * 2 }))}
                 hoje="2026-11-22"
+                saudacao={{ data: "Domingo · 22 de novembro", dataCurta: "Dom · 22 nov", periodo: "Boa noite" }}
+                reunioes={1}
+                proximos={[
+                  { id: "e1", href: "#", tipo: "reuniao", diaSemana: "Ter", dia: "24", titulo: "Planejamento do portal", detalhe: "19:00 · online", quando: "2026-11-24 19:00" },
+                  { id: "e2", href: "#", tipo: "debate", diaSemana: "Qui", dia: "26", titulo: "Saneamento básico", detalhe: "20:00 · debate", quando: "2026-11-26 20:00" },
+                ]}
               />
             </div>
           </div>

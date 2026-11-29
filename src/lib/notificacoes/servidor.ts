@@ -1,7 +1,8 @@
 import "server-only";
 import { after } from "next/server";
+import { enviarConvites } from "@/lib/reunioes/envios";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { avisarNoTelegram } from "./telegram";
+import { avisarNoTelegram, type Aviso } from "./telegram";
 import { preferenciasPadrao, type NotificacaoView, type Preferencias, type TipoNotificacao } from "./tipos";
 
 export type NovaNotificacao = {
@@ -19,11 +20,20 @@ export type NovaNotificacao = {
   externos?: boolean;
   /** Campos a mais no pedido ao bot; vai junto "acesso_portal". */
   telegram?: Record<string, unknown>;
+  /** Manda no Telegram mesmo para quem fez a ação (sem pôr no sininho dessa pessoa). */
+  incluirAtor?: boolean;
+  /** Corpo mais longo que o comum, mantendo as quebras de linha. */
+  corpoLongo?: boolean;
 };
 
-const cortar = (t: string, max: number) => {
-  const limpo = t.replace(/\s+/g, " ").trim();
-  return limpo.length > max ? `${limpo.slice(0, max - 1)}…` : limpo;
+const CORPO = 300;
+const CORPO_LONGO = 700;
+
+const cortar = (t: string, max: number, manterLinhas = false) => {
+  const limpo = (manterLinhas ? t.replace(/[^\S\n]+/g, " ").replace(/\n{3,}/g, "\n\n") : t.replace(/\s+/g, " ")).trim();
+  if (limpo.length <= max) return limpo;
+  // Corta sem partir ao meio um caractere de duas unidades (emoji), que o banco recusaria.
+  return `${limpo.slice(0, max - 1).replace(/[\uD800-\uDBFF]$/, "")}…`;
 };
 
 /** Roda depois da resposta, sem segurar a ação da pessoa. */
@@ -43,7 +53,9 @@ function depois(tarefa: () => Promise<unknown>) {
 export async function notificar(lista: NovaNotificacao[]): Promise<number> {
   try {
     const unicas = [
-      ...new Map(lista.filter((n) => n.contaId !== n.atorId).map((n) => [`${n.contaId}|${n.tipo}|${n.referencia}`, n])).values(),
+      ...new Map(
+        lista.filter((n) => n.contaId !== n.atorId || n.incluirAtor).map((n) => [`${n.contaId}|${n.tipo}|${n.referencia}`, n]),
+      ).values(),
     ];
     if (!unicas.length) return 0;
     const db = createAdminClient();
@@ -68,13 +80,13 @@ export async function notificar(lista: NovaNotificacao[]): Promise<number> {
         conta_id: n.contaId,
         tipo: n.tipo,
         titulo: cortar(n.titulo, 200),
-        corpo: cortar(n.corpo, 300),
+        corpo: cortar(n.corpo, n.corpoLongo ? CORPO_LONGO : CORPO, n.corpoLongo),
         link: n.link,
         ator_conta_id: n.atorId,
         origem_tipo: n.origemTipo,
         origem_id: n.origemId,
         referencia: n.referencia,
-        no_portal: preferencia(n).portal && comAcesso.has(n.contaId),
+        no_portal: preferencia(n).portal && comAcesso.has(n.contaId) && n.contaId !== n.atorId,
       }));
     if (!linhas.length) return 0;
     // ignoreDuplicates: volta só o que entrou agora, e só isso vai para o Telegram.
@@ -87,11 +99,15 @@ export async function notificar(lista: NovaNotificacao[]): Promise<number> {
     const pedidos = new Map(unicas.map((n) => [`${n.contaId}|${n.tipo}|${n.referencia}`, n]));
     const paraTelegram = novas
       .filter((n) => (escolha.get(`${n.conta_id}|${n.tipo}`) ?? padrao[n.tipo]).telegram)
-      .map((n) => {
-        const extras = pedidos.get(`${n.conta_id}|${n.tipo}|${n.referencia}`)?.telegram;
-        return { ...n, extras: extras && { ...extras, acesso_portal: comAcesso.has(n.conta_id) } };
+      .map(({ conta_id, tipo, titulo, corpo, link, referencia }): Aviso => {
+        const extras = pedidos.get(`${conta_id}|${tipo}|${referencia}`)?.telegram;
+        return { conta_id, titulo, corpo, link, extras: extras && { ...extras, acesso_portal: comAcesso.has(conta_id) } };
       });
-    if (paraTelegram.length) depois(() => avisarNoTelegram(paraTelegram));
+    // Convites com botões têm fila própria, com repetição se o bot não responder.
+    const convites = paraTelegram.filter((n) => n.extras?.presenca === true);
+    const comuns = paraTelegram.filter((n) => n.extras?.presenca !== true);
+    if (convites.length) depois(() => enviarConvites(convites));
+    if (comuns.length) depois(() => avisarNoTelegram(comuns));
     return novas.length;
   } catch (erro) {
     console.error("Falha ao gerar notificações:", erro);

@@ -14,11 +14,20 @@ export type ReuniaoAvisada = {
   duracao: number;
   local: string | null;
   link: string | null;
+  pauta?: string;
   motivo?: string | null;
 };
 
 /** No Telegram, saem na hora e com os botões Vou e Não vou. */
 const COM_BOTOES: Aviso[] = ["convite", "remarcada"];
+/** Quanto da pauta vai no convite. */
+const TRECHO_DA_PAUTA = 300;
+
+function trechoDaPauta(pauta: string) {
+  // Por caractere, para não partir emoji.
+  const letras = Array.from(pauta.trim());
+  return letras.length > TRECHO_DA_PAUTA ? `${letras.slice(0, TRECHO_DA_PAUTA).join("")}…` : letras.join("");
+}
 
 export const linkDaReuniao = (id: string) => `/org/reunioes/${id}`;
 
@@ -40,12 +49,16 @@ function corpo(aviso: Aviso, r: ReuniaoAvisada, pendente: boolean) {
   if (aviso === "retirado") return `${quando}. Você não está mais entre os convidados.`;
   const onde = [r.local && `Local: ${r.local}`, r.link && `Link: ${r.link}`].filter(Boolean).join(". ");
   const falta = pendente && aviso.startsWith("lembrete") ? "Você ainda não respondeu." : "";
-  return [quando, onde, falta].filter(Boolean).join(". ");
+  const resumo = [quando, onde, falta].filter(Boolean).join(". ");
+  // O convite leva o começo da pauta, depois da data e do local.
+  const pauta = COM_BOTOES.includes(aviso) ? trechoDaPauta(r.pauta ?? "") : "";
+  return pauta ? `${resumo}\n\nPauta: ${pauta}` : resumo;
 }
 
 /**
  * Avisa os convidados. `marca` identifica o acontecimento: o mesmo não chega duas vezes à mesma
- * pessoa. `atorId` é quem fez a mudança (não recebe); null nos lembretes.
+ * pessoa. `atorId` é quem fez a mudança; null nos lembretes. Essa pessoa só recebe na
+ * remarcação, porque o convite antigo dela deixa de valer.
  */
 export async function avisarConvidados(
   aviso: Aviso,
@@ -68,6 +81,8 @@ export async function avisarConvidados(
       origemId: r.id,
       referencia: `reuniao:${r.id}:${aviso}:${marca}`,
       externos: true,
+      incluirAtor: aviso === "remarcada",
+      corpoLongo: true,
       telegram: { reuniao_id: r.id, inicio_em: r.inicioEm, presenca: COM_BOTOES.includes(aviso) },
     })),
   );
