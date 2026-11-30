@@ -7,14 +7,18 @@ import { excluirGrupoAction, moverGrupoAction } from "@/app/org/projetos/acoes";
 import { itemDeMenu, MenuSuspenso } from "@/components/paginas/MenuSuspenso";
 import { BotaoAcao } from "@/components/ui/BotaoAcao";
 import type { GrupoBasico } from "@/lib/grupos-tipos";
+import { fraseDoProgresso, type Progresso } from "@/lib/progresso";
 import { FormEditarGrupo, PaletaCor } from "./FormGrupo";
 
 type Props = {
   grupo: GrupoBasico;
   /** O último grupo do projeto não pode ser excluído. */
   podeExcluir?: boolean;
-  total: number;
-  feitas: number;
+  progresso: Progresso;
+  /** Caixa que seleciona as tarefas do grupo (no quadro do projeto). */
+  selecao?: ReactNode;
+  /** Avisa quando o grupo é aberto ou recolhido. */
+  aoAlternar?: (aberto: boolean) => void;
   /** Link que abre "Nova tarefa" já com este grupo escolhido. */
   hrefNovaTarefa: string;
   primeiro?: boolean;
@@ -23,18 +27,19 @@ type Props = {
 };
 
 /** Grupo do projeto (como na Monday): cabeçalho que expande e comprime a lista de tarefas. */
-export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro = false, ultimo = false, podeExcluir = true, children }: Props) {
+export function GrupoRecolhivel({ grupo, progresso, selecao, aoAlternar, hrefNovaTarefa, primeiro = false, ultimo = false, podeExcluir = true, children }: Props) {
   const [aberto, setAberto] = useState(true);
   const [editando, setEditando] = useState(false);
   const nome = grupo.nome;
   const idConteudo = `grupo-${grupo.id}`;
-  const pct = total > 0 ? Math.round((feitas / total) * 100) : 0;
+  const { tarefas: total, pct } = progresso;
   const avisoExcluir = `Excluir o grupo "${nome}"?${total > 0 ? ` As ${total} tarefas dele não são apagadas: vão para o primeiro grupo que sobrar.` : ""}`;
 
   return (
     <section id={`secao-grupo-${grupo.id}`} aria-label={nome} className="scroll-mt-24 border-2 border-borda bg-superficie">
       <div className="flex flex-wrap items-center gap-x-2 border-b-2 border-borda">
-        <div className="pl-1">
+        {selecao}
+        <div className={selecao ? "" : "pl-1"}>
           <PaletaCor id={grupo.id} cor={grupo.cor} nome={nome} />
         </div>
         {editando ? (
@@ -44,7 +49,10 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
             type="button"
             aria-expanded={aberto}
             aria-controls={idConteudo}
-            onClick={() => setAberto((v) => !v)}
+            onClick={() => {
+              setAberto(!aberto);
+              aoAlternar?.(!aberto);
+            }}
             className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-1 text-left hover:text-marca-texto"
           >
             <TbChevronRight size={18} aria-hidden="true" className={`shrink-0 transition-transform ${aberto ? "rotate-90" : ""}`} />
@@ -53,7 +61,12 @@ export function GrupoRecolhivel({ grupo, total, feitas, hrefNovaTarefa, primeiro
               <span className="truncate font-titulo text-[15px] font-extrabold uppercase tracking-tight md:text-lg">{nome}</span>
               <span className="rotulo shrink-0 text-suave max-md:text-[10px]">
                 {total} {total === 1 ? "tarefa" : "tarefas"}
-                {total > 0 && ` · ${pct}%`}
+                {total > 0 && (
+                  <>
+                    {" · "}
+                    <span title={fraseDoProgresso(progresso)}>{pct}%</span>
+                  </>
+                )}
               </span>
             </span>
           </button>

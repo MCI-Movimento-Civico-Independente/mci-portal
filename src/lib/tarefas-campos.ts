@@ -69,3 +69,6 @@ export const campoPorChave = (chave: string) => CAMPOS.find((c) => c.chave === c
 /** Campos que cada formulário pode adicionar ou remover. */
 export const CAMPOS_CONFIGURAVEIS = CAMPOS.filter((c) => !c.fixo);
 export const CHAVES_CONFIGURAVEIS: string[] = CAMPOS_CONFIGURAVEIS.map((c) => c.chave);
+
+/** Quantas tarefas uma ação em massa altera de uma vez. */
+export const LIMITE_EM_MASSA = 300;

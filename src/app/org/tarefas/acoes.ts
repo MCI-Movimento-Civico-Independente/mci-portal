@@ -40,7 +40,8 @@ import type { ComentarioView, EventoView } from "@/components/tarefas/Atividade"
 import { resumirPremios, type PremioXp } from "@/lib/xp";
 import type { AvisoXp } from "@/lib/xp-tipos";
 import { avisoDeBloqueio } from "@/lib/vinculos/tipos";
-import { campoPorChave, type CampoTarefa, type ChaveCampo, type Prioridade } from "@/lib/tarefas-campos";
+import { campoPorChave, LIMITE_EM_MASSA, type CampoTarefa, type ChaveCampo, type Prioridade } from "@/lib/tarefas-campos";
+import { emPartes } from "@/lib/supabase/paginar";
 
 export type EstadoForm = {
   erro?: string;
@@ -635,7 +636,7 @@ export type MudancaEmMassa =
 /** Aplica a mesma mudança a várias subtarefas de uma vez (status, pessoas ou período). */
 export async function atualizarEmMassaAction(ids: string[], mudanca: MudancaEmMassa, forcar = false): Promise<EstadoForm> {
   const sessao = await exigirOrg();
-  if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || ids.some((i) => typeof i !== "string" || !UUID.test(i))) {
+  if (!Array.isArray(ids) || ids.length === 0 || ids.length > LIMITE_EM_MASSA || ids.some((i) => typeof i !== "string" || !UUID.test(i))) {
     return { erro: "Pedido inválido." };
   }
   const alvos = [...new Set(ids)];
@@ -680,7 +681,11 @@ export async function atualizarEmMassaAction(ids: string[], mudanca: MudancaEmMa
     conjunto.filter(Boolean).length ? conjunto.filter(Boolean).map((i) => cat.membros.find((m) => m.id === i)?.nome?.trim() || "Membro").join(", ") : null;
 
   if (mudanca.tipo === "status" && !forcar && AVANCA.has(mudanca.valor)) {
-    const selecionadas = (await Promise.all(alvos.map((id) => tarefaPorId(id)))).filter((t): t is TarefaDb => !!t);
+    // Em partes, para não disparar centenas de consultas ao mesmo tempo.
+    const selecionadas: TarefaDb[] = [];
+    for (const parte of emPartes(alvos, 20)) {
+      selecionadas.push(...(await Promise.all(parte.map((id) => tarefaPorId(id)))).filter((t): t is TarefaDb => !!t));
+    }
     // Concluindo em conjunto, a dependência que está na própria seleção deixa de estar aberta.
     const juntas = new Set(mudanca.valor === "concluida" ? selecionadas.map((t) => t.numero) : []);
     const bloqueadas = selecionadas

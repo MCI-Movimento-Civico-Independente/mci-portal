@@ -11,6 +11,7 @@ import { anunciarXp } from "@/components/org/avisos-xp";
 import { itemDeMenu, MenuSuspenso } from "@/components/paginas/MenuSuspenso";
 import { Avatar } from "@/components/ui/Avatar";
 import { hojeSP } from "@/lib/datas";
+import { fraseDoProgresso } from "@/lib/progresso";
 import { PRIORIDADE_OPCOES, STATUS_OPCOES, type Opcao } from "@/lib/tarefas-campos";
 import {
   codigo,
@@ -346,8 +347,8 @@ function GrupoBlocoView(props: NodeViewProps) {
     );
   }
   const g = s.valor;
-  const total = Object.values(g.contagem).reduce((a, b) => a + b, 0);
-  const pct = total ? Math.round((g.contagem.concluida / total) * 100) : 0;
+  const { pct, tarefas: total, feitas } = g.progresso;
+  const frase = fraseDoProgresso(g.progresso);
   return (
     <NodeViewWrapper className="my-2" contentEditable={false} data-bid={props.node.attrs.bid}>
       <div className={`border bg-menu p-3 ${props.selected ? "border-marca-texto outline-2 outline-marca-texto" : "border-borda"}`}>
@@ -367,12 +368,20 @@ function GrupoBlocoView(props: NodeViewProps) {
             </span>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-3">
-          <div role="progressbar" aria-label="Tarefas concluídas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-2 flex-1 bg-sutil">
+        <div className="mt-3 flex items-center gap-3" title={frase}>
+          <div
+            role="progressbar"
+            aria-label="Progresso do grupo"
+            aria-valuenow={pct}
+            aria-valuetext={`${pct}%. ${frase}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2 flex-1 bg-sutil"
+          >
             <div className="h-full bg-verde" style={{ width: `${pct}%` }} />
           </div>
           <span className="rotulo text-[10px] text-suave">
-            {g.contagem.concluida} de {total} · {pct}%
+            {feitas} de {total} · {pct}%
           </span>
         </div>
       </div>

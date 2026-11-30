@@ -14,7 +14,8 @@ import { aplicarTrocas, type Troca } from "./trocas";
 
 // Mesmo modelo de acesso do projeto: quem chama já conferiu o login e o papel.
 
-export type Aba = { id: string; projeto_id: string; tipo: "pagina"; titulo: string; posicao: number };
+export type TipoDeAba = "pagina" | "cronograma";
+export type Aba = { id: string; projeto_id: string; tipo: TipoDeAba; titulo: string; posicao: number };
 
 const COLUNAS = "id, projeto_id, tipo, titulo, posicao";
 
@@ -85,6 +86,35 @@ export async function criarPagina(projetoId: string, autorId: string): Promise<s
   return inserirPagina({ projeto_id: projetoId, titulo: "Nova página", posicao, criado_por: autorId });
 }
 
+/**
+ * A aba Cronograma do projeto: só uma por projeto, então devolve a que já existe. Não tem
+ * conteúdo próprio; o que ela mostra são as tarefas.
+ */
+export async function criarCronograma(projetoId: string, autorId: string): Promise<{ id: string } | "sem_projeto" | "sem_migracao"> {
+  const db = createAdminClient();
+  const { data, error } = await db.from("projetos").select("id").eq("id", projetoId).maybeSingle();
+  if (error) throw error;
+  if (!data) return "sem_projeto";
+  const existente = async () => (await listarAbas(projetoId)).find((a) => a.tipo === "cronograma");
+  const ja = await existente();
+  if (ja) return { id: ja.id };
+  const posicao = (await listarAbas(projetoId)).reduce((m, a) => Math.max(m, a.posicao + 1), 0);
+  const nova = await db
+    .from("projeto_abas")
+    .insert({ projeto_id: projetoId, tipo: "cronograma", titulo: "Cronograma", posicao, criado_por: autorId })
+    .select("id")
+    .single();
+  if (!nova.error) return { id: nova.data.id as string };
+  // O banco ainda não aceita o tipo novo.
+  if (nova.error.code === "23514") return "sem_migracao";
+  // Outra pessoa criou ao mesmo tempo.
+  if (nova.error.code === "23505") {
+    const outra = await existente();
+    if (outra) return { id: outra.id };
+  }
+  throw nova.error;
+}
+
 export async function renomearAba(id: string, titulo: string): Promise<boolean> {
   const { data, error } = await createAdminClient()
     .from("projeto_abas")
@@ -107,7 +137,8 @@ export async function reordenarAbas(projetoId: string, ids: string[]): Promise<v
 export async function duplicarAba(id: string, quem: Quem): Promise<string | null> {
   const autorId = quem.contaId;
   const aba = await abaPorId(id);
-  if (!aba) return null;
+  // O Cronograma é um só: não há cópia.
+  if (!aba || aba.tipo !== "pagina") return null;
   const { data, error } = await createAdminClient()
     .from("projeto_paginas")
     .select("conteudo, conteudo_texto, arquivos")
@@ -170,18 +201,19 @@ export async function listarLixeira(projetoId: string): Promise<{ id: string; ti
   return (data ?? []).map((a) => ({ id: a.id as string, titulo: a.titulo as string, excluidoEm: a.excluido_em as string }));
 }
 
-/** Tira a página da lixeira e a põe no fim das abas. */
-export async function restaurarAba(id: string, quem: Quem): Promise<boolean> {
+/** Tira a aba da lixeira e a põe no fim. */
+export async function restaurarAba(id: string, quem: Quem): Promise<boolean | "ja_tem_cronograma"> {
   const db = createAdminClient();
   const { data: aba, error } = await db
     .from("projeto_abas")
-    .select("projeto_id")
+    .select("projeto_id, tipo")
     .eq("id", id)
     .gte("excluido_em", inicioDaLixeira())
     .maybeSingle();
   if (error) throw error;
   if (!aba) return false;
   const abas = await listarAbas(aba.projeto_id as string);
+  if (aba.tipo === "cronograma" && abas.some((a) => a.tipo === "cronograma")) return "ja_tem_cronograma";
   const posicao = abas.reduce((m, a) => Math.max(m, a.posicao + 1), 0);
   const { error: erroUpd } = await db.from("projeto_abas").update({ excluido_em: null, posicao }).eq("id", id);
   if (erroUpd) throw erroUpd;

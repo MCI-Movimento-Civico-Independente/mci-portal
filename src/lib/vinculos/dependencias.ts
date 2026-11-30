@@ -39,6 +39,23 @@ export async function bloqueiosAbertos(ids?: string[]): Promise<Map<string, numb
   return saida;
 }
 
+export type Ligacao = { tarefa: string; dependeDe: string };
+
+/** As dependências em que as duas pontas estão na lista. Sem a migração, nenhuma. */
+export async function ligacoesEntre(ids: string[]): Promise<Ligacao[]> {
+  const todas = new Set(ids);
+  const saida: Ligacao[] = [];
+  for (const lote of emLotes(ids)) {
+    const { data, error } = await createAdminClient().from("tarefa_dependencias").select("tarefa_id, depende_de_id").in("tarefa_id", lote).limit(5000);
+    if (error) {
+      if (error.code === "PGRST205" || error.code === "42P01") return [];
+      throw error;
+    }
+    for (const p of (data ?? []) as Par[]) if (todas.has(p.depende_de_id)) saida.push({ tarefa: p.tarefa_id, dependeDe: p.depende_de_id });
+  }
+  return saida;
+}
+
 /** As tarefas de que esta depende. */
 export async function listarDependencias(tarefaId: string): Promise<Dependencia[]> {
   const { data, error } = await createAdminClient()

@@ -3,21 +3,32 @@ import { podeVerProjeto, type Quem } from "@/lib/auth/projetos";
 import type { Documento } from "@/lib/editor/documento";
 import { mencoesDePessoas } from "@/lib/editor/bid";
 import { nomesDasContas, saoDaOrg } from "@/lib/pessoas";
+import { calcularProgresso } from "@/lib/progresso";
+import { tarefasParaProgresso } from "@/lib/progresso-servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { extrairReferencias, idsCitados, type Referencia, type Rotulo } from "./referencias";
 import { codigo, temAcesso, type GrupoVinculo, type TarefaVinculo, type TipoRef, type Vinculos } from "./tipos";
 
-/** Todas as tarefas e grupos pedidos numa consulta só (função portal_vinculos no banco). */
+/**
+ * Todas as tarefas e grupos pedidos numa consulta só (função portal_vinculos no banco); com
+ * grupos, o progresso deles é calculado à parte, pela mesma função do resto do portal.
+ */
 export async function buscarVinculos(tarefas: string[], grupos: string[], quem: Quem): Promise<Vinculos> {
   const saida: Vinculos = { tarefas: {}, grupos: {} };
   if (!tarefas.length && !grupos.length) return saida;
   const { data, error } = await createAdminClient().rpc("portal_vinculos", { p_tarefas: tarefas, p_grupos: grupos });
   if (error) throw error;
-  const r = data as { tarefas: TarefaVinculo[]; grupos: GrupoVinculo[] };
+  const r = data as { tarefas: TarefaVinculo[]; grupos: Omit<GrupoVinculo, "progresso">[] };
   for (const t of r.tarefas) {
     saida.tarefas[t.id] = podeVerProjeto(quem, t.projeto_id) ? { ...t, numero: Number(t.numero) } : { semAcesso: true };
   }
-  for (const g of r.grupos) saida.grupos[g.id] = podeVerProjeto(quem, g.projeto_id) ? g : { semAcesso: true };
+  const visiveis = r.grupos.filter((g) => podeVerProjeto(quem, g.projeto_id));
+  const dosGrupos = visiveis.length ? await tarefasParaProgresso({ coluna: "grupo_id", valores: visiveis.map((g) => g.id) }) : [];
+  for (const g of r.grupos) {
+    saida.grupos[g.id] = visiveis.includes(g)
+      ? { ...g, progresso: calcularProgresso(dosGrupos.filter((t) => t.grupo_id === g.id)) }
+      : { semAcesso: true };
+  }
   return saida;
 }
 

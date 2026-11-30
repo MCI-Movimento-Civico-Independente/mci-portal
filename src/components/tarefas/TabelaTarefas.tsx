@@ -14,6 +14,7 @@ import { CelulaOpcao, CelulaProjeto, CelulaTitulo } from "./Celulas";
 import { CelulaPessoa } from "./CelulaPessoa";
 import { CelulaPeriodo } from "./CelulaPeriodo";
 import { Cadeado } from "./Cadeado";
+import { CaixaDaLinha } from "./CaixaDeSelecao";
 import { SubtarefasOrdenaveis } from "./SubtarefasOrdenaveis";
 import { LinhaNovaSubtarefa } from "./LinhaNovaSubtarefa";
 import { Progresso } from "./Progresso";
@@ -24,18 +25,18 @@ import { Progresso } from "./Progresso";
  * linhas juntas (cabeçalho, tarefas e subtarefas). A coluna "Solicitante" só aparece em
  * áreas largas (@6xl, medido pelo espaço da tabela, não da tela).
  *
- * Modo projeto (arrastável): alça | expandir | tarefa | executor | status | prioridade | período
+ * Modo projeto (arrastável): alça | seleção | expandir | tarefa | executor | status | prioridade | período
  * Modo lista:                        expandir | tarefa | projeto | executor | status | prioridade | período
  *
  * Em tela pequena (max-md) cada tarefa ocupa uma linha só: o assunto é cortado com "…" e a
  * coluna dele acompanha a largura da área, deixando as próximas à vista para rolar.
  */
 const COLUNAS_PROJETO =
-  "grid-cols-[20px_24px_minmax(160px,1fr)_84px_96px_84px_150px] @6xl:grid-cols-[20px_24px_minmax(160px,1fr)_84px_84px_96px_84px_150px] max-md:grid-cols-[20px_24px_clamp(180px,calc(100cqw_-_112px),360px)_56px_104px_80px_128px]";
+  "grid-cols-[20px_24px_24px_minmax(160px,1fr)_84px_96px_84px_150px] @6xl:grid-cols-[20px_24px_24px_minmax(160px,1fr)_84px_84px_96px_84px_150px] max-md:grid-cols-[20px_24px_24px_clamp(180px,calc(100cqw_-_140px),360px)_56px_104px_80px_128px]";
 const COLUNAS_LISTA =
   "grid-cols-[24px_minmax(160px,1fr)_130px_84px_96px_84px_150px] @6xl:grid-cols-[24px_minmax(160px,1fr)_130px_84px_84px_96px_84px_150px] max-md:grid-cols-[24px_clamp(180px,calc(100cqw_-_84px),360px)_120px_56px_104px_80px_128px]";
 // Largura mínima do conteúdo: abaixo disso a barra de rolagem aparece.
-const LARGURA_PROJETO = "min-w-[680px] max-md:w-max max-md:min-w-full";
+const LARGURA_PROJETO = "min-w-[708px] max-md:w-max max-md:min-w-full";
 const LARGURA_LISTA = "min-w-[780px] max-md:w-max max-md:min-w-full";
 
 type Props = {
@@ -52,6 +53,8 @@ type Props = {
   grupos?: GrupoBasico[];
   /** Id do grupo: a lista vira área de soltar (também quando está vazia). */
   grupoId?: string;
+  /** Seleção das tarefas para ações em massa (no quadro do projeto). */
+  marcacao?: { marcada: (id: string) => boolean; alternar: (id: string, intervalo: boolean) => void };
 };
 
 type LinhaProps = Omit<Props, "tarefas"> & {
@@ -63,29 +66,29 @@ type LinhaProps = Omit<Props, "tarefas"> & {
   arrastarPeloTitulo?: (e: React.PointerEvent) => void;
   fantasma?: boolean;
   /** Subtarefa selecionável (ações em massa): caixa de seleção no lugar da setinha. */
-  selecao?: { marcado: boolean; alternar: () => void };
+  selecao?: { marcado: boolean; alternar: (intervalo: boolean) => void };
 };
 
-function Linha({ t, membros, comites, projetos, hoje, qs, caminho = "/org/tarefas", grupos, sub = false, expansor, alca, arrastarPeloTitulo, fantasma = false, selecao }: LinhaProps) {
+function Linha({ t, membros, comites, projetos, hoje, qs, caminho = "/org/tarefas", grupos, sub = false, expansor, alca, arrastarPeloTitulo, fantasma = false, selecao, marcacao }: LinhaProps) {
   const href = `${caminho}?${qs ? `${qs}&` : ""}tarefa=${t.id}`;
   const feitas = t.subtarefas.filter((s) => s.status === "concluida").length;
   const modoProjeto = !!grupos;
+  const marcada = sub ? !!selecao?.marcado : !!marcacao?.marcada(t.id);
 
   return (
     <div
-      className={`grid items-center gap-x-1 border-b border-borda hover:bg-sutil ${modoProjeto ? COLUNAS_PROJETO : COLUNAS_LISTA} ${sub ? "bg-sutil/60" : ""} ${fantasma ? "opacity-40" : ""}`}
+      className={`grid items-center gap-x-1 border-b border-borda hover:bg-sutil ${modoProjeto ? COLUNAS_PROJETO : COLUNAS_LISTA} ${marcada ? "bg-sutil" : sub ? "bg-sutil/60" : ""} ${fantasma ? "opacity-40" : ""}`}
     >
       {modoProjeto && <div className="flex size-5 items-center justify-center">{alca}</div>}
+      {modoProjeto && (
+        <div className="flex size-6 items-center justify-center">
+          {!sub && marcacao && (
+            <CaixaDaLinha marcada={marcada} alternar={(intervalo) => marcacao.alternar(t.id, intervalo)} rotulo={`Selecionar a tarefa ${t.titulo}`} />
+          )}
+        </div>
+      )}
       <div className="flex size-6 items-center justify-center">
-        {sub && selecao && (
-          <input
-            type="checkbox"
-            checked={selecao.marcado}
-            onChange={selecao.alternar}
-            aria-label={`Selecionar a subtarefa ${t.titulo}`}
-            className="size-4 accent-marca"
-          />
-        )}
+        {sub && selecao && <CaixaDaLinha marcada={selecao.marcado} alternar={selecao.alternar} rotulo={`Selecionar a subtarefa ${t.titulo}`} />}
         {expansor && !sub && (
           <button
             type="button"
@@ -210,14 +213,14 @@ function ItemArrastavel(props: Omit<LinhaProps, "expansor" | "sub">) {
 }
 
 /** Lista no estilo Monday: campos editáveis na própria linha e subtarefas em lista suspensa. */
-export function TabelaTarefas({ tarefas, membros, comites, projetos, hoje, qs, caminho, grupos, grupoId }: Props) {
+export function TabelaTarefas({ tarefas, membros, comites, projetos, hoje, qs, caminho, grupos, grupoId, marcacao }: Props) {
   const arrastavel = !!grupos && !!grupoId;
   const { setNodeRef } = useDroppable({ id: `grupo:${grupoId ?? "-"}`, disabled: !arrastavel });
   const modoProjeto = !!grupos;
   const colunas = modoProjeto ? COLUNAS_PROJETO : COLUNAS_LISTA;
 
   const itens = tarefas.map((t) => {
-    const props = { t, membros, comites, projetos, hoje, qs, caminho, grupos };
+    const props = { t, membros, comites, projetos, hoje, qs, caminho, grupos, marcacao };
     return arrastavel ? <ItemArrastavel key={t.id} {...props} /> : <ItemFixo key={t.id} {...props} />;
   });
 
@@ -226,6 +229,7 @@ export function TabelaTarefas({ tarefas, membros, comites, projetos, hoje, qs, c
     <div className="@container overflow-x-auto pb-1 [scrollbar-width:thin]">
       <div className={modoProjeto ? LARGURA_PROJETO : LARGURA_LISTA}>
         <div aria-hidden="true" className={`grid gap-x-1 border-b border-borda-forte pb-1 rotulo text-[10px] text-suave ${colunas}`}>
+          {modoProjeto && <span />}
           {modoProjeto && <span />}
           <span />
           <span>Tarefa</span>

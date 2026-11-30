@@ -35,7 +35,7 @@ export function Lixeira({ projetoId, aoRestaurar, aoFechar }: { projetoId: strin
           <h2 id="titulo-lixeira" className="font-titulo text-xl font-extrabold">
             Lixeira
           </h2>
-          <p className="mt-1 text-sm text-suave">Páginas excluídas nos últimos {PAGINA.diasNaLixeira} dias.</p>
+          <p className="mt-1 text-sm text-suave">Abas excluídas nos últimos {PAGINA.diasNaLixeira} dias.</p>
         </div>
         <button
           type="button"
@@ -65,7 +65,7 @@ export function Lixeira({ projetoId, aoRestaurar, aoFechar }: { projetoId: strin
               </div>
               <button
                 type="button"
-                aria-label={`Restaurar a página ${i.titulo}`}
+                aria-label={`Restaurar a aba ${i.titulo}`}
                 onClick={() => aoRestaurar(i.id)}
                 className="min-h-11 shrink-0 border-2 border-inverso px-3 text-xs font-bold hover:bg-inverso hover:text-sobre-inverso md:min-h-9"
               >

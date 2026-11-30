@@ -3,6 +3,7 @@
 import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
 import { Cadeado } from "./Cadeado";
+import { CaixaDaLinha } from "./CaixaDeSelecao";
 import { CelulaPeriodo } from "./CelulaPeriodo";
 import { CelulaPessoa } from "./CelulaPessoa";
 import { CelulaOpcao, CelulaTitulo } from "./Celulas";
@@ -22,13 +23,7 @@ export function SubtarefasLista({ paiId, subtarefas, membros, hoje }: { paiId: s
           <div className={`flex flex-wrap items-center border-b border-borda hover:bg-sutil ${a.fantasma ? "opacity-40" : ""}`}>
             <div className="flex items-center gap-1 pl-2">
               {a.alca}
-              <input
-                type="checkbox"
-                checked={a.marcado}
-                onChange={a.alternar}
-                aria-label={`Selecionar a subtarefa ${s.titulo}`}
-                className="size-4 accent-marca"
-              />
+              <CaixaDaLinha marcada={a.marcado} alternar={a.alternar} rotulo={`Selecionar a subtarefa ${s.titulo}`} />
             </div>
             <div
               onPointerDown={a.arrastarPeloTitulo}

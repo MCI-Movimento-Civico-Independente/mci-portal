@@ -36,7 +36,7 @@ export default async function ProjetoLayout({ children, params }: { children: Re
             <span className="rotulo ml-3 border-2 border-borda-forte px-2 py-1 align-middle font-bold normal-case">Arquivado</span>
           )}
         </h1>
-        <AbasProjeto projetoId={id} abas={abas.map((a) => ({ id: a.id, titulo: a.titulo }))} />
+        <AbasProjeto projetoId={id} abas={abas.map((a) => ({ id: a.id, titulo: a.titulo, tipo: a.tipo }))} />
       </header>
       {children}
     </div>

@@ -13,6 +13,7 @@ import { hojeSP } from "@/lib/datas";
 import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
 import { comitesBasicos, projetoPorId, projetosBasicos } from "@/lib/organizacao";
+import { fraseDoProgresso, progressoDe } from "@/lib/progresso";
 import { listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,8 +49,9 @@ export default async function ProjetoPage({
   const caminho = `/org/projetos/${id}`;
   const grupos = todosGrupos.filter((g) => g.projeto_id === id);
   const hoje = hojeSP();
-  const feitasTotal = tarefas.filter((t) => t.status === "concluida").length;
-  const pct = tarefas.length > 0 ? Math.round((feitasTotal / tarefas.length) * 100) : 0;
+  const progresso = progressoDe(tarefas);
+  const { pct, feitas: feitasTotal } = progresso;
+  const frase = fraseDoProgresso(progresso);
   const arquivado = projeto.status === "arquivado";
   const hrefNova = (grupoId?: string) => `${caminho}?nova=1${grupoId ? `&grupo=${grupoId}` : ""}`;
 
@@ -75,7 +77,7 @@ export default async function ProjetoPage({
 
       <Card className="p-3 md:p-5">
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <p className="flex items-end gap-3">
+          <p className="flex items-end gap-3" title={frase}>
             <span className="font-impacto text-3xl leading-[0.85] md:text-5xl">{pct}%</span>
             <span className="rotulo pb-0.5 text-suave">concluído</span>
           </p>
@@ -84,7 +86,16 @@ export default async function ProjetoPage({
             {grupos.length === 1 ? "grupo" : "grupos"}
           </p>
         </div>
-        <div role="progressbar" aria-label="Tarefas concluídas" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="mt-3 h-2 bg-sutil md:mt-4 md:h-2.5">
+        <div
+          role="progressbar"
+          aria-label="Progresso do projeto"
+          aria-valuenow={pct}
+          aria-valuetext={`${pct}%. ${frase}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          title={frase}
+          className="mt-3 h-2 bg-sutil md:mt-4 md:h-2.5"
+        >
           <div className="h-full bg-ouro" style={{ width: `${pct}%` }} />
         </div>
       </Card>

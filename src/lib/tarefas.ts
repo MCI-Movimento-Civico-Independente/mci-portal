@@ -4,6 +4,7 @@ import type { Prioridade, StatusTarefa } from "./tarefas-campos";
 import { aoAtribuir, aoConcluir } from "./notificacoes/eventos";
 import { bloqueiosAbertos } from "./vinculos/dependencias";
 import { premiarConclusao, type PremioXp, type TarefaConcluida } from "./xp";
+import { emPartes, todasAsLinhas } from "./supabase/paginar";
 
 export type Pessoa = { id: string; nome: string | null };
 
@@ -109,6 +110,19 @@ export async function listarTarefas(filtro: FiltroTarefas = {}): Promise<TarefaD
   // Subtarefas herdam o comitê e o projeto da tarefa original, então o filtro vale para ela.
   const passa = (t: Linha) =>
     (!filtro.comite || t.comite_slug === filtro.comite) && (!filtro.projetoId || t.projeto_id === filtro.projetoId);
+
+  // Com projeto, a busca é só nele e traz tudo, sem o limite da lista geral.
+  if (!filtro.executorId && filtro.projetoId) {
+    const topo = await todasAsLinhas<Linha>((de, ate) =>
+      admin.from("tarefas").select(COLUNAS).eq("projeto_id", filtro.projetoId!).is("pai_id", null).order("id").range(de, ate),
+    );
+    const visiveis = topo.filter(passa);
+    const subs: Linha[] = [];
+    for (const pais of emPartes(visiveis.map((t) => t.id))) {
+      subs.push(...(await todasAsLinhas<Linha>((de, ate) => admin.from("tarefas").select(COLUNAS).in("pai_id", pais).order("id").range(de, ate))));
+    }
+    return comBloqueios(montar(visiveis, subs));
+  }
 
   if (!filtro.executorId) {
     const [topo, subs] = await Promise.all([

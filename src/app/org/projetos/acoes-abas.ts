@@ -7,7 +7,7 @@ import { formatarDataHora } from "@/lib/datas";
 import { PAGINA } from "@/lib/limites";
 import { listarArquivosDoProjeto, usoDoProjeto } from "@/lib/paginas/arquivos";
 import type { Uso } from "@/lib/paginas/arquivos-tipos";
-import { criarPagina, duplicarAba, excluirAba, listarLixeira, renomearAba, reordenarAbas, restaurarAba } from "@/lib/paginas/paginas";
+import { criarCronograma, criarPagina, duplicarAba, excluirAba, listarLixeira, renomearAba, reordenarAbas, restaurarAba } from "@/lib/paginas/paginas";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FALHOU = "Algo deu errado. Tente de novo em alguns minutos.";
@@ -39,6 +39,17 @@ export async function criarPaginaAction(projetoId: string): Promise<RetornoAba> 
   return tentar("criar a página", async () => {
     const id = await criarPagina(projetoId, sessao.conta.id);
     return id ? { id } : { erro: "Projeto não encontrado." };
+  });
+}
+
+export async function criarCronogramaAction(projetoId: string): Promise<RetornoAba> {
+  const sessao = await exigirOrg();
+  if (!UUID.test(projetoId)) return { erro: "Projeto inválido." };
+  return tentar("criar o cronograma", async () => {
+    const r = await criarCronograma(projetoId, sessao.conta.id);
+    if (r === "sem_projeto") return { erro: "Projeto não encontrado." };
+    if (r === "sem_migracao") return { erro: "Falta rodar no banco a migração do Cronograma (20261213120000_cronograma.sql)." };
+    return { id: r.id };
   });
 }
 
@@ -98,9 +109,11 @@ export async function listarLixeiraAction(projetoId: string): Promise<{ itens: I
 export async function restaurarAbaAction(id: string): Promise<RetornoAba> {
   const sessao = await exigirOrg();
   if (!UUID.test(id)) return { erro: "Aba inválida." };
-  return tentar("restaurar a aba", async () =>
-    (await restaurarAba(id, { contaId: sessao.conta.id, podeOrg: sessao.podeOrg })) ? { id } : { erro: "Esta página não está mais na lixeira." },
-  );
+  return tentar("restaurar a aba", async () => {
+    const r = await restaurarAba(id, { contaId: sessao.conta.id, podeOrg: sessao.podeOrg });
+    if (r === "ja_tem_cronograma") return { erro: "O projeto já tem um Cronograma. Exclua o atual antes de restaurar este." };
+    return r ? { id } : { erro: "Esta aba não está mais na lixeira." };
+  });
 }
 
 export type ItemDeArquivo = { id: string; nome: string; tamanho: number; pagina: string | null; enviadoEm: string };

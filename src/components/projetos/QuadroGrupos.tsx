@@ -15,9 +15,13 @@ import {
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useEffect, useState, useTransition } from "react";
 import { moverTarefaAction } from "@/app/org/tarefas/acoes";
+import { BarraDeMassa } from "@/components/tarefas/BarraDeMassa";
+import { CaixaDeSelecao } from "@/components/tarefas/CaixaDeSelecao";
 import { TabelaTarefas } from "@/components/tarefas/TabelaTarefas";
+import { useSelecao } from "@/components/tarefas/useSelecao";
 import type { GrupoBasico } from "@/lib/grupos-tipos";
 import type { ComiteBasico, ProjetoBasico } from "@/lib/organizacao";
+import { progressoDe } from "@/lib/progresso";
 import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { BotaoNovoGrupo } from "./FormGrupo";
 import { GrupoRecolhivel } from "./GrupoRecolhivel";
@@ -60,7 +64,14 @@ export function QuadroGrupos({
   const [origem, setOrigem] = useState({ grupos, tarefas });
   const [ativoId, setAtivoId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
   const [, iniciar] = useTransition();
+  // Na ordem da tela; as visíveis são as dos grupos abertos.
+  const existentes = grupos.flatMap((g) => itens[g.id] ?? []);
+  const visiveis = grupos.filter((g) => !recolhidos.has(g.id)).flatMap((g) => itens[g.id] ?? []);
+  const selecao = useSelecao(existentes, visiveis);
+  const visiveisMarcadas = visiveis.filter(selecao.marcada).length;
+  const escondidas = selecao.ids.length - visiveisMarcadas;
 
   // Dados novos do servidor substituem o estado local (ajuste durante a renderização).
   if (origem.grupos !== grupos || origem.tarefas !== tarefas) {
@@ -155,6 +166,22 @@ export function QuadroGrupos({
           {erro}
         </p>
       )}
+      {existentes.length > 0 && (
+        // Alinhada com as caixas dos cabeçalhos dos grupos.
+        <label className="-mb-2 flex min-h-11 w-fit cursor-pointer items-center border-l-2 border-transparent md:min-h-8">
+          <span className="flex w-11 justify-center">
+            <CaixaDeSelecao
+              marcadas={visiveisMarcadas}
+              total={visiveis.length}
+              aoMudar={(marcar) => selecao.definir(visiveis, marcar)}
+              rotulo="Selecionar todas as tarefas visíveis"
+            />
+          </span>
+          <span className="rotulo text-suave">
+            Selecionar todas · {visiveis.length} {visiveis.length === 1 ? "tarefa visível" : "tarefas visíveis"}
+          </span>
+        </label>
+      )}
       <DndContext
         id={`quadro-${projetoId}`}
         sensors={sensores}
@@ -169,13 +196,30 @@ export function QuadroGrupos({
       >
         {grupos.map((g, i) => {
           const lista = (itens[g.id] ?? []).map((id) => porId.get(id)).filter((t): t is TarefaDb => !!t);
-          const feitas = lista.filter((t) => t.status === "concluida").length;
+          const doGrupo = lista.map((t) => t.id);
           return (
             <GrupoRecolhivel
               key={g.id}
               grupo={g}
-              total={lista.length}
-              feitas={feitas}
+              progresso={progressoDe(lista)}
+              selecao={
+                <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
+                  <CaixaDeSelecao
+                    marcadas={doGrupo.filter(selecao.marcada).length}
+                    total={doGrupo.length}
+                    aoMudar={(marcar) => selecao.definir(doGrupo, marcar)}
+                    rotulo={`Selecionar as tarefas do grupo ${g.nome}`}
+                  />
+                </label>
+              }
+              aoAlternar={(aberto) =>
+                setRecolhidos((atual) => {
+                  const novo = new Set(atual);
+                  if (aberto) novo.delete(g.id);
+                  else novo.add(g.id);
+                  return novo;
+                })
+              }
               hrefNovaTarefa={hrefNova(g.id)}
               primeiro={i === 0}
               ultimo={i === grupos.length - 1}
@@ -189,6 +233,7 @@ export function QuadroGrupos({
                 projetos={projetos}
                 grupos={grupos}
                 grupoId={g.id}
+                marcacao={selecao}
                 hoje={hoje}
                 qs=""
                 caminho={caminho}
@@ -204,6 +249,18 @@ export function QuadroGrupos({
       </DndContext>
       {grupos.length === 0 && <p className="px-1 text-[15px] text-suave">Este projeto ainda não tem grupos. Adicione o primeiro abaixo.</p>}
       <BotaoNovoGrupo projetoId={projetoId} />
+      {selecao.ids.length > 0 && (
+        // Presa ao pé da tela enquanto o quadro está à vista (acima da navegação, no celular).
+        <BarraDeMassa
+          ids={selecao.ids}
+          membros={membros}
+          hoje={hoje}
+          rotulo="Ações para as tarefas selecionadas"
+          aoLimpar={selecao.limpar}
+          nota={escondidas ? `${escondidas} em ${escondidas === 1 ? "grupo recolhido" : "grupos recolhidos"}` : undefined}
+          className="sticky bottom-[4.75rem] z-30 border-2 border-inverso md:bottom-4"
+        />
+      )}
     </div>
   );
 }

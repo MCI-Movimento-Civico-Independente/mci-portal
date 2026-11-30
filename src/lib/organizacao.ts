@@ -1,5 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { calcularProgresso, type Progresso } from "./progresso";
+import { tarefasParaProgresso, type TarefaContada } from "./progresso-servidor";
 
 export type ComiteBasico = { slug: string; nome: string };
 export type ProjetoBasico = { id: string; nome: string; comite_slug: string; status: "ativo" | "arquivado" };
@@ -11,7 +13,10 @@ export type ProjetoResumo = ProjetoBasico & {
   criado_em: string;
   tarefasAbertas: number;
   tarefasTotal: number;
+  progresso: Progresso;
 };
+
+type ProjetoSemContas = Omit<ProjetoResumo, "tarefasAbertas" | "tarefasTotal" | "progresso">;
 
 // Mesmo modelo de acesso das tarefas: quem chama já conferiu o papel da sessão.
 
@@ -30,34 +35,31 @@ export async function projetosBasicos(): Promise<ProjetoBasico[]> {
   return (data ?? []) as ProjetoBasico[];
 }
 
-/** Tarefas de primeiro nível por comitê/projeto: [abertas, total]. */
-async function contagens() {
-  const { data, error } = await createAdminClient()
-    .from("tarefas")
-    .select("comite_slug, projeto_id, status")
-    .is("pai_id", null)
-    .limit(5000);
-  if (error) throw error;
-  const porComite = new Map<string, [number, number]>();
-  const porProjeto = new Map<string, [number, number]>();
-  const soma = (m: Map<string, [number, number]>, k: string | null, aberta: boolean) => {
-    if (!k) return;
-    const [a, t] = m.get(k) ?? [0, 0];
-    m.set(k, [a + (aberta ? 1 : 0), t + 1]);
-  };
-  for (const t of (data ?? []) as { comite_slug: string | null; projeto_id: string | null; status: string }[]) {
-    soma(porComite, t.comite_slug, t.status !== "concluida");
-    soma(porProjeto, t.projeto_id, t.status !== "concluida");
+const emAberto = (tarefas: TarefaContada[]) => tarefas.filter((t) => t.status !== "concluida").length;
+
+function separar(tarefas: TarefaContada[], chave: "comite_slug" | "projeto_id") {
+  const mapa = new Map<string, TarefaContada[]>();
+  for (const t of tarefas) {
+    const k = t[chave];
+    if (k) mapa.set(k, [...(mapa.get(k) ?? []), t]);
   }
-  return { porComite, porProjeto };
+  return mapa;
 }
 
+/** O que o cartão e o cabeçalho de um projeto mostram sobre as tarefas dele. */
+const resumo = (tarefas: TarefaContada[]) => ({
+  tarefasAbertas: emAberto(tarefas),
+  tarefasTotal: tarefas.length,
+  progresso: calcularProgresso(tarefas),
+});
+
 export async function comitesComResumo(): Promise<ComiteResumo[]> {
-  const [comites, projetos, { porComite }] = await Promise.all([comitesBasicos(), projetosBasicos(), contagens()]);
+  const [comites, projetos, tarefas] = await Promise.all([comitesBasicos(), projetosBasicos(), tarefasParaProgresso()]);
+  const porComite = separar(tarefas, "comite_slug");
   return comites.map((c) => ({
     ...c,
     projetosAtivos: projetos.filter((p) => p.comite_slug === c.slug && p.status === "ativo").length,
-    tarefasAbertas: porComite.get(c.slug)?.[0] ?? 0,
+    tarefasAbertas: emAberto(porComite.get(c.slug) ?? []),
   }));
 }
 
@@ -68,13 +70,10 @@ export async function projetosComResumo(comiteSlug?: string): Promise<ProjetoRes
     .order("status")
     .order("nome");
   if (comiteSlug) consulta = consulta.eq("comite_slug", comiteSlug);
-  const [{ data, error }, { porProjeto }] = await Promise.all([consulta, contagens()]);
+  const [{ data, error }, tarefas] = await Promise.all([consulta, tarefasParaProgresso()]);
   if (error) throw error;
-  return ((data ?? []) as Omit<ProjetoResumo, "tarefasAbertas" | "tarefasTotal">[]).map((p) => ({
-    ...p,
-    tarefasAbertas: porProjeto.get(p.id)?.[0] ?? 0,
-    tarefasTotal: porProjeto.get(p.id)?.[1] ?? 0,
-  }));
+  const porProjeto = separar(tarefas, "projeto_id");
+  return ((data ?? []) as ProjetoSemContas[]).map((p) => ({ ...p, ...resumo(porProjeto.get(p.id) ?? []) }));
 }
 
 export async function criarProjeto(
@@ -100,10 +99,6 @@ export async function projetoPorId(id: string): Promise<ProjetoResumo | null> {
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  const { porProjeto } = await contagens();
-  return {
-    ...(data as Omit<ProjetoResumo, "tarefasAbertas" | "tarefasTotal">),
-    tarefasAbertas: porProjeto.get(id)?.[0] ?? 0,
-    tarefasTotal: porProjeto.get(id)?.[1] ?? 0,
-  };
+  const tarefas = await tarefasParaProgresso({ coluna: "projeto_id", valores: [id] });
+  return { ...(data as ProjetoSemContas), ...resumo(tarefas) };
 }

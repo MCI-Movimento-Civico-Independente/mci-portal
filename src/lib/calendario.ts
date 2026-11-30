@@ -57,7 +57,7 @@ const emUtc = (dia: string) => Date.parse(`${dia}T12:00:00Z`);
 const deUtc = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 export const somarDias = (dia: string, quantos: number) => deUtc(emUtc(dia) + quantos * DIA_MS);
-const diasEntre = (a: string, b: string) => Math.round((emUtc(b) - emUtc(a)) / DIA_MS);
+export const diasEntre = (a: string, b: string) => Math.round((emUtc(b) - emUtc(a)) / DIA_MS);
 
 export const mesValido = (mes: unknown): mes is string => typeof mes === "string" && /^20\d{2}-(0[1-9]|1[0-2])$/.test(mes);
 

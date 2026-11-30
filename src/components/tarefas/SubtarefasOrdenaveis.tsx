@@ -11,15 +11,13 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useRef, useState, useTransition, type PointerEvent, type ReactNode } from "react";
-import { TbGripVertical, TbX } from "react-icons/tb";
-import { comConfirmacao } from "@/components/org/confirmacao";
-import { anunciarXp } from "@/components/org/avisos-xp";
-import { atualizarEmMassaAction, moverSubtarefaAction } from "@/app/org/tarefas/acoes";
+import { useState, useTransition, type PointerEvent, type ReactNode } from "react";
+import { TbGripVertical } from "react-icons/tb";
+import { moverSubtarefaAction } from "@/app/org/tarefas/acoes";
 import type { Pessoa, TarefaDb } from "@/lib/tarefas";
-import { STATUS_OPCOES } from "@/lib/tarefas-campos";
-import { CelulaPeriodo } from "./CelulaPeriodo";
-import { CelulaPessoa } from "./CelulaPessoa";
+import { BarraDeMassa } from "./BarraDeMassa";
+import { CaixaDeSelecao } from "./CaixaDeSelecao";
+import { useSelecao } from "./useSelecao";
 
 export type ArgsLinhaSub = {
   /** Alça (⋮⋮) de arrastar. */
@@ -27,7 +25,8 @@ export type ArgsLinhaSub = {
   /** Para a área do título também arrastar a linha. */
   arrastarPeloTitulo: (e: PointerEvent) => void;
   marcado: boolean;
-  alternar: () => void;
+  /** `intervalo`: o clique veio com Shift. */
+  alternar: (intervalo: boolean) => void;
   fantasma: boolean;
 };
 
@@ -80,28 +79,21 @@ export function SubtarefasOrdenaveis({
   const doServidor = subtarefas.map((s) => s.id);
   const [ordem, setOrdem] = useState(doServidor);
   const [origem, setOrigem] = useState(subtarefas);
-  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
-  const todas = useRef<HTMLInputElement>(null);
+  const { ids, marcada, alternar, definir, limpar } = useSelecao(ordem);
 
-  // Dados novos do servidor substituem a ordem local; some da seleção quem não existe mais.
+  // Dados novos do servidor substituem a ordem local.
   if (origem !== subtarefas) {
     setOrigem(subtarefas);
     setOrdem(doServidor);
-    setMarcadas((atual) => new Set([...atual].filter((id) => doServidor.includes(id))));
   }
 
   const porId = new Map(subtarefas.map((s) => [s.id, s]));
-  const ids = ordem.filter((id) => marcadas.has(id));
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-
-  useEffect(() => {
-    if (todas.current) todas.current.indeterminate = marcadas.size > 0 && marcadas.size < ordem.length;
-  }, [marcadas, ordem.length]);
 
   function aoSoltar(e: DragEndEvent) {
     const { active, over } = e;
@@ -122,36 +114,14 @@ export function SubtarefasOrdenaveis({
     });
   }
 
-  function alternar(id: string) {
-    setMarcadas((atual) => {
-      const novo = new Set(atual);
-      if (!novo.delete(id)) novo.add(id);
-      return novo;
-    });
-  }
-
-  function aplicarStatus(valor: string) {
-    if (!valor) return;
-    setErro(null);
-    iniciar(async () => {
-      const r = await comConfirmacao((forcar) => atualizarEmMassaAction(ids, { tipo: "status", valor }, forcar));
-      if (!r) return;
-      if (r.erro) setErro(r.erro);
-      anunciarXp(r.xp);
-    });
-  }
-
-  const chaveBarra = ids.join(",");
   return (
     <div className="border-t border-borda">
       <div className="flex min-h-9 items-center gap-2 border-b border-borda px-2">
-        <input
-          ref={todas}
-          type="checkbox"
-          aria-label="Selecionar todas as subtarefas"
-          checked={ordem.length > 0 && marcadas.size === ordem.length}
-          onChange={(e) => setMarcadas(e.target.checked ? new Set(ordem) : new Set())}
-          className="size-4 accent-marca"
+        <CaixaDeSelecao
+          marcadas={ids.length}
+          total={ordem.length}
+          aoMudar={(marcar) => definir(ordem, marcar)}
+          rotulo="Selecionar todas as subtarefas"
         />
         <span className="rotulo text-[10px] text-suave">
           Subtarefas · {ordem.length}
@@ -160,36 +130,14 @@ export function SubtarefasOrdenaveis({
       </div>
 
       {ids.length > 0 && (
-        <div role="toolbar" aria-label="Ações para as subtarefas selecionadas" className="flex flex-wrap items-center gap-2 bg-bloco px-3 py-2 text-sobre-bloco max-md:sticky max-md:left-0 max-md:w-[100cqw]">
-          <span className="rotulo mr-1 text-[11px] font-bold">
-            {ids.length} {ids.length === 1 ? "selecionada" : "selecionadas"}
-          </span>
-          <select
-            aria-label="Mudar o status das selecionadas"
-            value=""
-            disabled={pendente}
-            onChange={(e) => aplicarStatus(e.target.value)}
-            className="rotulo min-h-11 border-2 border-sobre-bloco/40 bg-bloco px-2 text-[11px] font-bold text-sobre-bloco hover:bg-sobre-bloco hover:text-bloco md:min-h-8"
-          >
-            <option value="">Status…</option>
-            {STATUS_OPCOES.map((o) => (
-              <option key={o.valor} value={o.valor}>
-                {o.rotulo}
-              </option>
-            ))}
-          </select>
-          <CelulaPessoa key={`e-${chaveBarra}`} id="" chave="responsavel_id" valor="" membros={membros} rotulo="Executor" massa={ids} />
-          <CelulaPessoa key={`s-${chaveBarra}`} id="" chave="solicitante_id" valor="" membros={membros} rotulo="Solicitante" massa={ids} />
-          <CelulaPeriodo key={`p-${chaveBarra}`} id="" inicio="" fim="" hoje={hoje} status="a_fazer" massa={ids} />
-          <button
-            type="button"
-            onClick={() => setMarcadas(new Set())}
-            className="rotulo ml-auto inline-flex min-h-11 items-center gap-1 px-2 text-[11px] hover:underline md:min-h-8"
-          >
-            <TbX size={13} aria-hidden="true" />
-            Limpar seleção
-          </button>
-        </div>
+        <BarraDeMassa
+          ids={ids}
+          membros={membros}
+          hoje={hoje}
+          rotulo="Ações para as subtarefas selecionadas"
+          aoLimpar={limpar}
+          className="max-md:sticky max-md:left-0 max-md:w-[100cqw]"
+        />
       )}
       {erro && (
         <p role="alert" className="border-b border-borda px-3 py-1.5 text-xs font-bold text-marca-texto">
@@ -204,7 +152,7 @@ export function SubtarefasOrdenaveis({
             if (!s) return null;
             return (
               <Item key={id} id={id}>
-                {(a) => renderLinha(s, { ...a, marcado: marcadas.has(id), alternar: () => alternar(id) })}
+                {(a) => renderLinha(s, { ...a, marcado: marcada(id), alternar: (intervalo) => alternar(id, intervalo) })}
               </Item>
             );
           })}

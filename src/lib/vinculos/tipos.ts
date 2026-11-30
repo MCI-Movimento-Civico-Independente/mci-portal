@@ -1,6 +1,7 @@
 // Dados dos vínculos entre páginas e quadro. Sem "server-only".
 import type { Prioridade, StatusTarefa } from "@/lib/tarefas-campos";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
+import type { Progresso } from "@/lib/progresso";
 
 export type TipoRef = "tarefa" | "grupo";
 
@@ -29,6 +30,7 @@ export type GrupoVinculo = {
   cor: string;
   projeto_id: string;
   contagem: Record<StatusTarefa, number>;
+  progresso: Progresso;
 };
 
 /** Pedido que não pode ser visto vem marcado; o que não existe mais simplesmente não vem. */

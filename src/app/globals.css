@@ -267,6 +267,12 @@ body.arrastando * {
   cursor: grabbing !important;
 }
 
+/* Cronograma: puxando uma ponta da barra. */
+body.redimensionando,
+body.redimensionando * {
+  cursor: ew-resize !important;
+}
+
 button:disabled,
 select:disabled {
   cursor: not-allowed;

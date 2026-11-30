@@ -22,6 +22,7 @@ import {
   TbTrash,
 } from "react-icons/tb";
 import {
+  criarCronogramaAction,
   criarPaginaAction,
   duplicarAbaAction,
   excluirAbaAction,
@@ -29,13 +30,14 @@ import {
   restaurarAbaAction,
 } from "@/app/org/projetos/acoes-abas";
 import { PAGINA } from "@/lib/limites";
+import type { TipoDeAba } from "@/lib/paginas/paginas";
 import { ArquivosProjeto } from "./ArquivosProjeto";
 import { esquecerPagina, salvarPendente } from "./controlador";
 import { Lixeira } from "./Lixeira";
 import { itemDeMenu, MenuSuspenso } from "./MenuSuspenso";
 import { lerErroDeTitulo, lerTitulos, ouvirTitulos, renomear, tituloDoServidor } from "./titulos";
 
-type AbaDaBarra = { id: string; titulo: string };
+type AbaDaBarra = { id: string; titulo: string; tipo: TipoDeAba };
 
 const VAZIO: Record<string, string> = {};
 const aba = "flex min-h-11 items-center gap-2 whitespace-nowrap border-b-[3px] text-sm select-none";
@@ -83,7 +85,7 @@ function ItemAba({
         <span className={`${aba} ${abaAtiva} px-3`}>
           <input
             autoFocus
-            aria-label="Nome da página"
+            aria-label="Nome da aba"
             value={editando}
             maxLength={PAGINA.tituloMaxCaracteres}
             onFocus={(e) => e.target.select()}
@@ -109,7 +111,7 @@ function ItemAba({
           // Durante o arrasto o link não recebe o clique de soltar.
           className={`${aba} ${ativa ? abaAtiva : abaInativa} pl-3 pr-1 ${isDragging ? "pointer-events-none" : ""}`}
         >
-          <TbFile size={15} aria-hidden="true" />
+          {a.tipo === "cronograma" ? <TbTimeline size={15} aria-hidden="true" /> : <TbFile size={15} aria-hidden="true" />}
           <span className="max-w-48 truncate">{titulo}</span>
         </Link>
       )}
@@ -139,7 +141,7 @@ function ItemAba({
             return (
               <>
                 {item("Renomear", TbPencil, comecar)}
-                {item("Duplicar", TbCopy, acoes.duplicar)}
+                {a.tipo === "pagina" && item("Duplicar", TbCopy, acoes.duplicar)}
                 {item("Mover para a esquerda", TbArrowLeft, () => acoes.mover(-1), primeira)}
                 {item("Mover para a direita", TbArrowRight, () => acoes.mover(1), ultima)}
                 {item("Arquivos do projeto", TbPaperclip, acoes.arquivos)}
@@ -153,7 +155,7 @@ function ItemAba({
   );
 }
 
-function ConfirmarExclusao({ titulo, aoConfirmar, aoCancelar }: { titulo: string; aoConfirmar: () => void; aoCancelar: () => void }) {
+function ConfirmarExclusao({ titulo, tipo, aoConfirmar, aoCancelar }: { titulo: string; tipo: TipoDeAba; aoConfirmar: () => void; aoCancelar: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (ref.current && !ref.current.open) ref.current.showModal();
@@ -166,10 +168,11 @@ function ConfirmarExclusao({ titulo, aoConfirmar, aoCancelar }: { titulo: string
       className="m-auto w-[min(100%-2rem,26rem)] border border-texto bg-menu p-5 text-texto backdrop:bg-black/60"
     >
       <h2 id="titulo-excluir-aba" className="font-titulo text-xl font-extrabold">
-        Excluir a página?
+        {tipo === "pagina" ? "Excluir a página?" : "Excluir a aba?"}
       </h2>
       <p className="mt-2 text-sm">
         A aba <strong>{titulo}</strong> sai do projeto para todo mundo. Ela fica na lixeira por {PAGINA.diasNaLixeira} dias.
+        {tipo === "cronograma" && " As tarefas e as datas delas não são apagadas."}
       </p>
       <div className="mt-5 flex justify-end gap-3">
         <button type="button" onClick={() => ref.current?.close()} className="min-h-11 border-2 border-borda-forte px-4 text-sm font-bold hover:border-texto">
@@ -214,6 +217,7 @@ export function AbasProjeto({ projetoId, abas }: { projetoId: string; abas: AbaD
   const porId = new Map(abas.map((a) => [a.id, a]));
   const lista = ordem.map((id) => porId.get(id)).filter((a): a is AbaDaBarra => !!a);
   const nome = (a: AbaDaBarra) => titulos[a.id] ?? a.titulo;
+  const cronograma = abas.find((a) => a.tipo === "cronograma");
 
   const sensores = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -316,10 +320,23 @@ export function AbasProjeto({ projetoId, abas }: { projetoId: string; abas: AbaD
                 <span className="flex-1">Página</span>
                 <span className="rotulo text-[10px] font-bold">Disponível</span>
               </button>
+              <button
+                type="button"
+                disabled={pendente}
+                onClick={() => {
+                  fechar();
+                  if (cronograma) router.push(`${base}/${cronograma.id}`);
+                  else abrirNova(() => criarCronogramaAction(projetoId));
+                }}
+                className={itemDeMenu}
+              >
+                <TbTimeline size={17} aria-hidden="true" />
+                <span className="flex-1">Cronograma</span>
+                <span className="rotulo text-[10px] font-bold">{cronograma ? "Abrir" : "Disponível"}</span>
+              </button>
               {[
                 { rotulo: "Tabela de tarefas", icone: TbTable },
                 { rotulo: "Calendário", icone: TbCalendar },
-                { rotulo: "Cronograma", icone: TbTimeline },
               ].map(({ rotulo, icone: Icone }) => (
                 <button key={rotulo} type="button" disabled className={itemDeMenu}>
                   <Icone size={17} aria-hidden="true" />
@@ -360,7 +377,7 @@ export function AbasProjeto({ projetoId, abas }: { projetoId: string; abas: AbaD
           }}
         />
       )}
-      {excluindo && <ConfirmarExclusao titulo={nome(excluindo)} aoCancelar={() => setExcluindo(null)} aoConfirmar={() => excluir(excluindo)} />}
+      {excluindo && <ConfirmarExclusao titulo={nome(excluindo)} tipo={excluindo.tipo} aoCancelar={() => setExcluindo(null)} aoConfirmar={() => excluir(excluindo)} />}
     </div>
   );
 }

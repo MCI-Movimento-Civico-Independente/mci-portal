@@ -19,6 +19,7 @@ import { Logo } from "@/components/ui/Logo";
 import type { Sessao } from "@/lib/auth/sessao";
 import type { TarefaDb } from "@/lib/tarefas";
 import { PRIORIDADE_OPCOES, STATUS_OPCOES } from "@/lib/tarefas-campos";
+import { progressoDe } from "@/lib/progresso";
 
 export const metadata: Metadata = { title: "Design · MCi", robots: { index: false } };
 
@@ -284,11 +285,11 @@ export default function DesignPage() {
         <div className="grid gap-4 md:grid-cols-3">
           <CartaoProjeto
             nomeComite="Comitê de TI"
-            projeto={{ id: "pr1", nome: "Bot Carcará", comite_slug: "ti", status: "ativo", descricao: "Cadastro, votação do radar e níveis de XP.", criado_em: "2026-11-01T12:00:00Z", tarefasAbertas: 5, tarefasTotal: 12 }}
+            projeto={{ id: "pr1", nome: "Bot Carcará", comite_slug: "ti", status: "ativo", descricao: "Cadastro, votação do radar e níveis de XP.", criado_em: "2026-11-01T12:00:00Z", tarefasAbertas: 5, tarefasTotal: 12, progresso: { pct: 64, tarefas: 12, feitas: 7, subtarefas: 20, subtarefasFeitas: 15 } }}
           />
           <CartaoProjeto
             nomeComite="Comitê de Mídia"
-            projeto={{ id: "pr2", nome: "Cartilha de atuação cidadã", comite_slug: "midia", status: "arquivado", descricao: null, criado_em: "2026-10-01T12:00:00Z", tarefasAbertas: 0, tarefasTotal: 6 }}
+            projeto={{ id: "pr2", nome: "Cartilha de atuação cidadã", comite_slug: "midia", status: "arquivado", descricao: null, criado_em: "2026-10-01T12:00:00Z", tarefasAbertas: 0, tarefasTotal: 6, progresso: { pct: 100, tarefas: 6, feitas: 6, subtarefas: 0, subtarefasFeitas: 0 } }}
           />
           <Card>
             <p className="rotulo text-suave">Enviada por membro · há 2h</p>
@@ -302,14 +303,13 @@ export default function DesignPage() {
         <div className="flex flex-col gap-4">
           <GrupoRecolhivel
             grupo={{ id: "g1", projeto_id: "pr1", nome: "Esta semana", cor: "#d54a24", ordem: 1 }}
-            total={2}
-            feitas={1}
+            progresso={progressoDe(TAREFAS.slice(0, 2))}
             hrefNovaTarefa="#"
             primeiro
           >
             <TabelaTarefas tarefas={TAREFAS.slice(0, 2)} membros={[vitor, ana, rafa, caio]} comites={COMITES} projetos={PROJETOS} grupos={[{ id: "g1", projeto_id: "pr1", nome: "Esta semana", cor: "#d54a24", ordem: 1 }]} hoje="2026-11-22" qs="" />
           </GrupoRecolhivel>
-          <GrupoRecolhivel grupo={{ id: "g2", projeto_id: "pr1", nome: "Backlog", cor: "#cfbe48", ordem: 2 }} total={0} feitas={0} hrefNovaTarefa="#" ultimo>
+          <GrupoRecolhivel grupo={{ id: "g2", projeto_id: "pr1", nome: "Backlog", cor: "#cfbe48", ordem: 2 }} progresso={progressoDe([])} hrefNovaTarefa="#" ultimo>
             <p className="px-2 py-3 text-[15px] text-suave">Nenhuma tarefa neste grupo.</p>
           </GrupoRecolhivel>
         </div>
