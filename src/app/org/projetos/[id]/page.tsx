@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { TbPlus } from "react-icons/tb";
+import { TbFileImport, TbPlus } from "react-icons/tb";
 import { BotaoArquivar } from "@/components/projetos/BotaoArquivar";
 import { DestaqueNoQuadro } from "@/components/projetos/DestaqueNoQuadro";
 import { QuadroGrupos } from "@/components/projetos/QuadroGrupos";
@@ -62,6 +62,13 @@ export default async function ProjetoPage({
             <TbPlus size={17} aria-hidden="true" />
             Nova tarefa
           </Botao>
+          {!arquivado && (
+            // No celular, a mesma ação fica no menu "...".
+            <Botao href={`/org/projetos/importar?projeto=${id}`} variante="secundario" className="max-md:hidden!">
+              <TbFileImport size={17} aria-hidden="true" />
+              Importar tarefas
+            </Botao>
+          )}
           <BotaoArquivar id={projeto.id} arquivado={arquivado} />
         </div>
       </div>

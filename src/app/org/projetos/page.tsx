@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { TbPlus } from "react-icons/tb";
+import { TbFileImport, TbPlus } from "react-icons/tb";
 import { CartaoComite } from "@/components/org/CartaoComite";
 import { CartaoProjeto } from "@/components/projetos/CartaoProjeto";
 import { ANCORA_PROJETOS } from "@/components/projetos/ancora";
 import { FormNovoProjeto } from "@/components/projetos/FormNovoProjeto";
 import { SecaoDeProjetos } from "@/components/projetos/SecaoDeProjetos";
+import { Botao } from "@/components/ui/Botao";
 import { comitesComResumo, projetosComResumo } from "@/lib/organizacao";
 
 export const metadata = { title: "Projetos · MCI" };
@@ -28,9 +29,15 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           <p className="rotulo-barras text-suave">Por comitê</p>
           <h1 className="mt-1 font-titulo text-3xl font-black uppercase leading-none tracking-tight md:text-4xl">Projetos</h1>
         </div>
-        <p className="rotulo text-suave">
-          {todos.filter((p) => p.status === "ativo").length} ativos · {todos.length} no total
-        </p>
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 md:w-auto md:justify-end">
+          <p className="rotulo text-suave">
+            {todos.filter((p) => p.status === "ativo").length} ativos · {todos.length} no total
+          </p>
+          <Botao href="/org/projetos/importar" variante="secundario">
+            <TbFileImport size={17} aria-hidden="true" />
+            Importar projeto
+          </Botao>
+        </div>
       </div>
 
       <section aria-label="Comitês">

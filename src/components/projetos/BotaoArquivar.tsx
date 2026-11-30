@@ -1,6 +1,7 @@
 "use client";
 
-import { TbArchive, TbArrowBackUp, TbDots } from "react-icons/tb";
+import Link from "next/link";
+import { TbArchive, TbArrowBackUp, TbDots, TbFileImport } from "react-icons/tb";
 import { arquivarProjetoAction } from "@/app/org/projetos/acoes";
 import { itemDeMenu, MenuSuspenso } from "@/components/paginas/MenuSuspenso";
 
@@ -32,7 +33,17 @@ export function BotaoArquivar({ id, arquivado }: { id: string; arquivado: boolea
         botao={<TbDots size={20} aria-hidden="true" />}
         className="flex size-11 shrink-0 items-center justify-center border-2 border-borda hover:bg-sutil md:hidden"
       >
-        {(fechar) => formulario(itemDeMenu, fechar)}
+        {(fechar) => (
+          <>
+            {!arquivado && (
+              <Link href={`/org/projetos/importar?projeto=${id}`} onClick={fechar} className={itemDeMenu}>
+                <TbFileImport size={16} aria-hidden="true" />
+                Importar tarefas
+              </Link>
+            )}
+            {formulario(itemDeMenu, fechar)}
+          </>
+        )}
       </MenuSuspenso>
     </>
   );

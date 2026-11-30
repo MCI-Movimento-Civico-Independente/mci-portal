@@ -76,6 +76,39 @@ export const aoAtribuir = (tarefaId: string, novos: string[], atorId: string) =>
     );
   });
 
+export type Atribuicao = { id: string; numero: number; titulo: string; responsavel_id: string };
+
+/** Importação de projeto: um aviso só para cada pessoa, com tudo o que ficou com ela. */
+export const aoImportar = (dados: { importacaoId: string; projetoId: string; projetoNome: string; atorId: string; atribuicoes: Atribuicao[] }) =>
+  seguro("uma importação", async () => {
+    const porPessoa = new Map<string, Atribuicao[]>();
+    for (const a of dados.atribuicoes) {
+      if (a.responsavel_id !== dados.atorId) porPessoa.set(a.responsavel_id, [...(porPessoa.get(a.responsavel_id) ?? []), a]);
+    }
+    if (!porPessoa.size) return;
+    const ator = await nomeDaConta(dados.atorId);
+    await notificar(
+      [...porPessoa].map(([contaId, lista]) => {
+        const [primeira] = lista;
+        const uma = lista.length === 1;
+        const mais = lista.length > 4 ? ` e mais ${lista.length - 4}` : "";
+        return {
+          contaId,
+          tipo: "atribuicao",
+          titulo: uma ? `${ator} atribuiu ${codigo(primeira.numero)} a você` : `${ator} atribuiu ${lista.length} tarefas a você`,
+          corpo: uma
+            ? primeira.titulo
+            : `Em ${dados.projetoNome}: ${lista.slice(0, 4).map((a) => `${codigo(a.numero)} ${a.titulo}`).join("; ")}${mais}.`,
+          link: uma ? linkDaTarefa({ id: primeira.id, projeto_id: dados.projetoId }) : `/org/projetos/${dados.projetoId}`,
+          atorId: dados.atorId,
+          origemTipo: "tarefa",
+          origemId: primeira.id,
+          referencia: `importacao:${dados.importacaoId}`,
+        };
+      }),
+    );
+  });
+
 /** A tarefa passou para "concluída": avisa quem pediu e quem ficou livre para começar. */
 export const aoConcluir = (tarefaId: string, atorId: string) =>
   seguro("uma conclusão", async () => {
