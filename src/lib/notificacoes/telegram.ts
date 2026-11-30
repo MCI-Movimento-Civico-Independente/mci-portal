@@ -14,25 +14,40 @@ function enderecoDoPortal() {
   return daVercel ? `https://${daVercel}` : "";
 }
 
+function configuracaoDoBot() {
+  const bot = process.env.PORTAL_BOT_URL?.replace(/\/+$/, "");
+  const segredo = process.env.PORTAL_BOT_SECRET;
+  if (!bot || !segredo) {
+    console.warn("Telegram não avisado: defina PORTAL_BOT_URL e PORTAL_BOT_SECRET.");
+    return null;
+  }
+  return { bot, segredo };
+}
+
+const postarNoBot = ({ bot, segredo }: { bot: string; segredo: string }, caminho: string, corpo: unknown) =>
+  fetch(`${bot}${caminho}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${segredo}` },
+    body: JSON.stringify(corpo),
+    signal: AbortSignal.timeout(TEMPO_MAX_MS),
+    cache: "no-store",
+  });
+
 /**
  * Um pedido ao bot Carcará (POST /api/portal/notificar). "falhou" quer dizer que vale tentar de
  * novo: erro de rede, tempo esgotado ou resposta 5xx. Qualquer outra resposta encerra o assunto,
  * inclusive sem_telegram, bloqueado e ja_enviado.
  */
 export async function chamarBot(a: Aviso): Promise<"respondeu" | "falhou"> {
-  const bot = process.env.PORTAL_BOT_URL?.replace(/\/+$/, "");
-  const segredo = process.env.PORTAL_BOT_SECRET;
-  if (!bot || !segredo) {
-    console.warn("Telegram não avisado: defina PORTAL_BOT_URL e PORTAL_BOT_SECRET.");
-    return "respondeu";
-  }
+  const config = configuracaoDoBot();
+  if (!config) return "respondeu";
   try {
-    const r = await fetch(`${bot}/api/portal/notificar`, {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${segredo}` },
-      body: JSON.stringify({ ...a.extras, conta_id: a.conta_id, titulo: a.titulo, corpo: a.corpo, link: `${enderecoDoPortal()}${a.link}` }),
-      signal: AbortSignal.timeout(TEMPO_MAX_MS),
-      cache: "no-store",
+    const r = await postarNoBot(config, "/api/portal/notificar", {
+      ...a.extras,
+      conta_id: a.conta_id,
+      titulo: a.titulo,
+      corpo: a.corpo,
+      link: `${enderecoDoPortal()}${a.link}`,
     });
     if (!r.ok) console.error(`O bot respondeu ${r.status} ao aviso do portal.`);
     return r.status >= 500 ? "falhou" : "respondeu";
@@ -45,4 +60,32 @@ export async function chamarBot(a: Aviso): Promise<"respondeu" | "falhou"> {
 /** Avisos comuns, sem repetição: se falharem, a notificação continua no portal. */
 export async function avisarNoTelegram(avisos: Aviso[]): Promise<void> {
   for (let i = 0; i < avisos.length; i += JUNTOS) await Promise.all(avisos.slice(i, i + JUNTOS).map(chamarBot));
+}
+
+/** O que o bot precisa para mandar os cards. "nivel" vai só quando a pessoa subiu. */
+export type CardsDeXp = { conta_id: string; nivel?: number; novas_conquistas: string[] };
+
+/** Espera antes da única nova tentativa, quando o bot responde 503 (outro envio em andamento). */
+const ESPERA_503_MS = 2 * 60 * 1000;
+
+/**
+ * Pede ao bot os cards de nível e conquista (POST /api/portal/xp). Só o 503 vale uma segunda
+ * tentativa; qualquer outra falha encerra o assunto, porque o aviso no portal continua.
+ * Nunca lança erro. Com a espera, cabe nos 300 s que a função tem na Vercel.
+ */
+export async function pedirCardsDeXp(pedido: CardsDeXp): Promise<void> {
+  const config = configuracaoDoBot();
+  if (!config) return;
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    try {
+      const r = await postarNoBot(config, "/api/portal/xp", pedido);
+      if (r.ok) return;
+      console.error(`O bot respondeu ${r.status} ao pedido de cards de XP.`);
+      if (r.status !== 503 || tentativa === 2) return;
+    } catch (erro) {
+      console.error("Falha ao pedir os cards de XP:", erro instanceof Error ? erro.message : erro);
+      return;
+    }
+    await new Promise((pronto) => setTimeout(pronto, ESPERA_503_MS));
+  }
 }

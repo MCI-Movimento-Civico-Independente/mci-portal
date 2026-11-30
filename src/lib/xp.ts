@@ -1,10 +1,13 @@
 import "server-only";
+import { depois } from "@/lib/notificacoes/servidor";
+import { pedirCardsDeXp } from "@/lib/notificacoes/telegram";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hojeSP } from "./datas";
 import type { AvisoXp } from "./xp-tipos";
 
 // O XP é do bot Carcará: o portal só registra eventos pela função registrar_evento, que
 // aplica xp_regras (valor e limite diário) e não repete (conta, ação, referência).
+// Os cards de nível e conquista no Telegram o portal pede ao bot depois de registrar.
 
 export type TarefaConcluida = {
   id: string;
@@ -32,6 +35,12 @@ const nomesDasConquistas = (lista: unknown): string[] =>
   (Array.isArray(lista) ? lista : [])
     .map((c) => (typeof c === "string" ? c : ((c as { nome?: string; slug?: string } | null)?.nome ?? (c as { slug?: string } | null)?.slug ?? "")))
     .filter(Boolean);
+
+/** Os códigos das conquistas, que é o que o bot recebe. */
+const slugsDasConquistas = (lista: unknown): string[] =>
+  (Array.isArray(lista) ? lista : [])
+    .map((c) => (typeof c === "string" ? c : (c as { slug?: string } | null)?.slug))
+    .filter((s): s is string => !!s);
 
 async function registrar(identidade: { provedor: string; externo_id: string }, acao: string, referencia: string): Promise<Retorno> {
   const { data, error } = await createAdminClient().rpc("registrar_evento", {
@@ -76,10 +85,13 @@ export async function premiarConclusao(tarefa: TarefaConcluida, concluidoPor: st
     const premios: PremioXp[] = [];
     for (const contaId of contas) {
       const premio: PremioXp = { contaId, xp: 0, limite: false, nivel: null, conquistas: [], falhou: false };
+      const slugs = new Set<string>();
       const somar = (r: Retorno) => {
         if (r.ok) premio.xp += r.xp ?? 0;
+        // O banco sempre devolve "nivel": ele só vale quando houve subida.
         if (r.subiu_de_nivel) premio.nivel = r.nivel ?? null;
         premio.conquistas.push(...nomesDasConquistas(r.novas_conquistas));
+        for (const s of slugsDasConquistas(r.novas_conquistas)) slugs.add(s);
       };
       try {
         const daPessoa = (identidades ?? []).filter((i) => i.conta_id === contaId);
@@ -97,6 +109,11 @@ export async function premiarConclusao(tarefa: TarefaConcluida, concluidoPor: st
         premio.falhou = true;
       }
       premios.push(premio);
+      // Fora do try: se o bônus falhar, o que o registro principal já deu ainda vira card.
+      const { nivel } = premio;
+      if (nivel !== null || slugs.size) {
+        depois(() => pedirCardsDeXp({ conta_id: contaId, ...(nivel !== null ? { nivel } : {}), novas_conquistas: [...slugs] }));
+      }
     }
     return premios;
   } catch (erro) {

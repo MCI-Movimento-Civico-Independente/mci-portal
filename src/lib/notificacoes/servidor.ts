@@ -37,7 +37,7 @@ const cortar = (t: string, max: number, manterLinhas = false) => {
 };
 
 /** Roda depois da resposta, sem segurar a ação da pessoa. */
-function depois(tarefa: () => Promise<unknown>) {
+export function depois(tarefa: () => Promise<unknown>) {
   try {
     after(tarefa);
   } catch {
