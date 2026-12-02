@@ -31,6 +31,7 @@ import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
 import type { Ligacao } from "@/lib/vinculos/dependencias";
 import { codigo } from "@/lib/vinculos/tipos";
+import { periodoDoGrupo } from "@/lib/visao-geral";
 import { ATRASADA, COR_DO_STATUS, Marca } from "./Marca";
 import { seguirPonteiro } from "./ponteiro";
 import { Setas, type Seta } from "./Setas";
@@ -54,6 +55,9 @@ const historico = new Map<string, Passo[]>();
 const iguais = (a: Periodo, b: Periodo) => a.inicio === b.inicio && a.fim === b.fim;
 const emPalavras = (p: Periodo) =>
   p.inicio && p.fim ? `${diaCurto(p.inicio)} → ${diaCurto(p.fim)}` : p.fim ? `entrega ${diaCurto(p.fim)}` : p.inicio ? `começa ${diaCurto(p.inicio)}` : "sem datas";
+/** "17/06 – 03/07" na coluna da esquerda. */
+const periodoEscrito = (p: Periodo) =>
+  p.inicio && p.fim ? `${diaCurto(p.inicio)} – ${diaCurto(p.fim)}` : p.fim ? `até ${diaCurto(p.fim)}` : p.inicio ? `desde ${diaCurto(p.inicio)}` : "sem datas";
 const executoresDe = (t: TarefaDb) => [t.responsavel_id, ...t.executores_extra].filter((i): i is string => !!i);
 
 function Executores({ t, porId }: { t: TarefaDb; porId: Map<string, Pessoa> }) {
@@ -179,6 +183,7 @@ export function Cronograma({
     const a = anterior.current;
     caixa.scrollLeft = !a || a.celular !== celular ? ateHoje(caixa) : (diasEntre(inicio, a.inicio) + a.rolado / a.dia) * dia;
     anterior.current = { inicio, dia, celular, rolado: caixa.scrollLeft };
+    caixa.style.setProperty("--rolado", `${caixa.scrollLeft}px`);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando a geometria muda
   }, [inicio, dia, celular]);
 
@@ -435,6 +440,8 @@ export function Cronograma({
           aria-label="Linha do tempo"
           onScroll={(e) => {
             if (anterior.current) anterior.current.rolado = e.currentTarget.scrollLeft;
+            // Os textos das barras de grupo acompanham a rolagem (sem renderizar de novo).
+            e.currentTarget.style.setProperty("--rolado", `${e.currentTarget.scrollLeft}px`);
           }}
           className="relative max-h-[70dvh] overflow-auto overscroll-x-contain border-2 border-borda-forte bg-superficie [scrollbar-width:thin]"
         >
@@ -523,7 +530,14 @@ export function Cronograma({
                     </span>
                     <LinkLocal href={`${caminho}?tarefa=${t.id}`} title={t.titulo} aria-label={`${codigo(t.numero)} ${t.titulo}`} className="flex h-full min-w-0 flex-1 items-center gap-2 hover:text-marca-texto">
                       <span className={`shrink-0 font-mono text-[11px] ${l.sub ? "text-suave" : "font-bold"}`}>{codigo(t.numero)}</span>
-                      {!celular && <span className={`truncate text-[13px] ${l.sub ? "" : "font-bold"} ${t.status === "concluida" ? "line-through opacity-60" : ""}`}>{t.titulo}</span>}
+                      {!celular && (
+                        <span className="flex min-w-0 flex-1 flex-col justify-center leading-tight">
+                          <span className={`truncate text-[13px] ${l.sub ? "" : "font-bold"} ${t.status === "concluida" ? "line-through opacity-60" : ""}`}>{t.titulo}</span>
+                          <span data-periodo className="truncate font-mono text-[10px] text-suave">
+                            {periodoEscrito(periodoNaTela(t))}
+                          </span>
+                        </span>
+                      )}
                     </LinkLocal>
                     {!celular && <Executores t={t} porId={pessoas} />}
                   </div>
@@ -540,6 +554,49 @@ export function Cronograma({
                   style={{ top: i * alturaDaLinha, height: alturaDaLinha }}
                 />
               ))}
+              {linhas.map((l, i) => {
+                if (l.tipo !== "grupo" || !l.tarefas.length) return null;
+                const resumo = periodoDoGrupo(l.tarefas);
+                if (!resumo) return null;
+                const p = progressoDe(l.tarefas);
+                const esquerda = x(resumo.inicio);
+                const largura = x(resumo.fim) - esquerda + dia;
+                const texto = `${l.grupo.nome} · ${diaCurto(resumo.inicio)} – ${diaCurto(resumo.fim)} · ${diasEntre(resumo.inicio, resumo.fim) + 1} ${diasEntre(resumo.inicio, resumo.fim) === 0 ? "dia" : "dias"}`;
+                // Cabe dentro da barra? Senão o texto vai logo depois dela.
+                const cabe = !celular && largura >= 230;
+                return (
+                  <div
+                    key={`resumo-${l.grupo.id}`}
+                    data-resumo-grupo={l.grupo.id}
+                    role="img"
+                    aria-label={`${texto} · ${p.pct}%`}
+                    title={`${texto} · ${fraseDoProgresso(p)}`}
+                    className="pointer-events-none absolute z-[1] flex items-center"
+                    style={{ left: esquerda, top: i * alturaDaLinha, height: alturaDaLinha }}
+                  >
+                    <span className="relative flex h-5 items-center overflow-hidden border-2 border-texto bg-superficie" style={{ width: largura }}>
+                      <span aria-hidden="true" className="absolute inset-y-0 left-0 opacity-70" style={{ width: `${p.pct}%`, background: corDoGrupo(l.grupo.cor) }} />
+                      {cabe && (
+                        <>
+                          {/* Quando o começo da barra rolou para fora, o texto continua à vista, junto da coluna da esquerda. */}
+                          <span
+                            className="w-max max-w-full truncate bg-superficie/80 px-1.5 font-mono text-[10px] font-bold text-texto"
+                            style={{ transform: `translateX(max(0px, calc(var(--rolado, 0px) - ${esquerda}px)))` }}
+                          >
+                            {texto}
+                          </span>
+                          <span className="relative ml-auto shrink-0 bg-superficie/80 px-1.5 font-mono text-[10px] font-bold text-texto">{p.pct}%</span>
+                        </>
+                      )}
+                    </span>
+                    {!cabe && !celular && (
+                      <span className="ml-1.5 whitespace-nowrap bg-superficie/90 px-1 font-mono text-[10px] font-bold text-texto">
+                        {texto} · {p.pct}%
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
               <div aria-hidden="true" data-hoje className="absolute top-0 h-full w-0.5 bg-marca-texto" style={{ left: x(hoje) + dia / 2 - 1 }} />
               {solta?.dia && <div aria-hidden="true" className="absolute top-0 h-full border-x-2 border-inverso bg-ouro/40" style={{ left: x(solta.dia), width: dia }} />}
               {linhas.map((l, i) => {

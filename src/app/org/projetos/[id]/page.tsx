@@ -15,6 +15,7 @@ import { listarGrupos } from "@/lib/grupos";
 import { comitesBasicos, projetoPorId, projetosBasicos } from "@/lib/organizacao";
 import { fraseDoProgresso, progressoDe } from "@/lib/progresso";
 import { listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
+import { STATUS_OPCOES } from "@/lib/tarefas-campos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -23,10 +24,10 @@ export default async function ProjetoPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tarefa?: string }>;
+  searchParams: Promise<{ tarefa?: string; grupo?: string; status?: string; executor?: string }>;
 }) {
   const { id } = await params;
-  const { tarefa: tarefaId } = await searchParams;
+  const { tarefa: tarefaId, grupo: grupoParam, status: statusParam, executor: executorParam } = await searchParams;
   const sessao = await getSessao();
   if (!sessao) redirect(`/login?next=/org/projetos/${encodeURIComponent(id)}`);
   if (!UUID.test(id)) notFound();
@@ -49,6 +50,12 @@ export default async function ProjetoPage({
   const caminho = `/org/projetos/${id}`;
   const grupos = todosGrupos.filter((g) => g.projeto_id === id);
   const hoje = hojeSP();
+  // Filtro vindo da Visão geral: só vale o que existe de verdade.
+  const filtro = {
+    grupo: grupos.find((g) => g.id === grupoParam)?.id,
+    status: STATUS_OPCOES.find((o) => o.valor === statusParam)?.valor,
+    executor: executorParam === "ninguem" ? "ninguem" : membros.find((m) => m.id === executorParam)?.id,
+  };
   const progresso = progressoDe(tarefas);
   const { pct, feitas: feitasTotal } = progresso;
   const frase = fraseDoProgresso(progresso);
@@ -113,6 +120,7 @@ export default async function ProjetoPage({
         projetos={todosProjetos}
         hoje={hoje}
         caminho={caminho}
+        filtro={filtro}
       />
 
       <Suspense fallback={null}>

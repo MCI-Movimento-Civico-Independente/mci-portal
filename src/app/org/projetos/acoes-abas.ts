@@ -7,7 +7,9 @@ import { formatarDataHora } from "@/lib/datas";
 import { PAGINA } from "@/lib/limites";
 import { listarArquivosDoProjeto, usoDoProjeto } from "@/lib/paginas/arquivos";
 import type { Uso } from "@/lib/paginas/arquivos-tipos";
-import { criarCronograma, criarPagina, duplicarAba, excluirAba, listarLixeira, renomearAba, reordenarAbas, restaurarAba } from "@/lib/paginas/paginas";
+import { gravarColunas } from "@/lib/preferencias";
+import { colunasValidas } from "@/lib/tabela";
+import { criarPagina, criarVisao, TITULO_DA_VISAO, type TipoDeVisao, duplicarAba, excluirAba, listarLixeira, renomearAba, reordenarAbas, restaurarAba } from "@/lib/paginas/paginas";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FALHOU = "Algo deu errado. Tente de novo em alguns minutos.";
@@ -42,13 +44,14 @@ export async function criarPaginaAction(projetoId: string): Promise<RetornoAba> 
   });
 }
 
-export async function criarCronogramaAction(projetoId: string): Promise<RetornoAba> {
+export async function criarVisaoAction(projetoId: string, tipo: TipoDeVisao): Promise<RetornoAba> {
   const sessao = await exigirOrg();
   if (!UUID.test(projetoId)) return { erro: "Projeto inválido." };
-  return tentar("criar o cronograma", async () => {
-    const r = await criarCronograma(projetoId, sessao.conta.id);
+  if (typeof tipo !== "string" || !Object.hasOwn(TITULO_DA_VISAO, tipo)) return { erro: "Tipo de aba inválido." };
+  return tentar("criar a aba", async () => {
+    const r = await criarVisao(projetoId, sessao.conta.id, tipo);
     if (r === "sem_projeto") return { erro: "Projeto não encontrado." };
-    if (r === "sem_migracao") return { erro: "Falta rodar no banco a migração do Cronograma (20261213120000_cronograma.sql)." };
+    if (r === "sem_migracao") return { erro: "Falta rodar no banco a migração das abas (20261214120000_abas_de_visao.sql)." };
     return { id: r.id };
   });
 }
@@ -111,7 +114,7 @@ export async function restaurarAbaAction(id: string): Promise<RetornoAba> {
   if (!UUID.test(id)) return { erro: "Aba inválida." };
   return tentar("restaurar a aba", async () => {
     const r = await restaurarAba(id, { contaId: sessao.conta.id, podeOrg: sessao.podeOrg });
-    if (r === "ja_tem_cronograma") return { erro: "O projeto já tem um Cronograma. Exclua o atual antes de restaurar este." };
+    if (r === "ja_tem_visao") return { erro: "O projeto já tem uma aba deste tipo. Exclua a atual antes de restaurar esta." };
     return r ? { id } : { erro: "Esta aba não está mais na lixeira." };
   });
 }
@@ -129,6 +132,20 @@ export async function listarArquivosAction(projetoId: string): Promise<{ uso: Us
     };
   } catch (erro) {
     console.error("Falha ao listar os arquivos do projeto:", erro);
+    return { erro: FALHOU };
+  }
+}
+
+/** Guarda quais colunas da Tabela do projeto a pessoa quer ver. */
+export async function salvarColunasAction(projetoId: string, colunas: string[]): Promise<{ erro?: string }> {
+  const sessao = await exigirOrg();
+  if (!UUID.test(projetoId) || !Array.isArray(colunas) || colunas.length > 20) return { erro: "Pedido inválido." };
+  try {
+    const ok = await gravarColunas(sessao.conta.id, projetoId, colunasValidas(colunas));
+    // Sem a tabela no banco, a escolha vale só nesta visita.
+    return ok ? {} : { erro: "Falta rodar no banco a migração das abas (20261214120000_abas_de_visao.sql); a escolha vale só agora." };
+  } catch (erro) {
+    console.error("Falha ao guardar as colunas da tabela:", erro);
     return { erro: FALHOU };
   }
 }

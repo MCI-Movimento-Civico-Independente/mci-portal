@@ -13,6 +13,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { moverTarefaAction } from "@/app/org/tarefas/acoes";
 import { BarraDeMassa } from "@/components/tarefas/BarraDeMassa";
@@ -23,6 +24,8 @@ import { useSelecao } from "@/components/tarefas/useSelecao";
 import type { GrupoBasico } from "@/lib/grupos-tipos";
 import type { ComiteBasico, ProjetoBasico } from "@/lib/organizacao";
 import { progressoDe } from "@/lib/progresso";
+import { STATUS_OPCOES } from "@/lib/tarefas-campos";
+import { executoresDe } from "@/lib/visao-geral";
 import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { BotaoNovoGrupo } from "./FormGrupo";
 import { GrupoRecolhivel } from "./GrupoRecolhivel";
@@ -51,6 +54,7 @@ export function QuadroGrupos({
   projetos,
   hoje,
   caminho,
+  filtro = {},
 }: {
   projetoId: string;
   grupos: GrupoBasico[];
@@ -60,6 +64,8 @@ export function QuadroGrupos({
   projetos: ProjetoBasico[];
   hoje: string;
   caminho: string;
+  /** Vindo da Visão geral: mostra só um grupo, um status ou um executor. A conta do % segue sendo a do grupo todo. */
+  filtro?: { grupo?: string; status?: string; executor?: string };
 }) {
   const [itens, setItens] = useState<Itens>(() => distribuir(grupos, tarefas));
   const [origem, setOrigem] = useState({ grupos, tarefas });
@@ -76,8 +82,22 @@ export function QuadroGrupos({
   const comFilhas = (ids: string[]) => ids.flatMap((id) => [id, ...filhas(id)]);
   const escopo = (ids: string[]) => (comSubtarefas ? comFilhas(ids) : ids);
   // Uma seleção só, na ordem da tela: tarefas e subtarefas de todos os grupos.
-  const abertas = grupos.filter((g) => !recolhidos.has(g.id)).flatMap((g) => itens[g.id] ?? []);
-  const existentes = comFilhas(grupos.flatMap((g) => itens[g.id] ?? []));
+  const filtrando = !!(filtro.grupo || filtro.status || filtro.executor);
+  const passaNoFiltro = (id: string) => {
+    const t = porId.get(id);
+    if (!t) return false;
+    if (filtro.status && t.status !== filtro.status) return false;
+    if (filtro.executor) {
+      const quem = executoresDe(t);
+      if (filtro.executor === "ninguem" ? quem.length > 0 : !quem.includes(filtro.executor)) return false;
+    }
+    return true;
+  };
+  const gruposMostrados = filtro.grupo ? grupos.filter((g) => g.id === filtro.grupo) : grupos;
+  const doGrupoFiltrado = (g: GrupoBasico) => (itens[g.id] ?? []).filter(passaNoFiltro);
+  const abertas = gruposMostrados.filter((g) => !recolhidos.has(g.id)).flatMap(doGrupoFiltrado);
+  const todasMostradasIds = gruposMostrados.flatMap(doGrupoFiltrado);
+  const existentes = comFilhas(todasMostradasIds);
   const visiveis = abertas.flatMap((id) => (expandidas.has(id) ? [id, ...filhas(id)] : [id]));
   const selecao = useSelecao(existentes, visiveis);
   const alternarExpansao = (id: string) =>
@@ -90,7 +110,7 @@ export function QuadroGrupos({
 
   const alvoDeTudo = escopo(abertas);
   const subtarefasAbertas = abertas.reduce((n, id) => n + filhas(id).length, 0);
-  const comSubs = grupos.flatMap((g) => itens[g.id] ?? []).filter((id) => filhas(id).length > 0);
+  const comSubs = todasMostradasIds.filter((id) => filhas(id).length > 0);
   const todasMostradas = comSubs.length > 0 && comSubs.every((id) => expandidas.has(id));
   const naTela = new Set(visiveis);
   const nTarefas = selecao.ids.filter((id) => porId.has(id)).length;
@@ -196,6 +216,25 @@ export function QuadroGrupos({
           {erro}
         </p>
       )}
+      {filtrando && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-2 border-borda-forte bg-sutil px-3 py-2 text-sm">
+          <span>
+            Mostrando só:{" "}
+            <strong>
+              {[
+                filtro.grupo && grupos.find((g) => g.id === filtro.grupo)?.nome,
+                filtro.status && STATUS_OPCOES.find((o) => o.valor === filtro.status)?.rotulo,
+                filtro.executor && (filtro.executor === "ninguem" ? "sem executor" : (membros.find((m) => m.id === filtro.executor)?.nome?.trim() ?? "um executor")),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </strong>
+          </span>
+          <Link href={caminho} scroll={false} className="rotulo inline-flex min-h-11 items-center font-bold text-marca-texto underline md:min-h-8">
+            Mostrar tudo
+          </Link>
+        </p>
+      )}
       {existentes.length > 0 && (
         // Alinhada com as caixas dos cabeçalhos dos grupos.
         <div className="-mb-2 flex flex-wrap items-center gap-x-5 gap-y-0">
@@ -242,15 +281,17 @@ export function QuadroGrupos({
           setItens(distribuir(grupos, tarefas));
         }}
       >
-        {grupos.map((g, i) => {
-          const lista = (itens[g.id] ?? []).map((id) => porId.get(id)).filter((t): t is TarefaDb => !!t);
+        {gruposMostrados.map((g) => {
+          const i = grupos.indexOf(g);
+          const completa = (itens[g.id] ?? []).map((id) => porId.get(id)).filter((t): t is TarefaDb => !!t);
+          const lista = completa.filter((t) => passaNoFiltro(t.id));
           const doGrupo = escopo(lista.map((t) => t.id));
           const temSubs = lista.some((t) => t.subtarefas.length > 0);
           return (
             <GrupoRecolhivel
               key={g.id}
               grupo={g}
-              progresso={progressoDe(lista)}
+              progresso={progressoDe(completa)}
               selecao={
                 <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
                   <CaixaDeSelecao
@@ -274,7 +315,9 @@ export function QuadroGrupos({
               ultimo={i === grupos.length - 1}
               podeExcluir={grupos.length > 1}
             >
-              {lista.length === 0 && <p className="px-2 py-2 text-sm text-suave">Nenhuma tarefa. Arraste uma para cá ou crie uma nova.</p>}
+              {lista.length === 0 && (
+                <p className="px-2 py-2 text-sm text-suave">{filtrando ? "Nenhuma tarefa deste grupo combina com o filtro." : "Nenhuma tarefa. Arraste uma para cá ou crie uma nova."}</p>
+              )}
               <TabelaTarefas
                 tarefas={lista}
                 membros={membros}

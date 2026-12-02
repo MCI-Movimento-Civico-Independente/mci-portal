@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type PointerEvent as EventoDePonteiro } from "react";
 import { LinkLocal } from "@/components/LinkLocal";
-import { diaCurto, faixasDaSemana, noDia, nomeDoDia, ordenarDoDia, type ItemCalendario } from "@/lib/calendario";
+import { diaCurto, diasEntre, faixasDaSemana, noDia, nomeDoDia, ordenarDoDia, type ItemCalendario } from "@/lib/calendario";
 import { corDoItem, ehAtrasada } from "./cores";
 import { ComDicaDoDia } from "./DicaDoDia";
 
@@ -36,6 +36,9 @@ export function GradeDoMes({
   escolhido,
   aoEscolher,
   linkDaTarefa,
+  maxLinhas = LINHAS,
+  minLinhas = LINHAS_MINIMAS,
+  aoMover,
 }: {
   mes: string;
   semanas: string[][];
@@ -44,7 +47,65 @@ export function GradeDoMes({
   escolhido: string;
   aoEscolher: (dia: string) => void;
   linkDaTarefa: (id: string) => string;
+  /** Barras por dia (o resto vira "+N") e altura mínima da semana: a visão de uma semana só usa mais. */
+  maxLinhas?: number;
+  minLinhas?: number;
+  /** Com isto, as barras das tarefas podem ser arrastadas para outro dia (só no mouse). */
+  aoMover?: (id: string, dias: number) => void;
 }) {
+  const [arrasto, setArrasto] = useState<{ id: string; de: string; alvo: string } | null>(null);
+  const moveu = useRef(false);
+
+  const diaSob = (x: number, y: number) =>
+    document
+      .elementsFromPoint(x, y)
+      .find((el) => el instanceof HTMLElement && el.dataset.dia)
+      ?.getAttribute("data-dia") ?? null;
+
+  function pegar(e: EventoDePonteiro, id: string) {
+    moveu.current = false;
+    if (!aoMover || e.button !== 0 || e.pointerType === "touch") return;
+    const origem = diaSob(e.clientX, e.clientY);
+    if (!origem) return;
+    const de: string = origem;
+    const [x0, y0] = [e.clientX, e.clientY];
+    let alvo = de;
+    let andou = false;
+    function encerrar() {
+      window.removeEventListener("pointermove", mexer);
+      window.removeEventListener("pointerup", soltar);
+      window.removeEventListener("pointercancel", cancelar);
+      window.removeEventListener("keydown", tecla, true);
+      document.body.classList.remove("arrastando");
+      setArrasto(null);
+    }
+    function mexer(ev: PointerEvent) {
+      // Um tremor da mão não é arrasto.
+      if (!andou && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      andou = true;
+      moveu.current = true;
+      document.body.classList.add("arrastando");
+      alvo = diaSob(ev.clientX, ev.clientY) ?? alvo;
+      setArrasto({ id, de, alvo });
+    }
+    function soltar() {
+      encerrar();
+      if (andou && alvo !== de) aoMover?.(id, diasEntre(de, alvo));
+    }
+    function cancelar() {
+      encerrar();
+    }
+    function tecla(ev: KeyboardEvent) {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      cancelar();
+    }
+    window.addEventListener("pointermove", mexer);
+    window.addEventListener("pointerup", soltar);
+    window.addEventListener("pointercancel", cancelar);
+    window.addEventListener("keydown", tecla, true);
+  }
+
   return (
     <ComDicaDoDia itens={itens}>
       <div className="border-l border-t border-borda bg-superficie">
@@ -56,9 +117,9 @@ export function GradeDoMes({
           ))}
         </div>
         {semanas.map((semana) => {
-          const { faixas, escondidos } = faixasDaSemana(itens, semana, LINHAS);
+          const { faixas, escondidos } = faixasDaSemana(itens, semana, maxLinhas);
           // A semana só tem a altura das barras que usa.
-          const linhas = Math.max(LINHAS_MINIMAS, ...faixas.map((f) => f.linha + 1));
+          const linhas = Math.max(minLinhas, ...faixas.map((f) => f.linha + 1));
           return (
             <div
               key={semana[0]}
@@ -73,13 +134,14 @@ export function GradeDoMes({
                   <button
                     key={dia}
                     type="button"
+                    data-dia={dia}
                     aria-pressed={dia === escolhido}
                     aria-label={`${nomeDoDia(dia)}: ${total === 0 ? "nada marcado" : total === 1 ? "1 item" : `${total} itens`}`}
                     onClick={() => aoEscolher(dia)}
                     style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
                     className={`flex min-w-0 flex-col items-center gap-1 border-b border-r border-borda pt-1 hover:bg-sutil aria-pressed:bg-sutil aria-pressed:outline aria-pressed:outline-2 aria-pressed:-outline-offset-2 aria-pressed:outline-inverso md:items-start md:px-1 ${
                       dia.startsWith(mes) ? "" : "text-suave"
-                    }`}
+                    } ${arrasto?.alvo === dia ? "bg-ouro/40 outline outline-2 -outline-offset-2 outline-inverso" : ""}`}
                   >
                     <span
                       className={`flex size-6 items-center justify-center font-mono text-xs font-bold ${
@@ -96,7 +158,13 @@ export function GradeDoMes({
                         {total > PONTOS && <span className="font-mono text-[9px] leading-none">+</span>}
                       </span>
                     )}
-                    {escondidos[i] > 0 && (
+                    {arrasto?.alvo === dia && arrasto.alvo !== arrasto.de && (
+                      <span aria-hidden="true" className="rotulo mt-auto pb-0.5 font-bold text-[10px] max-md:hidden">
+                        {diasEntre(arrasto.de, dia) > 0 ? "+" : "−"}
+                        {Math.abs(diasEntre(arrasto.de, dia))} {Math.abs(diasEntre(arrasto.de, dia)) === 1 ? "dia" : "dias"}
+                      </span>
+                    )}
+                    {escondidos[i] > 0 && arrasto?.alvo !== dia && (
                       <span aria-hidden="true" className="rotulo mt-auto pb-0.5 text-[10px] text-suave max-md:hidden">
                         +{escondidos[i]}
                       </span>
@@ -132,7 +200,19 @@ export function GradeDoMes({
                   );
                 }
                 return f.item.tipo === "tarefa" ? (
-                  <LinkLocal key={f.item.id} href={linkDaTarefa(f.item.id)} aria-label={titulo} style={estilo} className={classes}>
+                  <LinkLocal
+                    key={f.item.id}
+                    href={linkDaTarefa(f.item.id)}
+                    aria-label={titulo}
+                    style={estilo}
+                    draggable={false}
+                    onPointerDown={aoMover ? (e) => pegar(e, f.item.id) : undefined}
+                    onClick={(e) => {
+                      // Soltar depois de arrastar não abre a tarefa (o Enter no teclado, sim).
+                      if (moveu.current && e.detail !== 0) e.preventDefault();
+                    }}
+                    className={`${classes} ${aoMover ? "cursor-grab select-none active:cursor-grabbing" : ""} ${arrasto?.id === f.item.id ? "opacity-40" : ""}`}
+                  >
                     {texto}
                   </LinkLocal>
                 ) : (

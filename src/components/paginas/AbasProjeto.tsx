@@ -13,6 +13,7 @@ import {
   TbCopy,
   TbDots,
   TbFile,
+  TbLayoutDashboard,
   TbLayoutKanban,
   TbPaperclip,
   TbPencil,
@@ -22,7 +23,7 @@ import {
   TbTrash,
 } from "react-icons/tb";
 import {
-  criarCronogramaAction,
+  criarVisaoAction,
   criarPaginaAction,
   duplicarAbaAction,
   excluirAbaAction,
@@ -30,7 +31,7 @@ import {
   restaurarAbaAction,
 } from "@/app/org/projetos/acoes-abas";
 import { PAGINA } from "@/lib/limites";
-import type { TipoDeAba } from "@/lib/paginas/paginas";
+import type { TipoDeAba, TipoDeVisao } from "@/lib/paginas/paginas";
 import { ArquivosProjeto } from "./ArquivosProjeto";
 import { esquecerPagina, salvarPendente } from "./controlador";
 import { Lixeira } from "./Lixeira";
@@ -40,6 +41,14 @@ import { lerErroDeTitulo, lerTitulos, ouvirTitulos, renomear, tituloDoServidor }
 type AbaDaBarra = { id: string; titulo: string; tipo: TipoDeAba };
 
 const VAZIO: Record<string, string> = {};
+const VISOES: { tipo: TipoDeVisao; rotulo: string; icone: typeof TbFile }[] = [
+  { tipo: "visao_geral", rotulo: "Visão geral", icone: TbLayoutDashboard },
+  { tipo: "tabela", rotulo: "Tabela", icone: TbTable },
+  { tipo: "calendario", rotulo: "Calendário", icone: TbCalendar },
+  { tipo: "cronograma", rotulo: "Cronograma", icone: TbTimeline },
+];
+const iconeDaAba = (tipo: TipoDeAba) => VISOES.find((v) => v.tipo === tipo)?.icone ?? TbFile;
+
 const aba = "flex min-h-11 items-center gap-2 whitespace-nowrap border-b-[3px] text-sm select-none";
 const abaAtiva = "border-texto font-bold text-texto";
 const abaInativa = "border-transparent text-suave hover:text-texto";
@@ -111,7 +120,10 @@ function ItemAba({
           // Durante o arrasto o link não recebe o clique de soltar.
           className={`${aba} ${ativa ? abaAtiva : abaInativa} pl-3 pr-1 ${isDragging ? "pointer-events-none" : ""}`}
         >
-          {a.tipo === "cronograma" ? <TbTimeline size={15} aria-hidden="true" /> : <TbFile size={15} aria-hidden="true" />}
+          {(() => {
+            const Icone = iconeDaAba(a.tipo);
+            return <Icone size={15} aria-hidden="true" />;
+          })()}
           <span className="max-w-48 truncate">{titulo}</span>
         </Link>
       )}
@@ -172,7 +184,7 @@ function ConfirmarExclusao({ titulo, tipo, aoConfirmar, aoCancelar }: { titulo: 
       </h2>
       <p className="mt-2 text-sm">
         A aba <strong>{titulo}</strong> sai do projeto para todo mundo. Ela fica na lixeira por {PAGINA.diasNaLixeira} dias.
-        {tipo === "cronograma" && " As tarefas e as datas delas não são apagadas."}
+        {tipo !== "pagina" && " As tarefas e as datas delas não são apagadas."}
       </p>
       <div className="mt-5 flex justify-end gap-3">
         <button type="button" onClick={() => ref.current?.close()} className="min-h-11 border-2 border-borda-forte px-4 text-sm font-bold hover:border-texto">
@@ -217,7 +229,6 @@ export function AbasProjeto({ projetoId, abas }: { projetoId: string; abas: AbaD
   const porId = new Map(abas.map((a) => [a.id, a]));
   const lista = ordem.map((id) => porId.get(id)).filter((a): a is AbaDaBarra => !!a);
   const nome = (a: AbaDaBarra) => titulos[a.id] ?? a.titulo;
-  const cronograma = abas.find((a) => a.tipo === "cronograma");
 
   const sensores = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -320,30 +331,26 @@ export function AbasProjeto({ projetoId, abas }: { projetoId: string; abas: AbaD
                 <span className="flex-1">Página</span>
                 <span className="rotulo text-[10px] font-bold">Disponível</span>
               </button>
-              <button
-                type="button"
-                disabled={pendente}
-                onClick={() => {
-                  fechar();
-                  if (cronograma) router.push(`${base}/${cronograma.id}`);
-                  else abrirNova(() => criarCronogramaAction(projetoId));
-                }}
-                className={itemDeMenu}
-              >
-                <TbTimeline size={17} aria-hidden="true" />
-                <span className="flex-1">Cronograma</span>
-                <span className="rotulo text-[10px] font-bold">{cronograma ? "Abrir" : "Disponível"}</span>
-              </button>
-              {[
-                { rotulo: "Tabela de tarefas", icone: TbTable },
-                { rotulo: "Calendário", icone: TbCalendar },
-              ].map(({ rotulo, icone: Icone }) => (
-                <button key={rotulo} type="button" disabled className={itemDeMenu}>
-                  <Icone size={17} aria-hidden="true" />
-                  <span className="flex-1">{rotulo}</span>
-                  <span className="rotulo text-[10px]">Em breve</span>
-                </button>
-              ))}
+              {VISOES.map(({ tipo, rotulo, icone: Icone }) => {
+                const existente = abas.find((a) => a.tipo === tipo);
+                return (
+                  <button
+                    key={tipo}
+                    type="button"
+                    disabled={pendente}
+                    onClick={() => {
+                      fechar();
+                      if (existente) router.push(`${base}/${existente.id}`);
+                      else abrirNova(() => criarVisaoAction(projetoId, tipo));
+                    }}
+                    className={itemDeMenu}
+                  >
+                    <Icone size={17} aria-hidden="true" />
+                    <span className="flex-1">{rotulo}</span>
+                    <span className="rotulo text-[10px] font-bold">{existente ? "Abrir" : "Disponível"}</span>
+                  </button>
+                );
+              })}
               <div className="mt-1.5 border-t border-borda pt-1.5">
                 <button
                   type="button"
