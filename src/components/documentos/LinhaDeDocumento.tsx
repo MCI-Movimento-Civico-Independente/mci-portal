@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { TbDots, TbStar, TbStarFilled } from "react-icons/tb";
-import { excluirDocumentoAction, favoritarAction, moverDocumentoAction, renomearDocumentoAction } from "@/app/org/documentos/acoes";
+import { duplicarDocumentoAction, excluirDocumentoAction, favoritarAction, moverDocumentoAction, renomearDocumentoAction } from "@/app/org/documentos/acoes";
 import { confirmar } from "@/components/org/confirmacao";
 import { itemDeMenu, MenuSuspenso } from "@/components/paginas/MenuSuspenso";
 import { dataRelativa } from "@/lib/datas";
@@ -33,6 +34,7 @@ export function LinhaDeDocumento({
   /** Hora da renderização no servidor, para o "há X min" não mudar entre servidor e navegador. */
   agora: number;
 }) {
+  const router = useRouter();
   const [fav, setFav] = useState(favorito);
   const [erro, setErro] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<"renomear" | "mover" | null>(null);
@@ -83,6 +85,18 @@ export function LinhaDeDocumento({
             </button>
             <button type="button" className={itemDeMenu} onClick={() => { fechar(); setDestino(pastaId ?? ""); setDialogo("mover"); }}>
               Mover para…
+            </button>
+            <button
+              type="button"
+              className={itemDeMenu}
+              onClick={async () => {
+                fechar();
+                const r = await duplicarDocumentoAction(id).catch(() => ({ erro: "Não deu para duplicar.", id: undefined }));
+                if (r.id) router.push(`/org/documentos/${r.id}`);
+                else setErro(r.erro ?? null);
+              }}
+            >
+              Duplicar
             </button>
             <button
               type="button"

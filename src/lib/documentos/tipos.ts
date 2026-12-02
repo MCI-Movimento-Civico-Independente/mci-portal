@@ -7,6 +7,8 @@ export type Pasta = {
   pai_id: string | null;
   posicao: number;
   comite_slug: string | null;
+  /** Só admins alteram a pasta e o que há dentro (todos veem). */
+  edicao_admin: boolean;
 };
 
 export type DocResumo = {
@@ -75,6 +77,12 @@ export const porPosicao = (a: Pasta, b: Pasta) => a.posicao - b.posicao || a.nom
 export function comitesExigidos(pastas: Pasta[], id: string | null): string[] {
   return [...new Set(caminhoDaPasta(pastas, id).flatMap((p) => (p.comite_slug ? [p.comite_slug] : [])))];
 }
+
+/** Alguma pasta do caminho (a própria incluída) é só de admins? */
+export const pastaSoAdmin = (pastas: Pasta[], id: string | null) => caminhoDaPasta(pastas, id).some((p) => p.edicao_admin);
+
+/** Pode criar, alterar ou excluir dentro desta pasta? Admin sempre; os demais, só se nenhuma do caminho for só de admins. */
+export const podeEditarPasta = (pastas: Pasta[], id: string | null, quem: { souAdmin: boolean }) => quem.souAdmin || !pastaSoAdmin(pastas, id);
 
 /** A pessoa vê a pasta? Admin vê tudo; os demais precisam ser de todos os comitês exigidos. */
 export const podeVerPasta = (pastas: Pasta[], id: string | null, quem: { souAdmin: boolean; comites: Set<string> }) =>

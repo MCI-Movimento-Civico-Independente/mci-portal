@@ -158,7 +158,7 @@ function LinkJuntoAoTexto({ editor, aoFechar }: { editor: Editor; aoFechar: () =
   );
 }
 
-function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projetoId: string | null; pagina: ControladorPagina; revisao: number }) {
+function Escrita({ abaId, projetoId, pagina, revisao, leitura }: { abaId: string; projetoId: string | null; pagina: ControladorPagina; revisao: number; leitura: boolean }) {
   // Só o conteúdo de partida; versões novas entram pelo efeito abaixo.
   const [inicial] = useState(() => pagina.ler().doc!);
   const area = useRef<HTMLDivElement>(null);
@@ -183,6 +183,7 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
 
   const editor = useEditor({
     immediatelyRender: false,
+    editable: !leitura,
     extensions: extensoes,
     content: inicial,
     editorProps: {
@@ -295,10 +296,10 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
       <EditorContent editor={editor} />
       {/* Área clicável no fim, para continuar escrevendo. */}
       <div aria-hidden="true" onClick={() => editor.chain().focus("end").run()} className="h-40 cursor-text print:hidden" />
-      <ControlesDeBloco editor={editor} area={area} />
-      <AlcaBloco editor={editor} area={area} />
-      <MenuSelecao editor={editor} aoPedirLink={() => setLink(true)} />
-      <MenuComandos
+      {!leitura && <ControlesDeBloco editor={editor} area={area} />}
+      {!leitura && <AlcaBloco editor={editor} area={area} />}
+      {!leitura && <MenuSelecao editor={editor} aoPedirLink={() => setLink(true)} />}
+      {!leitura && <MenuComandos
         editor={editor}
         canal={canal}
         acoes={{
@@ -310,7 +311,7 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
           dependencia: projetoId ? () => setDependencia(true) : undefined,
           pessoa: () => editorRef.current?.chain().focus().insertContent("@").run(),
         }}
-      />
+      />}
       <SeletorDeVinculo editor={editor} canal={seletor} projetoId={projetoId} />
       <ListaDePessoas editor={editor} canal={pessoas} contexto={projetoId ? `projeto=${projetoId}` : ""} />
       {dependencia && projetoId && (
@@ -363,6 +364,8 @@ export type OpcoesDePagina = {
   base?: string;
   renomear?: (id: string, titulo: string) => Promise<{ erro?: string }>;
   rotuloDoTitulo?: string;
+  /** Pode ler, não alterar (pasta só de admins). */
+  somenteLeitura?: boolean;
 };
 
 export function PaginaEditor({
@@ -372,6 +375,7 @@ export function PaginaEditor({
   base,
   renomear: renomeador,
   rotuloDoTitulo = "Título da página",
+  somenteLeitura = false,
 }: { abaId: string; projetoId: string | null; tituloInicial: string } & OpcoesDePagina) {
   const pagina = controladorDe(abaId, base);
   if (renomeador) usarRenomeador(abaId, renomeador);
@@ -412,6 +416,11 @@ export function PaginaEditor({
           </button>
         </div>
       )}
+      {somenteLeitura && (
+        <p role="status" className="mb-4 border-2 border-borda bg-superficie p-3 text-sm font-bold">
+          Só leitura: apenas admins editam esta pasta. Use “Duplicar” no menu do documento para criar a sua cópia.
+        </p>
+      )}
       {estado.copia && <CopiaNaoSalva texto={estado.copia} aoDescartar={() => pagina.descartarCopia()} />}
       {estado.uso && <AvisoDeEspaco uso={estado.uso} projeto={!!projetoId} />}
 
@@ -421,6 +430,7 @@ export function PaginaEditor({
         value={titulo}
         maxLength={PAGINA.tituloMaxCaracteres}
         placeholder="Sem título"
+        readOnly={somenteLeitura}
         onChange={(e) => renomear(abaId, e.target.value.replace(/\n/g, " "), 800)}
         onBlur={() => concluirTitulo(abaId)}
         onKeyDown={(e) => {
@@ -441,7 +451,7 @@ export function PaginaEditor({
           </Botao>
         </div>
       )}
-      {estado.fase === "pronta" && estado.doc && <Escrita abaId={abaId} projetoId={projetoId} pagina={pagina} revisao={estado.revisao} />}
+      {estado.fase === "pronta" && estado.doc && <Escrita abaId={abaId} projetoId={projetoId} pagina={pagina} revisao={estado.revisao} leitura={somenteLeitura} />}
     </article>
   );
 }

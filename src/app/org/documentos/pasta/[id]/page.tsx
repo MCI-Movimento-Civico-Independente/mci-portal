@@ -5,7 +5,7 @@ import { NovoDocumento } from "@/components/documentos/NovoDocumento";
 import { SubpastasEDocumentos } from "@/components/documentos/SubpastasEDocumentos";
 import { contextoDe, documentosDaPasta, favoritos } from "@/lib/documentos/servidor";
 import { destinosDe, sessaoDeDocumentos, UUID } from "@/lib/documentos/pagina";
-import { caminhoDaPasta, podeVerPasta } from "@/lib/documentos/tipos";
+import { caminhoDaPasta, podeEditarPasta, podeVerPasta } from "@/lib/documentos/tipos";
 
 export default async function PastaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,8 +39,9 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
         </nav>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <h1 className="font-titulo text-2xl font-black uppercase leading-none tracking-tight md:text-4xl">{pasta.nome}</h1>
-          <NovoDocumento pastaId={id} />
+          {podeEditarPasta(c.pastas, id, quem) && <NovoDocumento pastaId={id} />}
         </div>
+        {pasta.edicao_admin && <p className="rotulo mt-2 text-suave">Só admins editam esta pasta; todos podem ler e duplicar.</p>}
         {pasta.comite_slug && <p className="rotulo mt-2 text-suave">Restrita a um comitê: só os membros dele e admins veem.</p>}
       </header>
       <section aria-labelledby="subpastas">

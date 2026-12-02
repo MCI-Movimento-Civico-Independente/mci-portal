@@ -21,6 +21,30 @@ const doc = (...blocos: No[]): Documento => ({ type: "doc", content: blocos });
 /** "2026-12-02" → "02/12/2026". */
 const dataBr = (d: string) => d.split("-").reverse().join("/");
 
+/** Modelo extra da pasta "06 · Modelos" (não aparece em "Novo documento"). */
+export function modeloRelatorioDeFiscalizacao(): ModeloPronto {
+  return {
+    titulo: "Relatório de fiscalização",
+    doc: doc(
+      linhaComRotulo("Órgão ou programa fiscalizado"),
+      linhaComRotulo("Período analisado"),
+      linhaComRotulo("Responsáveis"),
+      titulo("Objetivo"),
+      paragrafo(),
+      titulo("Metodologia e fontes"),
+      lista([item()]),
+      titulo("Achados"),
+      numerada([item(), item()]),
+      titulo("Evidências"),
+      lista([item()]),
+      titulo("Conclusão"),
+      paragrafo(),
+      titulo("Encaminhamentos"),
+      tarefas(),
+    ),
+  };
+}
+
 export function modeloDe(modelo: ModeloDeDocumento): ModeloPronto {
   switch (modelo) {
     case "ata":

@@ -9,7 +9,7 @@ const PaginaEditor = dynamic(() => import("@/components/paginas/PaginaEditor").t
   loading: () => <div className="mx-auto h-64 w-full max-w-[780px] animate-pulse bg-sutil" aria-busy="true" />,
 });
 
-export function DocumentoEditor({ id, tituloInicial }: { id: string; tituloInicial: string }) {
+export function DocumentoEditor({ id, tituloInicial, somenteLeitura }: { id: string; tituloInicial: string; somenteLeitura: boolean }) {
   return (
     <PaginaEditor
       abaId={id}
@@ -18,6 +18,7 @@ export function DocumentoEditor({ id, tituloInicial }: { id: string; tituloInici
       base="/api/documentos"
       renomear={async (i, t) => renomearDocumentoAction(i, t)}
       rotuloDoTitulo="Título do documento"
+      somenteLeitura={somenteLeitura}
     />
   );
 }

@@ -12,11 +12,14 @@ import { reuniaoPorId } from "@/lib/reunioes/servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { citacoesValidas, DO_DOCUMENTO, rotulosDe, sincronizarReferencias } from "@/lib/vinculos/servidor";
 import { acessoDe, quemVe, todasAsPastas, type Acesso, type QuemDoc } from "./acesso";
+import { renovarBids } from "@/lib/editor/bid";
+import { garantirEstruturaInicial, pastaDaAta } from "./estrutura";
 import { ataDeReuniao, modeloDe } from "./modelos";
 import {
   caminhoDaPasta,
   consultaDeBusca,
   descendentesDe,
+  podeEditarPasta,
   podeMoverPasta,
   podeVerPasta,
   type DocResumo,
@@ -38,6 +41,22 @@ export async function contextoDe(quem: QuemDoc): Promise<Contexto> {
   return { pastas, acesso };
 }
 const ve = (c: Contexto, pastaId: string | null) => podeVerPasta(c.pastas, pastaId, c.acesso);
+/** Pasta de modelos e afins: todos veem, só admins alteram. */
+const edita = (c: Contexto, pastaId: string | null) => podeEditarPasta(c.pastas, pastaId, c.acesso);
+const SO_ADMIN = "Só admins editam esta pasta.";
+
+/** Primeira abertura de Documentos sem nenhuma pasta: cria a estrutura inicial (uma única vez). */
+export async function garantirEstrutura(quem: QuemDoc): Promise<void> {
+  try {
+    await garantirEstruturaInicial(quem.contaId, async (titulo, doc, pastaId) => {
+      const r = await inserirDocumento(titulo, doc, pastaId, "branco", quem);
+      if (!("id" in r)) throw new Error(r.erro);
+    });
+  } catch (e) {
+    // Documentos abre assim mesmo; a próxima abertura tenta de novo.
+    console.error("Falha ao criar a estrutura inicial de Documentos:", e);
+  }
+}
 
 // ---------- pastas ----------
 
@@ -54,8 +73,9 @@ export async function criarPasta(nome: string, paiId: string | null, quem: QuemD
   const c = await contextoDe(quem);
   if (paiId) {
     if (!c.pastas.some((p) => p.id === paiId) || !ve(c, paiId)) return { erro: "Pasta não encontrada." };
+    if (!edita(c, paiId)) return { erro: SO_ADMIN };
     if (caminhoDaPasta(c.pastas, paiId).length >= DOCUMENTOS.profundidadeMax) {
-      return { erro: `Pastas podem ter no máximo ${DOCUMENTOS.profundidadeMax} níveis.` };
+      return { erro: `Pastas vão até ${DOCUMENTOS.profundidadeMax - 1} níveis abaixo da pasta de topo.` };
     }
   }
   const posicao = c.pastas.filter((p) => p.pai_id === paiId).reduce((m, p) => Math.max(m, p.posicao + 1), 0);
@@ -73,6 +93,7 @@ export async function renomearPasta(id: string, nome: string, quem: QuemDoc): Pr
   if (!n) return { erro: ERRO_NOME };
   const c = await contextoDe(quem);
   if (!c.pastas.some((p) => p.id === id) || !ve(c, id)) return { erro: "Pasta não encontrada." };
+  if (!edita(c, id)) return { erro: SO_ADMIN };
   const { error } = await createAdminClient().from("doc_pastas").update({ nome: n }).eq("id", id).is("excluido_em", null);
   if (error) throw error;
   return {};
@@ -83,8 +104,9 @@ export async function moverPasta(id: string, paiId: string | null, antesDeId: st
   const c = await contextoDe(quem);
   if (!c.pastas.some((p) => p.id === id) || !ve(c, id)) return { erro: "Pasta não encontrada." };
   if (paiId && (!c.pastas.some((p) => p.id === paiId) || !ve(c, paiId))) return { erro: "Pasta de destino não encontrada." };
+  if (!edita(c, id) || !edita(c, paiId)) return { erro: SO_ADMIN };
   if (!podeMoverPasta(c.pastas, id, paiId)) {
-    return { erro: "Não dá para mover a pasta para dentro dela mesma ou passar do limite de níveis." };
+    return { erro: `Não dá para mover a pasta para dentro dela mesma nem passar de ${DOCUMENTOS.profundidadeMax - 1} níveis abaixo da pasta de topo.` };
   }
   const irmas = c.pastas
     .filter((p) => p.pai_id === paiId && p.id !== id)
@@ -105,6 +127,7 @@ export async function moverPasta(id: string, paiId: string | null, antesDeId: st
 export async function definirComite(id: string, comite: string | null, quem: QuemDoc): Promise<{ erro?: string }> {
   const c = await contextoDe(quem);
   if (!c.pastas.some((p) => p.id === id) || !ve(c, id)) return { erro: "Pasta não encontrada." };
+  if (!edita(c, id)) return { erro: SO_ADMIN };
   const db = createAdminClient();
   if (comite) {
     const { data, error } = await db.from("comites_org").select("slug").eq("slug", comite).maybeSingle();
@@ -114,6 +137,16 @@ export async function definirComite(id: string, comite: string | null, quem: Que
     if (!quem.souAdmin && !c.acesso.comites.has(comite)) return { erro: "Você só pode restringir a um comitê de que faz parte." };
   }
   const { error } = await db.from("doc_pastas").update({ comite_slug: comite }).eq("id", id).is("excluido_em", null);
+  if (error) throw error;
+  return {};
+}
+
+/** Só admins: marca ou libera a pasta (e o que há dentro) para edição só de admins. */
+export async function definirEdicaoAdmin(id: string, ligado: boolean, quem: QuemDoc): Promise<{ erro?: string }> {
+  if (!quem.souAdmin) return { erro: "Só admins podem mudar isso." };
+  const c = await contextoDe(quem);
+  if (!c.pastas.some((p) => p.id === id)) return { erro: "Pasta não encontrada." };
+  const { error } = await createAdminClient().from("doc_pastas").update({ edicao_admin: ligado }).eq("id", id).is("excluido_em", null);
   if (error) throw error;
   return {};
 }
@@ -137,6 +170,7 @@ async function acertarArquivos(candidatos: string[]) {
 export async function excluirPasta(id: string, quem: QuemDoc): Promise<{ erro?: string }> {
   const c = await contextoDe(quem);
   if (!c.pastas.some((p) => p.id === id) || !ve(c, id)) return { erro: "Pasta não encontrada." };
+  if (!edita(c, id)) return { erro: SO_ADMIN };
   const ids = [id, ...descendentesDe(c.pastas, id)];
   const quando = new Date().toISOString();
   const db = createAdminClient();
@@ -191,6 +225,7 @@ export async function restaurar(tipo: "pasta" | "documento", id: string, quem: Q
   if (tipo === "pasta") {
     const p = todas.find((x) => x.id === id);
     if (!p?.excluido_em || p.excluido_em < inicioDaLixeira() || !podeVerPasta(todas, p.pai_id, acesso)) return { erro: "Não encontrado na Lixeira." };
+    if (!edita({ pastas: todas, acesso }, p.pai_id)) return { erro: SO_ADMIN };
     quando = p.excluido_em;
     const paiOk = !p.pai_id || ativas.some((a) => a.id === p.pai_id);
     if (!paiOk) {
@@ -203,6 +238,7 @@ export async function restaurar(tipo: "pasta" | "documento", id: string, quem: Q
     if (!data?.excluido_em || (data.excluido_em as string) < inicioDaLixeira() || !podeVerPasta(todas, (data.pasta_id as string | null) ?? null, acesso)) {
       return { erro: "Não encontrado na Lixeira." };
     }
+    if (!edita({ pastas: todas, acesso }, (data.pasta_id as string | null) ?? null)) return { erro: SO_ADMIN };
     quando = data.excluido_em as string;
   }
   // Atas: só uma por reunião.
@@ -238,6 +274,8 @@ export type DocCarregado = {
   pastaId: string | null;
   modelo: ModeloDeDocumento;
   reuniaoId: string | null;
+  /** Pasta só de admins e a pessoa não é admin: pode ler, não alterar. */
+  somenteLeitura: boolean;
   conteudo: Documento;
   versao: number;
   atualizadoPor: string | null;
@@ -278,6 +316,7 @@ export async function carregarDocumento(id: string, quem: QuemDoc): Promise<DocC
     pastaId: linha.pasta_id,
     modelo: linha.modelo,
     reuniaoId: linha.reuniao_id,
+    somenteLeitura: !edita(c, linha.pasta_id),
     conteudo: linha.conteudo,
     versao: linha.versao,
     atualizadoPor: linha.autor ? nomeDe(linha.autor) : null,
@@ -325,6 +364,7 @@ async function inserirDocumento(
 export async function criarDocumento(modelo: ModeloDeDocumento, pastaId: string | null, quem: QuemDoc): Promise<{ id: string } | { erro: string }> {
   const c = await contextoDe(quem);
   if (pastaId && (!c.pastas.some((p) => p.id === pastaId) || !ve(c, pastaId))) return { erro: "Pasta não encontrada." };
+  if (!edita(c, pastaId)) return { erro: SO_ADMIN };
   const pronto = modeloDe(modelo);
   const r = await inserirDocumento(pronto.titulo, pronto.doc, pastaId, modelo, quem);
   if ("id" in r) await registrarAcesso(r.id, quem.contaId);
@@ -339,7 +379,9 @@ async function documentoVisivel(id: string, quem: QuemDoc) {
 export async function renomearDocumento(id: string, titulo: string, quem: QuemDoc): Promise<{ erro?: string }> {
   const t = titulo.trim().replace(/\s+/g, " ");
   if (!t || t.length > PAGINA.tituloMaxCaracteres) return { erro: `O título precisa ter de 1 a ${PAGINA.tituloMaxCaracteres} caracteres.` };
-  if (!(await documentoVisivel(id, quem))) return { erro: "Documento não encontrado." };
+  const achado = await documentoVisivel(id, quem);
+  if (!achado) return { erro: "Documento não encontrado." };
+  if (!edita(achado.c, achado.linha.pasta_id)) return { erro: SO_ADMIN };
   const { error } = await createAdminClient().from("documentos").update({ titulo: t }).eq("id", id).is("excluido_em", null);
   if (error) throw error;
   return {};
@@ -349,13 +391,16 @@ export async function moverDocumento(id: string, pastaId: string | null, quem: Q
   const achado = await documentoVisivel(id, quem);
   if (!achado) return { erro: "Documento não encontrado." };
   if (pastaId && (!achado.c.pastas.some((p) => p.id === pastaId) || !ve(achado.c, pastaId))) return { erro: "Pasta de destino não encontrada." };
+  if (!edita(achado.c, achado.linha.pasta_id) || !edita(achado.c, pastaId)) return { erro: SO_ADMIN };
   const { error } = await createAdminClient().from("documentos").update({ pasta_id: pastaId }).eq("id", id).is("excluido_em", null);
   if (error) throw error;
   return {};
 }
 
 export async function excluirDocumento(id: string, quem: QuemDoc): Promise<{ erro?: string }> {
-  if (!(await documentoVisivel(id, quem))) return { erro: "Documento não encontrado." };
+  const achado = await documentoVisivel(id, quem);
+  if (!achado) return { erro: "Documento não encontrado." };
+  if (!edita(achado.c, achado.linha.pasta_id)) return { erro: SO_ADMIN };
   const { data, error } = await createAdminClient()
     .from("documentos")
     .update({ excluido_em: new Date().toISOString() })
@@ -382,7 +427,7 @@ export async function salvarDocumento(
   doc: Documento,
   anexos: AnexoCitado[],
   quem: QuemDoc,
-): Promise<ResultadoSalvar> {
+): Promise<ResultadoSalvar | { tipo: "sem_edicao" }> {
   const db = createAdminClient();
   const [{ data: antes, error: erroAntes }, c] = await Promise.all([
     db.from("documentos").select("id, titulo, pasta_id, versao, arquivos, conteudo, autor:contas!atualizado_por(nome)").eq("id", id).is("excluido_em", null).maybeSingle(),
@@ -390,6 +435,7 @@ export async function salvarDocumento(
   ]);
   if (erroAntes) throw erroAntes;
   if (!antes || !ve(c, antes.pasta_id as string | null)) return { tipo: "nao_achou" };
+  if (!edita(c, antes.pasta_id as string | null)) return { tipo: "sem_edicao" };
   const conflito = async (): Promise<ResultadoSalvar> => {
     const atual = await linhaDoDocumento(id);
     return atual ? { tipo: "conflito", por: nomeDe(atual.autor) } : { tipo: "nao_achou" };
@@ -428,6 +474,32 @@ export async function salvarDocumento(
   const onde = { tipo: "documento" as const, documentoId: id, titulo: antes.titulo as string, permitidos };
   await aoMencionar(conteudo, antes.conteudo as Documento | null, onde, quem.contaId, trechoDaMencao(conteudo, antes.conteudo as Documento | null, rotulo));
   return { tipo: "ok", versao: versao + 1, atualizadoEm: agora, uso: await usoDeDocumentos(), trocas };
+}
+
+/** Cópia do documento (ganha bids novos). Vai para a mesma pasta; se ela for só de admins e a pessoa não for, vai para a raiz. */
+export async function duplicarDocumento(id: string, quem: QuemDoc): Promise<{ id: string } | { erro: string }> {
+  const achado = await documentoVisivel(id, quem);
+  if (!achado) return { erro: "Documento não encontrado." };
+  const { data, error } = await createAdminClient().from("documentos").select("conteudo, conteudo_texto, arquivos, modelo").eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data) return { erro: "Documento não encontrado." };
+  const pastaId = edita(achado.c, achado.linha.pasta_id) ? achado.linha.pasta_id : null;
+  const conteudo = renovarBids(data.conteudo as Documento);
+  const titulo = `${achado.linha.titulo.slice(0, PAGINA.tituloMaxCaracteres - 8)} (cópia)`;
+  const nova = await createAdminClient()
+    .from("documentos")
+    .insert({ titulo, pasta_id: pastaId, conteudo, conteudo_texto: data.conteudo_texto, arquivos: data.arquivos, modelo: data.modelo, criado_por: quem.contaId, atualizado_por: quem.contaId })
+    .select("id")
+    .single();
+  if (nova.error) throw nova.error;
+  const novoId = nova.data.id as string;
+  try {
+    await sincronizarReferencias(novoId, conteudo, await rotulosDe(conteudo, doQuem(quem)), DO_DOCUMENTO);
+  } catch (e) {
+    console.error("Falha ao atualizar as citações da cópia:", e);
+  }
+  await registrarAcesso(novoId, quem.contaId);
+  return { id: novoId };
 }
 
 // ---------- listas, recentes, favoritos ----------
@@ -554,16 +626,19 @@ export async function criarAtaDeReuniao(reuniaoId: string, quem: QuemDoc): Promi
   const existente = await ataDaReuniao(reuniaoId);
   if (existente) return { id: existente.id };
   const c = await contextoDe(quem);
-  const atas = c.pastas.find((p) => p.pai_id === null && p.nome.trim().toLowerCase() === "atas");
-  let pastaId: string | null;
-  if (!atas) {
-    const nova = await criarPasta("Atas", null, quem);
-    pastaId = "id" in nova && nova.id ? nova.id : null;
-  } else {
-    // A pasta existente é restrita a um comitê de que a pessoa não faz parte: a ata fica na raiz.
-    pastaId = ve(c, atas.id) ? atas.id : null;
-  }
   const { data, hora } = partesEmBrasilia(reuniao.inicioEm);
+  // Reunião de um único comitê: pasta do comitê. Várias origens ou avulsa: 02 · Atas › ano › mês.
+  const origens = [...new Set(reuniao.convidados.map((x) => x.origem))];
+  const comites = await createAdminClient().from("comites_org").select("slug, nome").in("slug", origens.length ? origens : [""]);
+  if (comites.error) throw comites.error;
+  const doComite = (comites.data ?? []).length === 1 ? { slug: comites.data![0].slug as string, nome: comites.data![0].nome as string } : null;
+  let pastaId: string | null = null;
+  try {
+    pastaId = await pastaDaAta({ data, comite: doComite, acesso: c.acesso, autorId: quem.contaId });
+  } catch (e) {
+    // A ata é criada na raiz em vez de falhar.
+    console.error("Falha ao achar a pasta da ata:", e);
+  }
   const pronto = ataDeReuniao({
     titulo: reuniao.titulo,
     data,

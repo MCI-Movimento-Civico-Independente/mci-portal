@@ -14,7 +14,7 @@ export async function acessoDe(quem: QuemDoc): Promise<Acesso> {
   return { contaId: quem.contaId, souAdmin: quem.souAdmin, comites: new Set((data ?? []).map((m) => m.comite_slug as string)) };
 }
 
-const COLUNAS = "id, nome, pai_id, posicao, comite_slug";
+const COLUNAS = "id, nome, pai_id, posicao, comite_slug, edicao_admin";
 type LinhaPasta = Pasta & { excluido_em?: string | null };
 
 /** Todas as pastas (as excluídas só quando pedido: a Lixeira precisa do caminho de origem). */

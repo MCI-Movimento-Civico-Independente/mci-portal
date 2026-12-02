@@ -23,6 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   try {
     const doc = await carregarDocumento(id, { contaId: c.sessao.conta.id, souAdmin: c.sessao.souAdmin });
     if (!doc) return erroApi("Documento não encontrado.", 404);
+    if (doc.somenteLeitura) return erroApi("Só admins editam esta pasta.", 403);
     const r = await reservarEnvio({ projetoId: null, documentoId: id }, c.sessao.conta.id, { nome, tamanho, especie });
     return "erro" in r ? erroApi(r.erro, r.status) : NextResponse.json(r, { headers: SEM_CACHE });
   } catch (e) {

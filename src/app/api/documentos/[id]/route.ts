@@ -45,6 +45,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     const r = await salvarDocumento(id, versao, v.doc, v.anexos, quemDe(c.sessao));
     if (r.tipo === "nao_achou") return erroApi("Este documento foi excluído.", 404);
+    if (r.tipo === "sem_edicao") return erroApi("Só admins editam esta pasta.", 403);
     if (r.tipo === "citacao_invalida") {
       return erroApi("O documento cita uma tarefa ou um grupo que não existe mais. Tire o bloco “removido” para salvar.", 400);
     }

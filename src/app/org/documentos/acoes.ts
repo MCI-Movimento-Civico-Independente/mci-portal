@@ -10,6 +10,8 @@ import {
   criarDocumento,
   criarPasta,
   definirComite,
+  definirEdicaoAdmin,
+  duplicarDocumento,
   definirFavorito,
   excluirDocumento,
   excluirPasta,
@@ -76,6 +78,18 @@ export async function definirComiteAction(id: string, comite: string | null): Pr
   const quem = await exigirOrg();
   if (!UUID.test(id) || (comite !== null && (typeof comite !== "string" || comite.length > 60))) return { erro: INVALIDO };
   return tentar("restringir a pasta", () => definirComite(id, comite, quem));
+}
+
+export async function definirEdicaoAdminAction(id: string, ligado: boolean): Promise<Retorno> {
+  const quem = await exigirOrg();
+  if (!UUID.test(id) || typeof ligado !== "boolean") return { erro: INVALIDO };
+  return tentar("mudar quem edita a pasta", () => definirEdicaoAdmin(id, ligado, quem));
+}
+
+export async function duplicarDocumentoAction(id: string): Promise<Retorno> {
+  const quem = await exigirOrg();
+  if (!UUID.test(id)) return { erro: INVALIDO };
+  return tentar("duplicar o documento", async () => duplicarDocumento(id, quem));
 }
 
 export async function excluirPastaAction(id: string): Promise<Retorno> {

@@ -42,7 +42,7 @@ export default async function DocumentoPage({ params }: { params: Promise<{ id: 
         </nav>
         <AcoesDoDocumento id={id} favorito={favorito} />
       </header>
-      <DocumentoEditor key={id} id={id} tituloInicial={doc.titulo} />
+      <DocumentoEditor key={id} id={id} tituloInicial={doc.titulo} somenteLeitura={doc.somenteLeitura} />
     </div>
   );
 }

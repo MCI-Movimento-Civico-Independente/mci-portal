@@ -70,5 +70,6 @@ export const COTA_ORGANIZACAO = {
 export const DOCUMENTOS = {
   nomeDaPastaMax: 60,
   /** Quantos níveis de pasta dentro de pasta. */
-  profundidadeMax: 8,
+  /** A pasta de topo e mais 3 níveis abaixo dela. */
+  profundidadeMax: 4,
 } as const;

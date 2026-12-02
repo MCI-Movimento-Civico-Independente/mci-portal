@@ -10,7 +10,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id, arquivoId } = await params;
   if (!(await lerJson(req)) || !UUID.test(id) || !UUID.test(arquivoId)) return erroApi("Pedido inválido.", 400);
   try {
-    if (!(await carregarDocumento(id, { contaId: c.sessao.conta.id, souAdmin: c.sessao.souAdmin }))) return erroApi("Documento não encontrado.", 404);
+    const doc = await carregarDocumento(id, { contaId: c.sessao.conta.id, souAdmin: c.sessao.souAdmin });
+    if (!doc) return erroApi("Documento não encontrado.", 404);
+    if (doc.somenteLeitura) return erroApi("Só admins editam esta pasta.", 403);
     const r = await confirmarEnvio({ coluna: "documento_id", id }, arquivoId, c.sessao.conta.id);
     return "erro" in r ? erroApi(r.erro, r.status) : NextResponse.json(r, { headers: SEM_CACHE });
   } catch (e) {

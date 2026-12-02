@@ -4,10 +4,11 @@ import { DndContext, MouseSensor, TouchSensor, useDraggable, useDroppable, useSe
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { TbChevronRight, TbDots, TbFileText, TbFolder, TbFolderPlus, TbLock } from "react-icons/tb";
+import { TbChevronRight, TbDots, TbEdit, TbFileText, TbFolder, TbFolderPlus, TbLock } from "react-icons/tb";
 import {
   criarPastaAction,
   definirComiteAction,
+  definirEdicaoAdminAction,
   excluirPastaAction,
   moverPastaAction,
   renomearPastaAction,
@@ -64,6 +65,7 @@ function Linha({
   abrirDialogo,
   irmas,
   aoErro,
+  souAdmin,
 }: {
   pasta: Pasta;
   nivel: number;
@@ -77,6 +79,7 @@ function Linha({
   abrirDialogo: (d: Dialogo) => void;
   irmas: Pasta[];
   aoErro: (e: string | null) => void;
+  souAdmin: boolean;
 }) {
   const router = useRouter();
   const sub = filhas.get(pasta.id) ?? [];
@@ -125,6 +128,7 @@ function Linha({
         >
           <TbFolder size={16} aria-hidden="true" className="shrink-0" />
           <span className="truncate">{pasta.nome}</span>
+          {pasta.edicao_admin && <TbEdit size={12} aria-label="Só admins editam" className="shrink-0 text-suave" />}
           {pasta.comite_slug && (
             <TbLock size={12} aria-label={`Restrita ao comitê ${comites.get(pasta.comite_slug) ?? pasta.comite_slug}`} className="shrink-0 text-suave" />
           )}
@@ -156,6 +160,11 @@ function Linha({
                 {item("Subir", () => void reordenar(-1), posicao <= 0)}
                 {item("Descer", () => void reordenar(1), posicao >= irmas.length - 1)}
                 {item("Restringir a comitê…", () => abrirDialogo({ tipo: "comite", pasta }))}
+                {souAdmin &&
+                  item(pasta.edicao_admin ? "Liberar edição para todos" : "Só admins editam", async () => {
+                    const r = await definirEdicaoAdminAction(pasta.id, !pasta.edicao_admin);
+                    aoErro(r.erro ?? null);
+                  })}
                 {item("Excluir", async () => {
                   if (!(await confirmar(`Excluir a pasta “${pasta.nome}” com tudo que há dentro? Dá para restaurar pela Lixeira.`))) return;
                   const r = await excluirPastaAction(pasta.id);
@@ -188,6 +197,7 @@ function Linha({
               abrirDialogo={abrirDialogo}
               irmas={sub}
               aoErro={aoErro}
+              souAdmin={souAdmin}
             />
           ))}
           {docsDaPasta.map((d) => (
@@ -200,7 +210,7 @@ function Linha({
 }
 
 /** Coluna da esquerda: pastas em árvore. Arrastar para cima de uma pasta move para dentro; entre duas, reordena. */
-export function ArvoreDePastas({ pastas, comites, docs }: { pastas: Pasta[]; comites: Comite[]; docs: DocDaArvore[] }) {
+export function ArvoreDePastas({ pastas, comites, docs, souAdmin }: { pastas: Pasta[]; comites: Comite[]; docs: DocDaArvore[]; souAdmin: boolean }) {
   const pathname = usePathname();
   const atual = idDaRota(pathname);
   const atualDoc = idDoDocumento(pathname);
@@ -257,7 +267,7 @@ export function ArvoreDePastas({ pastas, comites, docs }: { pastas: Pasta[]; com
       antes = alvo;
     }
     if (antes === id) return;
-    if (!podeMoverPasta(pastas, id, pai)) return setErro("Não dá para mover a pasta para dentro dela mesma ou passar do limite de níveis.");
+    if (!podeMoverPasta(pastas, id, pai)) return setErro(`Não dá para mover a pasta para dentro dela mesma nem passar de ${DOCUMENTOS.profundidadeMax - 1} níveis abaixo da pasta de topo.`);
     setErro(null);
     if (pai) setExpandidos((s) => new Set(s).add(pai));
     const r = await moverPastaAction(id, pai, antes);
@@ -318,6 +328,7 @@ export function ArvoreDePastas({ pastas, comites, docs }: { pastas: Pasta[]; com
                 }}
                 irmas={raiz}
                 aoErro={setErro}
+                souAdmin={souAdmin}
               />
             ))}
           </ul>
