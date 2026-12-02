@@ -2,7 +2,7 @@
 
 import { DndContext, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { TbChevronRight, TbDots, TbFolder, TbFolderPlus, TbLock } from "react-icons/tb";
 import {
@@ -28,6 +28,10 @@ type Dialogo =
 
 const idDaRota = (pathname: string) => pathname.match(/^\/org\/documentos\/pasta\/([0-9a-f-]{36})/i)?.[1] ?? null;
 
+function descendente(raiz: string, alvo: string, filhas: Map<string | null, Pasta[]>): boolean {
+  return (filhas.get(raiz) ?? []).some((f) => f.id === alvo || descendente(f.id, alvo, filhas));
+}
+
 function Linha({
   pasta,
   nivel,
@@ -51,6 +55,7 @@ function Linha({
   irmas: Pasta[];
   aoErro: (e: string | null) => void;
 }) {
+  const router = useRouter();
   const sub = filhas.get(pasta.id) ?? [];
   const aberto = expandidos.has(pasta.id);
   const { setNodeRef: refArrasto, listeners, attributes, isDragging } = useDraggable({ id: pasta.id });
@@ -131,6 +136,11 @@ function Linha({
                   if (!(await confirmar(`Excluir a pasta “${pasta.nome}” com tudo que há dentro? Dá para restaurar pela Lixeira.`))) return;
                   const r = await excluirPastaAction(pasta.id);
                   aoErro(r.erro ?? null);
+                  if (r.erro || !atual) return;
+                  // Estava dentro da pasta excluída (ou de uma de suas subpastas): sai para a pasta de cima.
+                  if (atual === pasta.id || descendente(pasta.id, atual, filhas)) {
+                    router.replace(pasta.pai_id ? `/org/documentos/pasta/${pasta.pai_id}` : "/org/documentos");
+                  }
                 })}
               </>
             );
