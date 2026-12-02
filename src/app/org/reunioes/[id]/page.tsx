@@ -3,9 +3,11 @@ import { notFound, redirect } from "next/navigation";
 import { TbBrandTelegram, TbExternalLink, TbPencil } from "react-icons/tb";
 import { CancelarReuniao, Presenca } from "@/components/reunioes/AcoesDaReuniao";
 import { Alcance, SeloDeOrganizador } from "@/components/reunioes/SeletorDeConvidados";
+import { CriarAta } from "@/components/documentos/CriarAta";
 import { Avatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { getSessao } from "@/lib/auth/sessao";
+import { ataDaReuniao } from "@/lib/documentos/servidor";
 import { formatarDataHora } from "@/lib/datas";
 import { comitesBasicos } from "@/lib/organizacao";
 import { reuniaoPorId } from "@/lib/reunioes/servidor";
@@ -37,7 +39,7 @@ export default async function ReuniaoPage({ params }: { params: Promise<{ id: st
   if (!sessao.podeOrg) redirect("/comunidade");
   if (!UUID.test(id)) notFound();
 
-  const [r, comites] = await Promise.all([reuniaoPorId(id), comitesBasicos()]);
+  const [r, comites, ata] = await Promise.all([reuniaoPorId(id), comitesBasicos(), ataDaReuniao(id)]);
   if (!r) notFound();
   const nomeDoComite = new Map(comites.map((c) => [c.slug, c.nome]));
   const eu = r.convidados.find((c) => c.contaId === sessao.conta.id);
@@ -99,6 +101,18 @@ export default async function ReuniaoPage({ params }: { params: Promise<{ id: st
           </Dado>
         )}
       </dl>
+
+      {/* A ata fica nos Documentos; qualquer pessoa da organização cria. */}
+      {ata ? (
+        <p className="text-sm">
+          Ata:{" "}
+          <Link href={`/org/documentos/${ata.id}`} className="font-bold text-marca-texto underline">
+            {ata.titulo}
+          </Link>
+        </p>
+      ) : (
+        !r.canceladaEm && <CriarAta reuniaoId={r.id} />
+      )}
 
       {posso && aberta && (
         <div className="flex flex-wrap items-start gap-3">

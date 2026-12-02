@@ -86,7 +86,11 @@ export class ControladorPagina {
   private envio: Promise<void> | null = null;
   private ouvintes = new Set<() => void>();
 
-  constructor(private abaId: string) {}
+  /** `base`: onde ficam as rotas da página (projetos ou documentos); os ids são uuid, então não colidem. */
+  constructor(
+    private abaId: string,
+    readonly base: string = "/api/paginas",
+  ) {}
 
   assinar = (f: () => void) => {
     this.ouvintes.add(f);
@@ -100,7 +104,7 @@ export class ControladorPagina {
   }
 
   private async buscar() {
-    const resposta = await fetch(`/api/paginas/${this.abaId}`, { cache: "no-store" });
+    const resposta = await fetch(`${this.base}/${this.abaId}`, { cache: "no-store" });
     const dados = await resposta.json().catch(() => ({}));
     if (!resposta.ok) throw new Error(dados.erro ?? "Não deu para carregar a página.");
     return dados as { titulo: string; conteudo: Documento; versao: number; atualizadoPor: string | null; atualizadoEm: string; uso: Uso };
@@ -187,7 +191,7 @@ export class ControladorPagina {
     this.mudar({ salvando: true, aviso: null });
     const corpo = JSON.stringify({ versao: this.versao, conteudo: semPendentes(doc) });
     try {
-      const resposta = await fetch(`/api/paginas/${this.abaId}`, {
+      const resposta = await fetch(`${this.base}/${this.abaId}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: corpo,
@@ -250,10 +254,10 @@ export class ControladorPagina {
 const controladores = new Map<string, ControladorPagina>();
 let vigiando = false;
 
-export function controladorDe(abaId: string): ControladorPagina {
+export function controladorDe(abaId: string, base?: string): ControladorPagina {
   let c = controladores.get(abaId);
   if (!c) {
-    c = new ControladorPagina(abaId);
+    c = new ControladorPagina(abaId, base);
     controladores.set(abaId, c);
   }
   if (!vigiando && typeof window !== "undefined") {

@@ -776,3 +776,111 @@ summary::-webkit-details-marker {
   outline: 3px solid var(--marca);
   outline-offset: 3px;
 }
+
+/* Impressão e "salvar PDF": tema Papel sempre (mesmo no Noite), sem menus, fundo branco e
+   títulos em Inter Tight. As barras e a árvore de pastas já saem com print:hidden. */
+@media print {
+  html,
+  html.dark {
+    color-scheme: light;
+    --fundo: #ecddd9; /* creme */
+    --superficie: #f6eeeb; /* creme claro: cards */
+    --sutil: #e4d3ce; /* hover e áreas discretas */
+    --borda: #cdbdb8;
+    --borda-forte: #8f807b; /* contorno de campos (3:1 contra a superfície) */
+    --menu: #ffffff; /* menus suspensos */
+    --texto: #000001;
+    --suave: #5e5452;
+    --inverso: #000001; /* botão principal, etiqueta "a fazer" */
+    --sobre-inverso: #ecddd9;
+    --bloco: #000001; /* menu lateral, faixa de boas-vindas */
+    --sobre-bloco: #ecddd9;
+    --marca: #d54a24; /* laranja: áreas grandes */
+    --sobre-marca: #000001;
+    --marca-texto: #a8361a; /* laranja para texto pequeno e links */
+    --marca-suave: #f0c9bb;
+    --ouro: #cfbe48; /* amarelo: ativo, nível, XP */
+    --sobre-ouro: #000001;
+    --ouro-suave: #e8dd9a;
+    --verde: #237a3b; /* excelente */
+    --sobre-verde: #ffffff;
+    --verde-suave: #c5dfc9;
+    --verde-texto: #1b5f2d;
+    --absurdo: #c9300a;
+    --sobre-absurdo: #ffffff;
+    --roxo: #8a63c9; /* coordenação */
+    --sobre-roxo: #ffffff;
+    --azul: #1f6690; /* reuniões */
+    --sobre-azul: #ffffff;
+    --tinta-cinza: #55504e;
+    --tinta-marrom: #6e4429;
+    --tinta-laranja: #922c10;
+    --tinta-amarelo: #604f00;
+    --tinta-verde: #1b5f2d;
+    --tinta-azul: #1d5279;
+    --tinta-roxo: #5a3a96;
+    --tinta-rosa: #8a2a5e;
+    --tinta-vermelho: #96121e;
+    --grifo-cinza: #d8d1ce;
+    --grifo-marrom: #dfc9b5;
+    --grifo-laranja: #f4c6b1;
+    --grifo-amarelo: #e8dd8f;
+    --grifo-verde: #c3dec4;
+    --grifo-azul: #c3d9e8;
+    --grifo-roxo: #dacdee;
+    --grifo-rosa: #efc9db;
+    --grifo-vermelho: #f0bab5;
+    --sombra-sm: 0 0 #0000;
+    --sombra-md: 0 0 #0000;
+    --sombra-lg: 0 0 #0000;
+    --fundo: #fff;
+    --superficie: #fff;
+    --menu: #fff;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+  body * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    padding: 0 !important;
+  }
+  /* Sem a margem da alça dos blocos e sem borda no título. */
+  article textarea,
+  article .relative {
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    outline: 0 !important;
+  }
+  article textarea {
+    font-family: var(--font-inter-tight), var(--font-inter), ui-sans-serif, sans-serif;
+    overflow: visible;
+  }
+  .conteudo-pagina h1,
+  .conteudo-pagina h2,
+  .conteudo-pagina h3 {
+    font-family: var(--font-inter-tight), var(--font-inter), ui-sans-serif, sans-serif;
+    break-after: avoid;
+  }
+  .conteudo-pagina img,
+  .conteudo-pagina figure,
+  .conteudo-pagina table,
+  .conteudo-pagina blockquote,
+  .conteudo-pagina tr {
+    break-inside: avoid;
+  }
+  .conteudo-pagina a {
+    color: inherit;
+    text-decoration: underline;
+  }
+  .destacado,
+  .conteudo-pagina [data-destaque] {
+    outline: 0;
+  }
+}

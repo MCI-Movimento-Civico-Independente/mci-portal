@@ -31,7 +31,7 @@ export async function carregarVinculosDaTarefaAction(
   if (!UUID.test(tarefaId)) return { erro: "Tarefa inválida." };
   try {
     const quem = { contaId: sessao.conta.id, podeOrg: sessao.podeOrg };
-    const [dependencias, mencoes] = await Promise.all([listarDependencias(tarefaId), mencoesDe("tarefa", tarefaId, quem)]);
+    const [dependencias, mencoes] = await Promise.all([listarDependencias(tarefaId), mencoesDe("tarefa", tarefaId, { ...quem, souAdmin: sessao.souAdmin })]);
     return { dependencias, mencoes };
   } catch (erro) {
     console.error("Falha ao carregar os vínculos da tarefa:", erro);

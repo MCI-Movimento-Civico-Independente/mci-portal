@@ -279,7 +279,7 @@ export async function carregarPagina(abaId: string): Promise<PaginaCarregada | n
 }
 
 /** A linha em que está a primeira menção nova, para o corpo do aviso. */
-function trechoDaMencao(novo: Documento, antigo: Documento | null, rotulo: Rotulo) {
+export function trechoDaMencao(novo: Documento, antigo: Documento | null, rotulo: Rotulo) {
   const bid = mencoesNovas(novo, antigo)[0]?.bid;
   const linha = (no: No): No | null => {
     if (no.content?.some((f) => f.type === "pessoaMencao" && f.attrs?.bid === bid)) return no;

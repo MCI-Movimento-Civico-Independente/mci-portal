@@ -1,4 +1,4 @@
-import { TbArrowUpRight, TbClipboardList, TbPlaylistAdd, TbUserCog, TbUsersGroup } from "react-icons/tb";
+import { TbArrowUpRight, TbClipboardList, TbDatabase, TbPlaylistAdd, TbUserCog, TbUsersGroup } from "react-icons/tb";
 import Link from "next/link";
 
 export const metadata = { title: "Administração · MCi" };
@@ -21,6 +21,12 @@ const itens = [
     titulo: "Campos personalizados",
     texto: "Crie campos de texto, número, data, lista e caixa de marcação para usar nos formulários.",
     icone: TbPlaylistAdd,
+  },
+  {
+    href: "/org/admin/armazenamento",
+    titulo: "Armazenamento",
+    texto: "Veja o espaço usado pelos arquivos de cada projeto e de Documentos, e o que dá para limpar.",
+    icone: TbDatabase,
   },
   {
     href: "/org/admin/comites",

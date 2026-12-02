@@ -9,7 +9,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ abaId: 
   const { abaId, arquivoId } = await params;
   if (!(await lerJson(req)) || !UUID.test(abaId) || !UUID.test(arquivoId)) return erroApi("Pedido inválido.", 400);
   try {
-    const r = await confirmarEnvio(abaId, arquivoId, c.sessao.conta.id);
+    const r = await confirmarEnvio({ coluna: "aba_id", id: abaId }, arquivoId, c.sessao.conta.id);
     return "erro" in r ? erroApi(r.erro, r.status) : NextResponse.json(r, { headers: SEM_CACHE });
   } catch (e) {
     console.error("Falha ao conferir o envio:", e);

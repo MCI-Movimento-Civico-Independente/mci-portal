@@ -11,6 +11,10 @@ const enviando = new Set<string>();
 const ouvintes = new Set<() => void>();
 let erro: string | null = null;
 
+/** Quem grava o nome de cada id: por padrão a aba do projeto; documentos registram o próprio. */
+const renomeadores = new Map<string, (id: string, titulo: string) => Promise<{ erro?: string }>>();
+export const usarRenomeador = (id: string, f: (id: string, titulo: string) => Promise<{ erro?: string }>) => void renomeadores.set(id, f);
+
 const avisar = () => ouvintes.forEach((f) => f());
 function definir(id: string, titulo: string) {
   if (valores[id] === titulo) return;
@@ -40,7 +44,7 @@ async function salvar(id: string) {
   enviando.add(id);
   let falha: string | null = null;
   try {
-    falha = (await renomearAbaAction(id, titulo)).erro ?? null;
+    falha = (await (renomeadores.get(id) ?? renomearAbaAction)(id, titulo)).erro ?? null;
   } catch {
     falha = "Não deu para renomear a página.";
   }

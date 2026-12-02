@@ -21,7 +21,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
   return (
     <div className="sticky top-0 z-10">
       {/* Celular: barra preta com logo, busca e avatar (o tema fica no menu do avatar). */}
-      <header className="flex h-[72px] items-center justify-between bg-bloco px-[18px] text-sobre-bloco md:hidden">
+      <header className="flex print:hidden h-[72px] items-center justify-between bg-bloco px-[18px] text-sobre-bloco md:hidden">
         <Link href="/org" aria-label="MCI, início">
           <Logo className="text-[32px]" />
         </Link>
@@ -35,7 +35,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
       </header>
 
       {/* Desktop: busca, nova tarefa, notificações, tema e avatar. */}
-      <header className="hidden items-center gap-4 border-b-2 border-borda bg-fundo px-8 py-3 md:flex">
+      <header className="hidden print:!hidden items-center gap-4 border-b-2 border-borda bg-fundo px-8 py-3 md:flex">
         <label className="relative block max-w-[520px] flex-1">
           <span className="sr-only">Buscar tarefas, projetos, pessoas</span>
           <TbSearch size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-suave" />

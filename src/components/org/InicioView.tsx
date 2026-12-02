@@ -2,6 +2,8 @@ import Link from "next/link";
 import { TbArrowUpRight } from "react-icons/tb";
 import { Card } from "@/components/ui/Card";
 import { EtiquetaStatus } from "@/components/ui/EtiquetaStatus";
+import { COTA_ORGANIZACAO } from "@/lib/limites";
+import { formatarTamanho } from "@/lib/paginas/arquivos-tipos";
 import type { Sessao } from "@/lib/auth/sessao";
 import { formatarPrazo } from "@/lib/datas";
 import type { Proximo, Saudacao } from "@/lib/inicio";
@@ -20,6 +22,8 @@ type Props = {
   /** Reuniões dos próximos 7 dias; null se não deu para ler (a frase não fala delas). */
   reunioes: number | null;
   proximos: Proximo[];
+  /** Só para admins, e só acima de 800 MB: bytes em uso. */
+  espacoUsado?: number | null;
 };
 
 const fraseDasReunioes = (n: number) =>
@@ -28,11 +32,24 @@ const fraseDasReunioes = (n: number) =>
 const titulo2 = "font-titulo text-xl font-extrabold uppercase tracking-tight md:text-2xl";
 
 /** Conteúdo da página Início (recebe os dados prontos, sem consultar nada). */
-export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudacao, reunioes, proximos }: Props) {
+export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudacao, reunioes, proximos, espacoUsado }: Props) {
   const tarefas = abertas.slice(0, 4);
 
   return (
     <div className="flex flex-col gap-5 md:gap-7">
+      {espacoUsado != null && (
+        <Link href="/org/admin/armazenamento" role="status" className="flex flex-wrap items-center justify-between gap-2 bg-ouro p-4 text-sobre-ouro hover:opacity-90">
+          <span className="text-sm font-bold">
+            {espacoUsado >= COTA_ORGANIZACAO.bloqueioBytes
+              ? "O espaço da organização está quase cheio: os envios de arquivos estão bloqueados."
+              : "O espaço da organização passou de 800 MB."}{" "}
+            {formatarTamanho(espacoUsado)} de 1 GB em uso.
+          </span>
+          <span className="rotulo inline-flex items-center gap-1 font-bold">
+            Ver armazenamento <TbArrowUpRight size={15} aria-hidden="true" />
+          </span>
+        </Link>
+      )}
       {/* Boas-vindas: bloco preto, disco laranja recortado e meio-tom amarelo (manual). */}
       <section className="relative overflow-hidden bg-bloco px-6 py-8 text-sobre-bloco md:px-10 md:py-10">
         <div aria-hidden="true" className="absolute -right-16 -top-24 size-56 rounded-full bg-marca md:-right-24 md:-top-28 md:size-[420px]" />

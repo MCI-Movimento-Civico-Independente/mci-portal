@@ -39,7 +39,8 @@ export type AcoesDaTela = {
   cartao: () => void;
   tarefa: () => void;
   grupo: () => void;
-  dependencia: () => void;
+  /** Só nas páginas de projeto. */
+  dependencia?: () => void;
   pessoa: () => void;
 };
 
@@ -79,7 +80,7 @@ export const BLOCOS_DA_PAGINA: Bloco[] = [
   { id: "colunas3", rotulo: "3 colunas", icone: TbColumns3, busca: "três colunas lado a lado", transforma: false, direto: true, aplicar: (e) => criarColunas(e, 3) },
   { id: "tarefa", secao: "vinculo", rotulo: "Tarefa", atalho: "{", icone: TbHash, busca: "mencionar vincular bloco", transforma: false, direto: true, aplicar: (_e, a) => a?.tarefa() },
   { id: "grupo", secao: "vinculo", rotulo: "Grupo", icone: TbUsers, busca: "mencionar vincular", transforma: false, direto: true, aplicar: (_e, a) => a?.grupo() },
-  { id: "dependencia", secao: "vinculo", rotulo: "Dependência", icone: TbBinaryTree, busca: "depende bloqueia ordem", transforma: false, direto: true, aplicar: (_e, a) => a?.dependencia() },
+  { id: "dependencia", secao: "vinculo", rotulo: "Dependência", icone: TbBinaryTree, busca: "depende bloqueia ordem", transforma: false, direto: true, aplicar: (_e, a) => a?.dependencia?.() },
   { id: "pessoa", secao: "vinculo", rotulo: "Mencionar pessoa", atalho: "@", icone: TbAt, busca: "marcar arroba avisar", transforma: false, direto: true, aplicar: (_e, a) => a?.pessoa() },
   { id: "imagem", secao: "midia", rotulo: "Imagem", icone: TbPhoto, busca: "foto print figura", transforma: false, direto: true, aplicar: (_e, a) => a?.imagem() },
   { id: "arquivo", secao: "midia", rotulo: "Arquivo", icone: TbPaperclip, busca: "anexo pdf docx xlsx pptx", transforma: false, direto: true, aplicar: (_e, a) => a?.arquivo() },

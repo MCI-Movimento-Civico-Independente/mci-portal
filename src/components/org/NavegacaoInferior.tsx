@@ -9,7 +9,7 @@ export function NavegacaoInferior() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 bg-bloco md:hidden">
+    <nav aria-label="Principal" className="print:hidden fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 bg-bloco md:hidden">
       {itensInferiores.map((item) => {
         const ativo = estaAtivo(pathname, item);
         const Icone = item.icone;

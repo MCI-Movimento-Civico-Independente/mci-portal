@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { InicioView } from "@/components/org/InicioView";
 import { getSessao } from "@/lib/auth/sessao";
+import { COTA_ORGANIZACAO } from "@/lib/limites";
+import { usoGeral } from "@/lib/paginas/arquivos";
 import { somarDias } from "@/lib/calendario";
 import { hojeSP } from "@/lib/datas";
 import { listarDebates } from "@/lib/debates";
@@ -23,6 +25,9 @@ export default async function InicioPage() {
     minhasProximas(sessao.conta.id),
     listarDebates(hoje, somarDias(hoje, 7)),
   ]);
+
+  // Aviso só para admins: o espaço da organização passou de 800 MB.
+  const espaco = sessao.souAdmin ? await usoGeral().catch(() => 0) : 0;
 
   const agora = partesEmBrasilia(new Date().toISOString());
   const proximos: Proximo[] = [
@@ -57,6 +62,7 @@ export default async function InicioPage() {
       saudacao={saudacaoDe(new Date())}
       reunioes={reunioes?.length ?? null}
       proximos={proximos}
+      espacoUsado={espaco >= COTA_ORGANIZACAO.avisoBytes ? espaco : null}
     />
   );
 }

@@ -1,7 +1,9 @@
 import "server-only";
 import { podeVerProjeto, type Quem } from "@/lib/auth/projetos";
+import { avisarArmazenamento } from "@/lib/notificacoes/armazenamento";
+import { depois } from "@/lib/notificacoes/servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ARQUIVO, COTA_PROJETO, IMAGEM } from "@/lib/limites";
+import { ARQUIVO, COTA_DOCUMENTOS, COTA_ORGANIZACAO, COTA_PROJETO, IMAGEM } from "@/lib/limites";
 import {
   ARQUIVO_GRANDE,
   conteudoConfere,
@@ -10,6 +12,8 @@ import {
   nomeLimpo,
   RECUSA_TIPO,
   SEM_ESPACO,
+  SEM_ESPACO_DOCUMENTOS,
+  SEM_ESPACO_ORGANIZACAO,
   type Especie,
   type Uso,
 } from "./arquivos-tipos";
@@ -25,27 +29,50 @@ const PAGINA_DE_LINHAS = 1000;
 
 type Recusa = { erro: string; status: number };
 
-export async function usoDoProjeto(projetoId: string, ignorar?: string): Promise<Uso> {
+/** De quem é o arquivo: de uma aba de projeto ou de um documento (projetoId nulo). */
+export type Dono = { projetoId: string | null; abaId?: string; documentoId?: string };
+
+/**
+ * Soma os arquivos em uso: confirmados, ou reservados há menos de uma hora. `projetoId`:
+ * os de um projeto; nulo, os de Documentos; `"todos"`, o portal inteiro.
+ */
+async function somarUso(escopo: string | null | "todos", ignorar?: string): Promise<number> {
   const limiteReserva = new Date(Date.now() - RESERVA_MS).toISOString();
   let usado = 0;
   for (let de = 0; ; de += PAGINA_DE_LINHAS) {
-    const { data, error } = await createAdminClient()
+    let consulta = createAdminClient()
       .from("projeto_arquivos")
       .select("id, tamanho")
-      .eq("projeto_id", projetoId)
       .is("excluido_em", null)
       .or(`confirmado.eq.true,criado_em.gt."${limiteReserva}"`)
       .order("id")
       .range(de, de + PAGINA_DE_LINHAS - 1);
+    if (escopo === null) consulta = consulta.is("projeto_id", null);
+    else if (escopo !== "todos") consulta = consulta.eq("projeto_id", escopo);
+    const { data, error } = await consulta;
     if (error) throw error;
     for (const a of data ?? []) if (a.id !== ignorar) usado += Number(a.tamanho);
-    if ((data?.length ?? 0) < PAGINA_DE_LINHAS) return { usado, maximo: COTA_PROJETO.maxBytes };
+    if ((data?.length ?? 0) < PAGINA_DE_LINHAS) return usado;
   }
 }
 
+export async function usoDoProjeto(projetoId: string, ignorar?: string): Promise<Uso> {
+  return { usado: await somarUso(projetoId, ignorar), maximo: COTA_PROJETO.maxBytes };
+}
+
+export async function usoDeDocumentos(ignorar?: string): Promise<Uso> {
+  return { usado: await somarUso(null, ignorar), maximo: COTA_DOCUMENTOS.maxBytes };
+}
+
+/** Uso de todos os projetos somado ao de Documentos. */
+export const usoGeral = (ignorar?: string) => somarUso("todos", ignorar);
+
+export const usoDoDono = (dono: Pick<Dono, "projetoId">, ignorar?: string) =>
+  dono.projetoId ? usoDoProjeto(dono.projetoId, ignorar) : usoDeDocumentos(ignorar);
+
 /** Confere tipo, tamanho e cota, registra o arquivo e devolve a URL assinada de envio. */
 export async function reservarEnvio(
-  aba: { id: string; projeto_id: string },
+  dono: Dono,
   autorId: string,
   pedido: { nome: string; tamanho: number; especie: Especie },
 ): Promise<{ id: string; caminho: string; token: string; tipo: string; uso: Uso } | Recusa> {
@@ -56,16 +83,29 @@ export async function reservarEnvio(
   if (pedido.especie === "imagem" && pedido.tamanho > IMAGEM.maxBytes) return { erro: IMAGEM_GRANDE, status: 413 };
   if (pedido.especie === "arquivo" && pedido.tamanho > ARQUIVO.maxBytes) return { erro: ARQUIVO_GRANDE, status: 413 };
 
-  const uso = await usoDoProjeto(aba.projeto_id);
-  if (uso.usado + pedido.tamanho > uso.maximo) return { erro: SEM_ESPACO, status: 403 };
+  const uso = await usoDoDono(dono);
+  if (uso.usado + pedido.tamanho > uso.maximo) return { erro: dono.projetoId ? SEM_ESPACO : SEM_ESPACO_DOCUMENTOS, status: 403 };
+  // O espaço da organização (todos os projetos e Documentos) é um só: perto do limite, ninguém envia.
+  const geral = await usoGeral();
+  if (geral + pedido.tamanho > COTA_ORGANIZACAO.bloqueioBytes) return { erro: SEM_ESPACO_ORGANIZACAO, status: 403 };
+  avisarSeCheio(geral + pedido.tamanho);
 
   const db = createAdminClient();
-  const caminho = `${aba.projeto_id}/${aba.id}/${crypto.randomUUID()}.${ext}`;
+  const caminho = `${dono.projetoId ?? "documentos"}/${dono.abaId ?? dono.documentoId}/${crypto.randomUUID()}.${ext}`;
   const { data: url, error: erroUrl } = await db.storage.from(BUCKET_PAGINAS).createSignedUploadUrl(caminho);
   if (erroUrl || !url) throw erroUrl ?? new Error("Sem URL de upload.");
   const { data, error } = await db
     .from("projeto_arquivos")
-    .insert({ projeto_id: aba.projeto_id, aba_id: aba.id, caminho, nome, tamanho: pedido.tamanho, tipo, criado_por: autorId })
+    .insert({
+      projeto_id: dono.projetoId,
+      aba_id: dono.abaId ?? null,
+      documento_id: dono.documentoId ?? null,
+      caminho,
+      nome,
+      tamanho: pedido.tamanho,
+      tipo,
+      criado_por: autorId,
+    })
     .select("id")
     .single();
   if (error) throw error;
@@ -76,19 +116,19 @@ export async function reservarEnvio(
  * Depois do envio direto ao Storage: lê o arquivo, confere tamanho real, primeiros bytes e cota.
  * Se não passar, apaga o arquivo e o registro.
  */
-export async function confirmarEnvio(abaId: string, arquivoId: string, autorId: string): Promise<{ tamanho: number; uso: Uso } | Recusa> {
+export async function confirmarEnvio(dono: { coluna: "aba_id" | "documento_id"; id: string }, arquivoId: string, autorId: string): Promise<{ tamanho: number; uso: Uso } | Recusa> {
   const db = createAdminClient();
   const { data: linha, error } = await db
     .from("projeto_arquivos")
     .select("id, projeto_id, caminho, tipo, tamanho, confirmado")
     .eq("id", arquivoId)
-    .eq("aba_id", abaId)
+    .eq(dono.coluna, dono.id)
     .eq("criado_por", autorId)
     .maybeSingle();
   if (error) throw error;
   if (!linha) return { erro: "Arquivo não encontrado.", status: 404 };
-  const projetoId = linha.projeto_id as string;
-  if (linha.confirmado) return { tamanho: Number(linha.tamanho), uso: await usoDoProjeto(projetoId) };
+  const projetoId = linha.projeto_id as string | null;
+  if (linha.confirmado) return { tamanho: Number(linha.tamanho), uso: await usoDoDono({ projetoId }) };
 
   const caminho = linha.caminho as string;
   const { data: blob, error: erroDownload } = await db.storage.from(BUCKET_PAGINAS).download(caminho);
@@ -104,8 +144,9 @@ export async function confirmarEnvio(abaId: string, arquivoId: string, autorId: 
   if (!conteudoConfere(linha.tipo as string, new Uint8Array(await blob.arrayBuffer()))) {
     return recusar("O conteúdo do arquivo não bate com o tipo dele.", 415);
   }
-  const antes = await usoDoProjeto(projetoId, arquivoId);
-  if (antes.usado + blob.size > antes.maximo) return recusar(SEM_ESPACO, 403);
+  const antes = await usoDoDono({ projetoId }, arquivoId);
+  if (antes.usado + blob.size > antes.maximo) return recusar(projetoId ? SEM_ESPACO : SEM_ESPACO_DOCUMENTOS, 403);
+  if ((await usoGeral(arquivoId)) + blob.size > COTA_ORGANIZACAO.bloqueioBytes) return recusar(SEM_ESPACO_ORGANIZACAO, 403);
 
   const { error: erroUpd } = await db.from("projeto_arquivos").update({ confirmado: true, tamanho: blob.size }).eq("id", arquivoId);
   if (erroUpd) throw erroUpd;
@@ -127,7 +168,7 @@ export async function urlDeLeitura(arquivoId: string, baixar: boolean, segundos:
 
 type Origem = {
   id: string;
-  projeto_id: string;
+  projeto_id: string | null;
   caminho: string;
   nome: string;
   tamanho: number;
@@ -140,7 +181,7 @@ type Origem = {
  * cota). O que não dá para usar nem copiar vira troca com `para: null`, e a página salva assim mesmo.
  */
 export async function trazerAnexos(
-  destino: { projetoId: string; abaId: string },
+  destino: Dono,
   anexos: AnexoCitado[],
   quem: Quem,
 ): Promise<Troca[]> {
@@ -162,7 +203,7 @@ export async function trazerAnexos(
     let para: string | null = null;
     if (serve && podeVerProjeto(quem, origem.projeto_id)) {
       try {
-        uso ??= await usoDoProjeto(destino.projetoId);
+        uso ??= await usoDoDono(destino);
         para = await copiar(origem, destino, quem, uso);
       } catch (e) {
         console.error("Falha ao copiar o arquivo de outro projeto:", e);
@@ -174,20 +215,15 @@ export async function trazerAnexos(
 }
 
 /** Id da cópia no projeto de destino (reaproveita a que já existir). Null se a cota não der. */
-async function copiar(origem: Origem, destino: { projetoId: string; abaId: string }, quem: Quem, uso: Uso): Promise<string | null> {
+async function copiar(origem: Origem, destino: Dono, quem: Quem, uso: Uso): Promise<string | null> {
   const db = createAdminClient();
   const tamanho = Number(origem.tamanho);
   const cabe = () => uso.usado + tamanho <= uso.maximo;
 
-  const { data: pronta, error } = await db
-    .from("projeto_arquivos")
-    .select("id, excluido_em")
-    .eq("projeto_id", destino.projetoId)
-    .eq("origem_id", origem.id)
-    .eq("confirmado", true)
-    .limit(1)
-    .maybeSingle();
+  const consultaPronta = db.from("projeto_arquivos").select("id, excluido_em").eq("origem_id", origem.id).eq("confirmado", true).limit(1);
+  const { data: prontas, error } = await (destino.projetoId ? consultaPronta.eq("projeto_id", destino.projetoId) : consultaPronta.is("projeto_id", null));
   if (error) throw error;
+  const pronta = prontas?.[0];
   if (pronta) {
     // Uma cópia que tinha saído das páginas volta a ocupar espaço.
     if (pronta.excluido_em) {
@@ -198,14 +234,15 @@ async function copiar(origem: Origem, destino: { projetoId: string; abaId: strin
   }
   if (!cabe()) return null;
 
-  const caminho = `${destino.projetoId}/${destino.abaId}/${crypto.randomUUID()}${origem.caminho.slice(origem.caminho.lastIndexOf("."))}`;
+  const caminho = `${destino.projetoId ?? "documentos"}/${destino.abaId ?? destino.documentoId}/${crypto.randomUUID()}${origem.caminho.slice(origem.caminho.lastIndexOf("."))}`;
   const { error: erroCopia } = await db.storage.from(BUCKET_PAGINAS).copy(origem.caminho, caminho);
   if (erroCopia) throw erroCopia;
   const { data: nova, error: erroLinha } = await db
     .from("projeto_arquivos")
     .insert({
       projeto_id: destino.projetoId,
-      aba_id: destino.abaId,
+      aba_id: destino.abaId ?? null,
+      documento_id: destino.documentoId ?? null,
       origem_id: origem.id,
       caminho,
       nome: origem.nome,
@@ -225,31 +262,52 @@ async function copiar(origem: Origem, destino: { projetoId: string; abaId: strin
 }
 
 /**
- * Marca como excluídos os candidatos que nenhuma página ativa do projeto usa, e desmarca os
- * que voltaram a ser usados (desfazer, restaurar a página, colar em outra).
- * `daAba`: inclui como candidatos os enviados por aquela página.
+ * Marca como excluídos os candidatos que nenhuma página (ou documento) ativa usa, e desmarca os
+ * que voltaram a ser usados (desfazer, restaurar, colar em outra).
+ * `projetoId` nulo: o escopo é Documentos. `daAba` e `doDocumento`: incluem como candidatos os
+ * enviados por aquela página ou documento.
  */
-export async function sincronizarArquivos(projetoId: string, candidatos: string[], daAba?: string): Promise<void> {
+export async function sincronizarArquivos(
+  projetoId: string | null,
+  candidatos: string[],
+  daAba?: string,
+  doDocumento?: string,
+): Promise<void> {
   const db = createAdminClient();
   const ids = new Set(candidatos);
-  if (daAba) {
-    const { data, error } = await db.from("projeto_arquivos").select("id").eq("aba_id", daAba);
+  const extra = daAba ? (["aba_id", daAba] as const) : doDocumento ? (["documento_id", doDocumento] as const) : null;
+  if (extra) {
+    const { data, error } = await db.from("projeto_arquivos").select("id").eq(extra[0], extra[1]);
     if (error) throw error;
     for (const a of data ?? []) ids.add(a.id as string);
   }
   if (ids.size === 0) return;
 
-  const { data: abas, error } = await db
-    .from("projeto_abas")
-    .select("pagina:projeto_paginas(arquivos)")
-    .eq("projeto_id", projetoId)
-    .is("excluido_em", null);
-  if (error) throw error;
-  type Pagina = { arquivos: string[] } | null;
-  // A relação é um para um, mas aceitamos as duas formas que a API pode devolver.
-  const usados = new Set(
-    (abas as unknown as { pagina: Pagina | Pagina[] }[]).flatMap((a) => [a.pagina].flat().flatMap((p) => p?.arquivos ?? [])),
-  );
+  let usados: Set<string>;
+  if (projetoId) {
+    const { data: abas, error } = await db
+      .from("projeto_abas")
+      .select("pagina:projeto_paginas(arquivos)")
+      .eq("projeto_id", projetoId)
+      .is("excluido_em", null);
+    if (error) throw error;
+    type Pagina = { arquivos: string[] } | null;
+    // A relação é um para um, mas aceitamos as duas formas que a API pode devolver.
+    usados = new Set((abas as unknown as { pagina: Pagina | Pagina[] }[]).flatMap((a) => [a.pagina].flat().flatMap((p) => p?.arquivos ?? [])));
+  } else {
+    usados = new Set();
+    for (let de = 0; ; de += PAGINA_DE_LINHAS) {
+      const { data, error } = await db
+        .from("documentos")
+        .select("arquivos")
+        .is("excluido_em", null)
+        .order("id")
+        .range(de, de + PAGINA_DE_LINHAS - 1);
+      if (error) throw error;
+      for (const d of data ?? []) for (const a of (d.arquivos as string[]) ?? []) usados.add(a);
+      if ((data?.length ?? 0) < PAGINA_DE_LINHAS) break;
+    }
+  }
 
   const fora = [...ids].filter((i) => !usados.has(i));
   const dentro = [...ids].filter((i) => usados.has(i));
@@ -261,6 +319,12 @@ export async function sincronizarArquivos(projetoId: string, candidatos: string[
     const r = await db.from("projeto_arquivos").update({ excluido_em: null }).in("id", dentro).not("excluido_em", "is", null);
     if (r.error) throw r.error;
   }
+}
+
+/** Avisa os admins (uma vez por mês e por nível) quando o espaço da organização passa de 800 MB. */
+function avisarSeCheio(usado: number) {
+  if (usado < COTA_ORGANIZACAO.avisoBytes) return;
+  depois(() => avisarArmazenamento(usado));
 }
 
 export type ArquivoDoProjeto = { id: string; nome: string; tamanho: number; pagina: string | null; criadoEm: string };

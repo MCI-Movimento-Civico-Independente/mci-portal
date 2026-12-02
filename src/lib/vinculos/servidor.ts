@@ -5,6 +5,8 @@ import { mencoesDePessoas } from "@/lib/editor/bid";
 import { nomesDasContas, saoDaOrg } from "@/lib/pessoas";
 import { calcularProgresso } from "@/lib/progresso";
 import { tarefasParaProgresso } from "@/lib/progresso-servidor";
+import { acessoDe, todasAsPastas } from "@/lib/documentos/acesso";
+import { podeVerPasta } from "@/lib/documentos/tipos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { extrairReferencias, idsCitados, type Referencia, type Rotulo } from "./referencias";
 import { codigo, temAcesso, type GrupoVinculo, type TarefaVinculo, type TipoRef, type Vinculos } from "./tipos";
@@ -67,11 +69,15 @@ export async function rotulosDe(doc: Documento, quem: Quem) {
 
 const chave = (r: Pick<Referencia, "tipo" | "refId" | "blocoId">) => `${r.tipo}:${r.refId}:${r.blocoId}`;
 
-/** Grava só o que mudou nas citações de uma página. */
-export async function sincronizarReferencias(abaId: string, doc: Documento, rotulo: Rotulo) {
+type Alvo = { tabela: "paginas_referencias" | "documentos_referencias"; coluna: "aba_id" | "documento_id" };
+const DA_PAGINA: Alvo = { tabela: "paginas_referencias", coluna: "aba_id" };
+export const DO_DOCUMENTO: Alvo = { tabela: "documentos_referencias", coluna: "documento_id" };
+
+/** Grava só o que mudou nas citações de uma página (ou de um documento). */
+export async function sincronizarReferencias(donoId: string, doc: Documento, rotulo: Rotulo, alvo: Alvo = DA_PAGINA) {
   const db = createAdminClient();
   const novas = extrairReferencias(doc, rotulo);
-  const { data, error } = await db.from("paginas_referencias").select("tipo, ref_id, bloco_id, trecho").eq("aba_id", abaId);
+  const { data, error } = await db.from(alvo.tabela).select("tipo, ref_id, bloco_id, trecho").eq(alvo.coluna, donoId);
   if (error) throw error;
   const gravadas = new Map(
     (data ?? []).map((l) => [chave({ tipo: l.tipo as TipoRef, refId: l.ref_id as string, blocoId: l.bloco_id as string }), l.trecho as string]),
@@ -80,32 +86,63 @@ export async function sincronizarReferencias(abaId: string, doc: Documento, rotu
   const querida = new Set(novas.map(chave));
   for (const velha of [...gravadas.keys()].filter((k) => !querida.has(k))) {
     const [tipo, refId, blocoId] = velha.split(":");
-    const r = await db.from("paginas_referencias").delete().eq("aba_id", abaId).eq("tipo", tipo).eq("ref_id", refId).eq("bloco_id", blocoId);
+    const r = await db.from(alvo.tabela).delete().eq(alvo.coluna, donoId).eq("tipo", tipo).eq("ref_id", refId).eq("bloco_id", blocoId);
     if (r.error) throw r.error;
   }
   const mudadas = novas.filter((n) => gravadas.get(chave(n)) !== n.trecho);
   if (mudadas.length) {
     const r = await db
-      .from("paginas_referencias")
-      .upsert(mudadas.map((n) => ({ aba_id: abaId, tipo: n.tipo, ref_id: n.refId, bloco_id: n.blocoId, trecho: n.trecho })));
+      .from(alvo.tabela)
+      .upsert(mudadas.map((n) => ({ [alvo.coluna]: donoId, tipo: n.tipo, ref_id: n.refId, bloco_id: n.blocoId, trecho: n.trecho })));
     if (r.error) throw r.error;
   }
 }
 
-export type Mencao = { projetoId: string; abaId: string; pagina: string; blocoId: string; trecho: string };
+/** Onde a citação está: uma página de projeto ou um documento (projetoId e abaId nulos). */
+export type Mencao = {
+  projetoId: string | null;
+  abaId: string | null;
+  documentoId: string | null;
+  pagina: string;
+  blocoId: string;
+  trecho: string;
+};
 
-/** Páginas (não excluídas) que citam a tarefa ou o grupo. */
-export async function mencoesDe(tipo: TipoRef, refId: string, quem: Quem): Promise<Mencao[]> {
-  const { data, error } = await createAdminClient()
-    .from("paginas_referencias")
-    .select("bloco_id, trecho, aba:projeto_abas!aba_id(id, titulo, projeto_id, posicao, excluido_em)")
-    .eq("tipo", tipo)
-    .eq("ref_id", refId)
-    .limit(100);
-  if (error) throw error;
-  type Linha = { bloco_id: string; trecho: string; aba: { id: string; titulo: string; projeto_id: string; excluido_em: string | null } };
-  return (data as unknown as Linha[])
+/** Páginas e documentos (não excluídos) que citam a tarefa ou o grupo. */
+export async function mencoesDe(tipo: TipoRef, refId: string, quem: Quem & { souAdmin?: boolean }): Promise<Mencao[]> {
+  const db = createAdminClient();
+  const [paginas, documentos] = await Promise.all([
+    db
+      .from("paginas_referencias")
+      .select("bloco_id, trecho, aba:projeto_abas!aba_id(id, titulo, projeto_id, posicao, excluido_em)")
+      .eq("tipo", tipo)
+      .eq("ref_id", refId)
+      .limit(100),
+    db
+      .from("documentos_referencias")
+      .select("bloco_id, trecho, doc:documentos!documento_id(id, titulo, pasta_id, excluido_em)")
+      .eq("tipo", tipo)
+      .eq("ref_id", refId)
+      .limit(100),
+  ]);
+  if (paginas.error) throw paginas.error;
+  // Sem a migração de Documentos, só as páginas aparecem.
+  const semDocumentos = documentos.error && ["PGRST205", "42P01", "PGRST200"].includes(documentos.error.code ?? "");
+  if (documentos.error && !semDocumentos) throw documentos.error;
+
+  type LinhaP = { bloco_id: string; trecho: string; aba: { id: string; titulo: string; projeto_id: string; excluido_em: string | null } };
+  const dePaginas = (paginas.data as unknown as LinhaP[])
     .filter((l) => !l.aba.excluido_em && podeVerProjeto(quem, l.aba.projeto_id))
-    .map((l) => ({ projetoId: l.aba.projeto_id, abaId: l.aba.id, pagina: l.aba.titulo, blocoId: l.bloco_id, trecho: l.trecho }))
-    .sort((a, b) => a.pagina.localeCompare(b.pagina, "pt-BR"));
+    .map((l): Mencao => ({ projetoId: l.aba.projeto_id, abaId: l.aba.id, documentoId: null, pagina: l.aba.titulo, blocoId: l.bloco_id, trecho: l.trecho }));
+
+  type LinhaD = { bloco_id: string; trecho: string; doc: { id: string; titulo: string; pasta_id: string | null; excluido_em: string | null } };
+  const linhasD = ((documentos.data ?? []) as unknown as LinhaD[]).filter((l) => !l.doc.excluido_em);
+  let deDocumentos: Mencao[] = [];
+  if (linhasD.length && quem.podeOrg) {
+    const [acesso, pastas] = await Promise.all([acessoDe({ contaId: quem.contaId, souAdmin: quem.souAdmin ?? false }), todasAsPastas()]);
+    deDocumentos = linhasD
+      .filter((l) => podeVerPasta(pastas, l.doc.pasta_id, acesso))
+      .map((l): Mencao => ({ projetoId: null, abaId: null, documentoId: l.doc.id, pagina: l.doc.titulo, blocoId: l.bloco_id, trecho: l.trecho }));
+  }
+  return [...dePaginas, ...deDocumentos].sort((a, b) => a.pagina.localeCompare(b.pagina, "pt-BR"));
 }

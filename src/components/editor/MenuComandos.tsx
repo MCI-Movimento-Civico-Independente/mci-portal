@@ -36,7 +36,7 @@ type Props = { editor: Editor; canal: CanalDeComandos; acoes: AcoesDaTela };
 
 function Lista({ editor, canal, acoes, estado }: Props & { estado: NonNullable<EstadoComandos> }) {
   const { consulta, trecho } = estado;
-  const achados = BLOCOS_DA_PAGINA.filter((b) => cabe(editor, b) && combina(consulta, b.rotulo, b.busca, b.atalho ?? ""));
+  const achados = BLOCOS_DA_PAGINA.filter((b) => (b.id !== "dependencia" || !!acoes?.dependencia) && cabe(editor, b) && combina(consulta, b.rotulo, b.busca, b.atalho ?? ""));
   // Na ordem em que aparecem: básicos e, depois dos vínculos, mídia.
   const basicos = achados.filter((b) => !b.secao);
   const vinculos = achados.filter((b) => b.secao === "vinculo");

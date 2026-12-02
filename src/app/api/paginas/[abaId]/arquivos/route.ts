@@ -23,7 +23,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ abaId: 
   try {
     const aba = await abaPorId(abaId);
     if (!aba || aba.tipo !== "pagina") return erroApi("Página não encontrada.", 404);
-    const r = await reservarEnvio(aba, c.sessao.conta.id, { nome, tamanho, especie });
+    const r = await reservarEnvio({ projetoId: aba.projeto_id, abaId: aba.id }, c.sessao.conta.id, { nome, tamanho, especie });
     return "erro" in r ? erroApi(r.erro, r.status) : NextResponse.json(r, { headers: SEM_CACHE });
   } catch (e) {
     console.error("Falha ao preparar o envio:", e);

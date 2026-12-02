@@ -27,7 +27,7 @@ import { ARQUIVO, PAGINA } from "@/lib/limites";
 import { emAviso, formatarTamanho, SEM_ESPACO, type Uso } from "@/lib/paginas/arquivos-tipos";
 import { blocoDeAviso, trocaDe } from "@/lib/paginas/trocas";
 import { chaveDoDocumento, controladorDe, temEnvio, type ControladorPagina, type EstadoPagina } from "./controlador";
-import { concluirTitulo, lerTitulos, ouvirTitulos, renomear } from "./titulos";
+import { concluirTitulo, lerTitulos, ouvirTitulos, renomear, usarRenomeador } from "./titulos";
 
 /** O ProseMirror cria `attrs` sem protótipo: a cópia deixa só objetos simples. */
 const docDe = (e: Editor) => JSON.parse(JSON.stringify(e.getJSON())) as Documento;
@@ -51,7 +51,7 @@ function Indicador({ estado }: { estado: EstadoPagina }) {
       : (estado.aviso ?? (enviando ? "Enviando arquivo…" : `Salvo${estado.atualizadoPor ? ` · editado por ${estado.atualizadoPor} ${quando}` : ""}`));
 
   return (
-    <p role="status" aria-live="polite" className={`rotulo flex min-h-6 items-center justify-end gap-2 text-right text-[10px] ${parado ? "text-marca-texto" : "text-suave"}`}>
+    <p role="status" aria-live="polite" className={`rotulo flex min-h-6 items-center justify-end print:hidden gap-2 text-right text-[10px] ${parado ? "text-marca-texto" : "text-suave"}`}>
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${parado ? "bg-absurdo" : salvando ? "bg-ouro" : "bg-verde"}`} />
       {texto}
     </p>
@@ -76,12 +76,12 @@ function CopiaNaoSalva({ texto, aoDescartar }: { texto: string; aoDescartar: () 
   );
 }
 
-function AvisoDeEspaco({ uso }: { uso: Uso }) {
+function AvisoDeEspaco({ uso, projeto }: { uso: Uso; projeto: boolean }) {
   if (!emAviso(uso)) return null;
   const cheio = uso.usado >= uso.maximo;
   return (
     <p role="status" className="mb-4 bg-ouro p-3 text-sm font-bold text-sobre-ouro">
-      Este projeto usa {formatarTamanho(uso.usado)} de {formatarTamanho(uso.maximo)}.{cheio && ` ${SEM_ESPACO}`}
+      {projeto ? "Este projeto usa" : "Documentos usam"} {formatarTamanho(uso.usado)} de {formatarTamanho(uso.maximo)}.{cheio && ` ${SEM_ESPACO}`}
     </p>
   );
 }
@@ -158,7 +158,7 @@ function LinkJuntoAoTexto({ editor, aoFechar }: { editor: Editor; aoFechar: () =
   );
 }
 
-function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projetoId: string; pagina: ControladorPagina; revisao: number }) {
+function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projetoId: string | null; pagina: ControladorPagina; revisao: number }) {
   // Só o conteúdo de partida; versões novas entram pelo efeito abaixo.
   const [inicial] = useState(() => pagina.ler().doc!);
   const area = useRef<HTMLDivElement>(null);
@@ -294,7 +294,7 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
     <div ref={area} className="relative pl-12 max-md:-ml-[18px] max-md:-mr-1.5 max-md:pl-10">
       <EditorContent editor={editor} />
       {/* Área clicável no fim, para continuar escrevendo. */}
-      <div aria-hidden="true" onClick={() => editor.chain().focus("end").run()} className="h-40 cursor-text" />
+      <div aria-hidden="true" onClick={() => editor.chain().focus("end").run()} className="h-40 cursor-text print:hidden" />
       <ControlesDeBloco editor={editor} area={area} />
       <AlcaBloco editor={editor} area={area} />
       <MenuSelecao editor={editor} aoPedirLink={() => setLink(true)} />
@@ -307,13 +307,13 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
           cartao: () => setCartao(true),
           tarefa: () => abrirSeletor("tarefas"),
           grupo: () => abrirSeletor("grupos"),
-          dependencia: () => setDependencia(true),
+          dependencia: projetoId ? () => setDependencia(true) : undefined,
           pessoa: () => editorRef.current?.chain().focus().insertContent("@").run(),
         }}
       />
       <SeletorDeVinculo editor={editor} canal={seletor} projetoId={projetoId} />
-      <ListaDePessoas editor={editor} canal={pessoas} contexto={`projeto=${projetoId}`} />
-      {dependencia && (
+      <ListaDePessoas editor={editor} canal={pessoas} contexto={projetoId ? `projeto=${projetoId}` : ""} />
+      {dependencia && projetoId && (
         <CaixaDeDependencia
           projetoId={projetoId}
           aoFechar={() => setDependencia(false)}
@@ -358,8 +358,23 @@ function Escrita({ abaId, projetoId, pagina, revisao }: { abaId: string; projeto
   );
 }
 
-export function PaginaEditor({ abaId, projetoId, tituloInicial }: { abaId: string; projetoId: string; tituloInicial: string }) {
-  const pagina = controladorDe(abaId);
+export type OpcoesDePagina = {
+  /** Rotas da página: padrão `/api/paginas`; documentos usam `/api/documentos`. */
+  base?: string;
+  renomear?: (id: string, titulo: string) => Promise<{ erro?: string }>;
+  rotuloDoTitulo?: string;
+};
+
+export function PaginaEditor({
+  abaId,
+  projetoId,
+  tituloInicial,
+  base,
+  renomear: renomeador,
+  rotuloDoTitulo = "Título da página",
+}: { abaId: string; projetoId: string | null; tituloInicial: string } & OpcoesDePagina) {
+  const pagina = controladorDe(abaId, base);
+  if (renomeador) usarRenomeador(abaId, renomeador);
   const estado = useSyncExternalStore(pagina.assinar, pagina.ler, pagina.ler);
   const titulos = useSyncExternalStore(ouvirTitulos, lerTitulos, lerTitulos);
   const titulo = titulos[abaId] ?? tituloInicial;
@@ -398,10 +413,10 @@ export function PaginaEditor({ abaId, projetoId, tituloInicial }: { abaId: strin
         </div>
       )}
       {estado.copia && <CopiaNaoSalva texto={estado.copia} aoDescartar={() => pagina.descartarCopia()} />}
-      {estado.uso && <AvisoDeEspaco uso={estado.uso} />}
+      {estado.uso && <AvisoDeEspaco uso={estado.uso} projeto={!!projetoId} />}
 
       <textarea
-        aria-label="Título da página"
+        aria-label={rotuloDoTitulo}
         rows={1}
         value={titulo}
         maxLength={PAGINA.tituloMaxCaracteres}

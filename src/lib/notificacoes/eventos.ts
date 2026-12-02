@@ -157,6 +157,8 @@ export const aoConcluir = (tarefaId: string, atorId: string) =>
 
 type Onde =
   | { tipo: "pagina"; abaId: string; projetoId: string; titulo: string }
+  /** `permitidos`: quem consegue abrir a pasta (nulo: toda a organização). */
+  | { tipo: "documento"; documentoId: string; titulo: string; permitidos: Set<string> | null }
   | { tipo: "descricao"; tarefaId: string }
   | { tipo: "comentario"; tarefaId: string; comentarioId: string };
 
@@ -169,6 +171,8 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
     let lugar: { nome: string; link: (bid: string) => string; origemTipo: NovaNotificacao["origemTipo"]; origemId: string };
     if (onde.tipo === "pagina") {
       lugar = { nome: onde.titulo, link: (bid) => `/org/projetos/${onde.projetoId}/${onde.abaId}?bid=${bid}`, origemTipo: "pagina", origemId: onde.abaId };
+    } else if (onde.tipo === "documento") {
+      lugar = { nome: onde.titulo, link: (bid) => `/org/documentos/${onde.documentoId}?bid=${bid}`, origemTipo: "documento", origemId: onde.documentoId };
     } else {
       const [t] = await tarefas([onde.tarefaId]);
       if (!t) return;
@@ -179,8 +183,10 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
         origemId: onde.tipo === "comentario" ? onde.comentarioId : t.id,
       };
     }
+    // Documento em pasta restrita: não avisa quem não conseguiria abri-lo.
+    const avisados = onde.tipo === "documento" && onde.permitidos ? mencoes.filter((m) => onde.permitidos!.has(m.contaId)) : mencoes;
     await notificar(
-      mencoes.map((m) => ({
+      avisados.map((m) => ({
         contaId: m.contaId,
         tipo: "mencao",
         titulo: `${ator} mencionou você em ${lugar.nome}`,
@@ -193,7 +199,7 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
       })),
     );
   });
-  return mencoes.map((m) => m.contaId);
+  return (onde.tipo === "documento" && onde.permitidos ? mencoes.filter((m) => onde.permitidos!.has(m.contaId)) : mencoes).map((m) => m.contaId);
 }
 
 /** Comentário novo: avisa solicitante e executores (quem foi mencionado já recebe o aviso da menção). */

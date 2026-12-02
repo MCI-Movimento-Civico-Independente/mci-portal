@@ -10,7 +10,8 @@ import type { CanalDeComandos, EstadoComandos } from "../comandos";
 import { inserirBlocos } from "../inserir";
 import { usePosicaoNoCursor } from "../MenuComandos";
 
-type Props = { editor: Editor; canal: CanalDeComandos; projetoId: string };
+type Props = { editor: Editor; canal: CanalDeComandos; /** Nulo nos documentos: busca em todos os projetos e não cria tarefa. */
+  projetoId: string | null };
 type Busca = { tarefas: TarefaBuscada[]; grupos: GrupoBuscado[] };
 type Opcao = { chave: string; secao?: string; escolher: () => void; conteudo: React.ReactNode };
 type Modo = "bloco" | "mencao";
@@ -25,8 +26,8 @@ function modoInicial(editor: Editor, trecho: { from: number; to: number }): Modo
   return sozinho && !naTabela ? "bloco" : "mencao";
 }
 
-function useBusca(projetoId: string, outros: boolean, q: string) {
-  const chave = new URLSearchParams({ projeto: projetoId, ...(outros ? { outros: "1" } : {}), q }).toString();
+function useBusca(projetoId: string | null, outros: boolean, q: string) {
+  const chave = new URLSearchParams({ ...(projetoId ? { projeto: projetoId } : {}), ...(outros || !projetoId ? { outros: "1" } : {}), q }).toString();
   const [achado, setAchado] = useState<{ chave: string; busca: Busca | null } | null>(null);
   useEffect(() => {
     const controle = new AbortController();
@@ -56,7 +57,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
   const [erro, setErro] = useState<string | null>(null);
   const modo = modoEscolhido ?? modoInicial(editor, trecho);
   const q = consulta.trim();
-  const { busca, carregando, falhou } = useBusca(projetoId, criando === null && outros, criando === null ? q : "");
+  const { busca, carregando, falhou } = useBusca(projetoId, criando === null && (outros || !projetoId), criando === null ? q : "");
   const caixa = usePosicaoNoCursor(estado.onde);
   const rolagem = useRef<HTMLDivElement>(null);
 
@@ -68,7 +69,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
   }
 
   async function criar(grupoId: string) {
-    if (ocupado || criando === null) return;
+    if (ocupado || criando === null || !projetoId) return;
     setOcupado(true);
     setErro(null);
     try {
@@ -82,6 +83,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
   }
 
   const opcoes: Opcao[] = [];
+  const procuraEmTudo = outros || !projetoId;
   const nomeDeGrupo = (g: GrupoBuscado) => (
     <>
       <span aria-hidden="true" className="size-3 shrink-0" style={{ background: g.cor }} />
@@ -95,7 +97,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
     if (aba === "tarefas") {
       // Agrupadas pelo grupo (ou pelo projeto, na busca em outros).
       const secaoDe = (t: TarefaBuscada) =>
-        outros ? `${t.projeto ?? "Sem projeto"}${t.grupo ? ` · ${t.grupo}` : ""}` : t.grupo ? `Grupo · ${t.grupo}` : "Sem grupo";
+        procuraEmTudo ? `${t.projeto ?? "Sem projeto"}${t.grupo ? ` · ${t.grupo}` : ""}` : t.grupo ? `Grupo · ${t.grupo}` : "Sem grupo";
       const ordenadas = [...(busca?.tarefas ?? [])].sort((a, b) => secaoDe(a).localeCompare(secaoDe(b), "pt-BR"));
       for (const t of ordenadas) {
         opcoes.push({
@@ -117,10 +119,10 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
       }
     } else {
       for (const g of busca?.grupos ?? []) {
-        opcoes.push({ chave: g.id, secao: outros ? (g.projeto ?? "Projeto") : "Grupos do projeto", escolher: () => inserir("grupo", g.id), conteudo: nomeDeGrupo(g) });
+        opcoes.push({ chave: g.id, secao: procuraEmTudo ? (g.projeto ?? "Projeto") : "Grupos do projeto", escolher: () => inserir("grupo", g.id), conteudo: nomeDeGrupo(g) });
       }
     }
-    opcoes.push({
+    if (projetoId) opcoes.push({
       chave: "outros",
       secao: " ",
       escolher: () => setOutros((v) => !v),
@@ -131,7 +133,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
         </>
       ),
     });
-    if (aba === "tarefas" && q) {
+    if (projetoId && aba === "tarefas" && q) {
       opcoes.push({
         chave: "criar",
         secao: " ",

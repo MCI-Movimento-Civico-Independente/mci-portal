@@ -48,7 +48,7 @@ export async function enviarAnexo(abaId: string, uploadId: string) {
         throw e.message.includes("pequena o bastante") ? new Error(IMAGEM_GRANDE) : e;
       });
     }
-    const vaga = await pedir<{ id: string; caminho: string; token: string; tipo: string }>(`/api/paginas/${abaId}/arquivos`, {
+    const vaga = await pedir<{ id: string; caminho: string; token: string; tipo: string }>(`${pagina.base}/${abaId}/arquivos`, {
       // A extensão conta ao servidor em que formato a imagem saiu.
       nome:
         especie === "imagem"
@@ -62,7 +62,7 @@ export async function enviarAnexo(abaId: string, uploadId: string) {
       // O tipo vai no próprio arquivo: alguns sistemas não reconhecem os do Office.
       .uploadToSignedUrl(vaga.caminho, vaga.token, new Blob([corpo], { type: vaga.tipo }), { contentType: vaga.tipo });
     if (error) throw new Error("Não deu para enviar o arquivo. Tente de novo.");
-    const ok = await pedir<{ tamanho: number; uso: Uso }>(`/api/paginas/${abaId}/arquivos/${vaga.id}`, {});
+    const ok = await pedir<{ tamanho: number; uso: Uso }>(`${pagina.base}/${abaId}/arquivos/${vaga.id}`, {});
     originais.delete(uploadId);
     pagina.definirUso(ok.uso);
     pagina.atualizarNo(uploadId, { arquivoId: vaga.id, tamanho: ok.tamanho, uploadId: null, estado: null, erro: null });

@@ -7,6 +7,8 @@ export type Uso = { usado: number; maximo: number };
 
 export const RECUSA_TIPO = "Vídeos e áudios não podem ser enviados. Cole o link que ele vira um cartão com prévia.";
 export const SEM_ESPACO = "O espaço do projeto acabou. Remova arquivos antigos para enviar novos.";
+export const SEM_ESPACO_DOCUMENTOS = "O espaço de Documentos acabou. Remova arquivos antigos para enviar novos.";
+export const SEM_ESPACO_ORGANIZACAO = "O espaço da organização está quase cheio. Fale com um admin.";
 export const ARQUIVO_GRANDE = `O arquivo passa de ${ARQUIVO.maxBytes / 1024 / 1024} MB.`;
 export const IMAGEM_GRANDE = "Não deu para deixar a imagem abaixo de 1,5 MB.";
 

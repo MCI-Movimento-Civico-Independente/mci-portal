@@ -13,7 +13,7 @@ export type NovaNotificacao = {
   link: string;
   /** Quem fez a ação (não é notificado do que fez). Null: aviso automático. */
   atorId: string | null;
-  origemTipo: "pagina" | "tarefa" | "comentario" | "reuniao";
+  origemTipo: "pagina" | "tarefa" | "comentario" | "reuniao" | "documento" | "armazenamento";
   origemId: string;
   referencia: string;
   /** Avisa também quem não entra no portal (só pelo Telegram). */

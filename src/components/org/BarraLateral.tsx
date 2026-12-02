@@ -12,7 +12,7 @@ export function BarraLateral({ souAdmin = false }: { souAdmin?: boolean }) {
   const itens = souAdmin ? [...itensLaterais, itemAdmin] : itensLaterais;
 
   return (
-    <aside className="hidden w-[248px] shrink-0 bg-bloco text-sobre-bloco md:flex">
+    <aside className="hidden print:!hidden w-[248px] shrink-0 bg-bloco text-sobre-bloco md:flex">
       <div className="sticky top-0 flex h-dvh w-full flex-col gap-8 px-[18px] pb-[18px] pt-6">
         <Link href="/org" aria-label="MCI, início" className="flex items-baseline gap-2 px-2">
           <Logo className="text-[32px]" />

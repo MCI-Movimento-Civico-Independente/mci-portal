@@ -51,3 +51,24 @@ export const PREVIA = {
   imagemMaxBytes: 2 * MB,
   larguraMaxPx: 600,
 } as const;
+
+/** Documentos da organização (fora dos projetos): cota própria. */
+export const COTA_DOCUMENTOS = {
+  maxBytes: 200 * MB,
+  avisoEm: 0.8,
+} as const;
+
+/** O Supabase gratuito dá 1 GB de armazenamento para a organização inteira. */
+export const COTA_ORGANIZACAO = {
+  /** A partir daqui, aviso para os admins (Início e sininho). */
+  avisoBytes: 800 * MB,
+  /** A partir daqui, nenhum envio novo. */
+  bloqueioBytes: 950 * MB,
+  totalBytes: 1024 * MB,
+} as const;
+
+export const DOCUMENTOS = {
+  nomeDaPastaMax: 60,
+  /** Quantos níveis de pasta dentro de pasta. */
+  profundidadeMax: 8,
+} as const;
