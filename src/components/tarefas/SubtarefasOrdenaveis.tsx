@@ -17,6 +17,7 @@ import { moverSubtarefaAction } from "@/app/org/tarefas/acoes";
 import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { BarraDeMassa } from "./BarraDeMassa";
 import { CaixaDeSelecao } from "./CaixaDeSelecao";
+import type { SelecaoGlobal } from "./selecao-tipos";
 import { useSelecao } from "./useSelecao";
 
 export type ArgsLinhaSub = {
@@ -60,8 +61,9 @@ function Item({ id, children }: { id: string; children: (a: Pick<ArgsLinhaSub, "
 }
 
 /**
- * Subtarefas de uma tarefa: reordenáveis arrastando, com seleção de várias e uma barra de
- * ações em massa (status, executor, solicitante e período). O desenho de cada linha vem de fora.
+ * Subtarefas de uma tarefa: reordenáveis arrastando, com seleção de várias. Sozinha, tem a
+ * própria barra de ações em massa; no quadro do projeto a seleção é a do quadro (junto com as
+ * tarefas, de qualquer grupo) e a barra é uma só, lá. O desenho de cada linha vem de fora.
  */
 export function SubtarefasOrdenaveis({
   paiId,
@@ -69,11 +71,14 @@ export function SubtarefasOrdenaveis({
   membros,
   hoje,
   renderLinha,
+  selecaoExterna,
 }: {
   paiId: string;
   subtarefas: TarefaDb[];
   membros: Pessoa[];
   hoje: string;
+  /** Seleção do quadro: no lugar da própria. */
+  selecaoExterna?: Pick<SelecaoGlobal, "marcada" | "alternar" | "definir">;
   renderLinha: (s: TarefaDb, a: ArgsLinhaSub) => ReactNode;
 }) {
   const doServidor = subtarefas.map((s) => s.id);
@@ -81,7 +86,9 @@ export function SubtarefasOrdenaveis({
   const [origem, setOrigem] = useState(subtarefas);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
-  const { ids, marcada, alternar, definir, limpar } = useSelecao(ordem);
+  const interna = useSelecao(ordem);
+  const { marcada, alternar, definir } = selecaoExterna ?? interna;
+  const marcadasAqui = ordem.filter(marcada).length;
 
   // Dados novos do servidor substituem a ordem local.
   if (origem !== subtarefas) {
@@ -118,7 +125,7 @@ export function SubtarefasOrdenaveis({
     <div className="border-t border-borda">
       <div className="flex min-h-9 items-center gap-2 border-b border-borda px-2">
         <CaixaDeSelecao
-          marcadas={ids.length}
+          marcadas={marcadasAqui}
           total={ordem.length}
           aoMudar={(marcar) => definir(ordem, marcar)}
           rotulo="Selecionar todas as subtarefas"
@@ -129,13 +136,13 @@ export function SubtarefasOrdenaveis({
         </span>
       </div>
 
-      {ids.length > 0 && (
+      {!selecaoExterna && interna.ids.length > 0 && (
         <BarraDeMassa
-          ids={ids}
+          ids={interna.ids}
           membros={membros}
           hoje={hoje}
           rotulo="Ações para as subtarefas selecionadas"
-          aoLimpar={limpar}
+          aoLimpar={interna.limpar}
           className="max-md:sticky max-md:left-0 max-md:w-[100cqw]"
         />
       )}

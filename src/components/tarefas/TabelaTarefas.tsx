@@ -15,6 +15,7 @@ import { CelulaPessoa } from "./CelulaPessoa";
 import { CelulaPeriodo } from "./CelulaPeriodo";
 import { Cadeado } from "./Cadeado";
 import { CaixaDaLinha } from "./CaixaDeSelecao";
+import type { SelecaoGlobal } from "./selecao-tipos";
 import { SubtarefasOrdenaveis } from "./SubtarefasOrdenaveis";
 import { LinhaNovaSubtarefa } from "./LinhaNovaSubtarefa";
 import { Progresso } from "./Progresso";
@@ -53,8 +54,8 @@ type Props = {
   grupos?: GrupoBasico[];
   /** Id do grupo: a lista vira área de soltar (também quando está vazia). */
   grupoId?: string;
-  /** Seleção das tarefas para ações em massa (no quadro do projeto). */
-  marcacao?: { marcada: (id: string) => boolean; alternar: (id: string, intervalo: boolean) => void };
+  /** Seleção de tarefas e subtarefas para ações em massa (no quadro do projeto). */
+  marcacao?: SelecaoGlobal;
 };
 
 type LinhaProps = Omit<Props, "tarefas"> & {
@@ -141,10 +142,14 @@ function Linha({ t, membros, comites, projetos, hoje, qs, caminho = "/org/tarefa
 }
 
 function Corpo(props: Omit<LinhaProps, "expansor" | "sub">) {
-  const [aberto, setAberto] = useState(false);
+  const [local, setLocal] = useState(false);
+  const { marcacao } = props;
+  // No quadro do projeto, quem sabe quais tarefas estão abertas é o quadro (a seleção precisa disso).
+  const aberto = marcacao ? marcacao.expandida(props.t.id) : local;
+  const alternar = () => (marcacao ? marcacao.alternarExpansao(props.t.id) : setLocal((v) => !v));
   return (
     <>
-      <Linha {...props} expansor={{ aberto, alternar: () => setAberto((v) => !v) }} />
+      <Linha {...props} expansor={{ aberto, alternar }} />
       {aberto && (
         <>
           {props.t.subtarefas.length > 0 && (
@@ -153,6 +158,7 @@ function Corpo(props: Omit<LinhaProps, "expansor" | "sub">) {
               subtarefas={props.t.subtarefas}
               membros={props.membros}
               hoje={props.hoje}
+              selecaoExterna={marcacao}
               renderLinha={(s, a) => (
                 <Linha
                   {...props}

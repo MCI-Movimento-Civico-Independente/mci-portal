@@ -18,6 +18,7 @@ import { moverTarefaAction } from "@/app/org/tarefas/acoes";
 import { BarraDeMassa } from "@/components/tarefas/BarraDeMassa";
 import { CaixaDeSelecao } from "@/components/tarefas/CaixaDeSelecao";
 import { TabelaTarefas } from "@/components/tarefas/TabelaTarefas";
+import type { SelecaoGlobal } from "@/components/tarefas/selecao-tipos";
 import { useSelecao } from "@/components/tarefas/useSelecao";
 import type { GrupoBasico } from "@/lib/grupos-tipos";
 import type { ComiteBasico, ProjetoBasico } from "@/lib/organizacao";
@@ -65,13 +66,43 @@ export function QuadroGrupos({
   const [ativoId, setAtivoId] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
+  const [expandidas, setExpandidas] = useState<Set<string>>(new Set());
+  // "Selecionar" um grupo ou tudo leva as subtarefas junto, a menos que a pessoa desligue.
+  const [comSubtarefas, setComSubtarefas] = useState(true);
   const [, iniciar] = useTransition();
-  // Na ordem da tela; as visíveis são as dos grupos abertos.
-  const existentes = grupos.flatMap((g) => itens[g.id] ?? []);
-  const visiveis = grupos.filter((g) => !recolhidos.has(g.id)).flatMap((g) => itens[g.id] ?? []);
+
+  const porId = new Map(tarefas.map((t) => [t.id, t]));
+  const filhas = (id: string) => (porId.get(id)?.subtarefas ?? []).map((s) => s.id);
+  const comFilhas = (ids: string[]) => ids.flatMap((id) => [id, ...filhas(id)]);
+  const escopo = (ids: string[]) => (comSubtarefas ? comFilhas(ids) : ids);
+  // Uma seleção só, na ordem da tela: tarefas e subtarefas de todos os grupos.
+  const abertas = grupos.filter((g) => !recolhidos.has(g.id)).flatMap((g) => itens[g.id] ?? []);
+  const existentes = comFilhas(grupos.flatMap((g) => itens[g.id] ?? []));
+  const visiveis = abertas.flatMap((id) => (expandidas.has(id) ? [id, ...filhas(id)] : [id]));
   const selecao = useSelecao(existentes, visiveis);
-  const visiveisMarcadas = visiveis.filter(selecao.marcada).length;
-  const escondidas = selecao.ids.length - visiveisMarcadas;
+  const alternarExpansao = (id: string) =>
+    setExpandidas((atual) => {
+      const novo = new Set(atual);
+      if (!novo.delete(id)) novo.add(id);
+      return novo;
+    });
+  const marcacao: SelecaoGlobal = { ...selecao, expandida: (id) => expandidas.has(id), alternarExpansao };
+
+  const alvoDeTudo = escopo(abertas);
+  const subtarefasAbertas = abertas.reduce((n, id) => n + filhas(id).length, 0);
+  const comSubs = grupos.flatMap((g) => itens[g.id] ?? []).filter((id) => filhas(id).length > 0);
+  const todasMostradas = comSubs.length > 0 && comSubs.every((id) => expandidas.has(id));
+  const naTela = new Set(visiveis);
+  const nTarefas = selecao.ids.filter((id) => porId.has(id)).length;
+  const nSubtarefas = selecao.ids.length - nTarefas;
+  const escondidas = selecao.ids.filter((id) => !naTela.has(id)).length;
+  const detalhe = [
+    nTarefas && nSubtarefas ? `${nTarefas} ${nTarefas === 1 ? "tarefa" : "tarefas"}` : null,
+    nTarefas && nSubtarefas ? `${nSubtarefas} ${nSubtarefas === 1 ? "subtarefa" : "subtarefas"}` : null,
+    escondidas ? `${escondidas} fora da vista` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   // Dados novos do servidor substituem o estado local (ajuste durante a renderização).
   if (origem.grupos !== grupos || origem.tarefas !== tarefas) {
@@ -86,7 +117,6 @@ export function QuadroGrupos({
     return () => document.body.classList.remove("arrastando");
   }, [ativoId]);
 
-  const porId = new Map(tarefas.map((t) => [t.id, t]));
   const sensores = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -168,19 +198,37 @@ export function QuadroGrupos({
       )}
       {existentes.length > 0 && (
         // Alinhada com as caixas dos cabeçalhos dos grupos.
-        <label className="-mb-2 flex min-h-11 w-fit cursor-pointer items-center border-l-2 border-transparent md:min-h-8">
-          <span className="flex w-11 justify-center">
-            <CaixaDeSelecao
-              marcadas={visiveisMarcadas}
-              total={visiveis.length}
-              aoMudar={(marcar) => selecao.definir(visiveis, marcar)}
-              rotulo="Selecionar todas as tarefas visíveis"
-            />
-          </span>
-          <span className="rotulo text-suave">
-            Selecionar todas · {visiveis.length} {visiveis.length === 1 ? "tarefa visível" : "tarefas visíveis"}
-          </span>
-        </label>
+        <div className="-mb-2 flex flex-wrap items-center gap-x-5 gap-y-0">
+          <label className="flex min-h-11 cursor-pointer items-center border-l-2 border-transparent md:min-h-8">
+            <span className="flex w-11 justify-center">
+              <CaixaDeSelecao
+                marcadas={alvoDeTudo.filter(selecao.marcada).length}
+                total={alvoDeTudo.length}
+                aoMudar={(marcar) => selecao.definir(alvoDeTudo, marcar)}
+                rotulo="Selecionar tudo nos grupos abertos"
+              />
+            </span>
+            <span className="rotulo text-suave">
+              Selecionar tudo · {abertas.length} {abertas.length === 1 ? "tarefa" : "tarefas"}
+              {comSubtarefas && subtarefasAbertas > 0 && ` e ${subtarefasAbertas} ${subtarefasAbertas === 1 ? "subtarefa" : "subtarefas"}`}
+            </span>
+          </label>
+          {comSubs.length > 0 && (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm md:min-h-8">
+                <input type="checkbox" checked={comSubtarefas} onChange={(e) => setComSubtarefas(e.target.checked)} className="size-4 accent-marca" />
+                Incluir as subtarefas
+              </label>
+              <button
+                type="button"
+                onClick={() => setExpandidas(todasMostradas ? new Set() : new Set(comSubs))}
+                className="rotulo inline-flex min-h-11 items-center text-marca-texto underline hover:text-texto md:min-h-8"
+              >
+                {todasMostradas ? "Recolher as subtarefas" : "Mostrar todas as subtarefas"}
+              </button>
+            </>
+          )}
+        </div>
       )}
       <DndContext
         id={`quadro-${projetoId}`}
@@ -196,7 +244,8 @@ export function QuadroGrupos({
       >
         {grupos.map((g, i) => {
           const lista = (itens[g.id] ?? []).map((id) => porId.get(id)).filter((t): t is TarefaDb => !!t);
-          const doGrupo = lista.map((t) => t.id);
+          const doGrupo = escopo(lista.map((t) => t.id));
+          const temSubs = lista.some((t) => t.subtarefas.length > 0);
           return (
             <GrupoRecolhivel
               key={g.id}
@@ -208,7 +257,7 @@ export function QuadroGrupos({
                     marcadas={doGrupo.filter(selecao.marcada).length}
                     total={doGrupo.length}
                     aoMudar={(marcar) => selecao.definir(doGrupo, marcar)}
-                    rotulo={`Selecionar as tarefas do grupo ${g.nome}`}
+                    rotulo={`Selecionar o grupo ${g.nome}${comSubtarefas && temSubs ? ", com as subtarefas" : ""}`}
                   />
                 </label>
               }
@@ -233,7 +282,7 @@ export function QuadroGrupos({
                 projetos={projetos}
                 grupos={grupos}
                 grupoId={g.id}
-                marcacao={selecao}
+                marcacao={marcacao}
                 hoje={hoje}
                 qs=""
                 caminho={caminho}
@@ -255,9 +304,9 @@ export function QuadroGrupos({
           ids={selecao.ids}
           membros={membros}
           hoje={hoje}
-          rotulo="Ações para as tarefas selecionadas"
+          rotulo="Ações para os itens selecionados"
           aoLimpar={selecao.limpar}
-          nota={escondidas ? `${escondidas} em ${escondidas === 1 ? "grupo recolhido" : "grupos recolhidos"}` : undefined}
+          nota={detalhe || undefined}
           className="sticky bottom-[4.75rem] z-30 border-2 border-inverso md:bottom-4"
         />
       )}
