@@ -442,6 +442,16 @@ export async function documentosDaPasta(pastaId: string | null, quem: QuemDoc): 
   return (data ?? []) as unknown as DocResumo[];
 }
 
+/** Id, título e pasta de todos os documentos que a pessoa vê (para a árvore da esquerda). */
+export async function documentosVisiveis(quem: QuemDoc): Promise<{ id: string; titulo: string; pasta_id: string | null }[]> {
+  const [c, r] = await Promise.all([
+    contextoDe(quem),
+    createAdminClient().from("documentos").select("id, titulo, pasta_id").is("excluido_em", null).order("titulo").limit(3000),
+  ]);
+  if (r.error) throw r.error;
+  return ((r.data ?? []) as { id: string; titulo: string; pasta_id: string | null }[]).filter((d) => ve(c, d.pasta_id));
+}
+
 export async function registrarAcesso(documentoId: string, contaId: string): Promise<void> {
   try {
     const { error } = await createAdminClient()

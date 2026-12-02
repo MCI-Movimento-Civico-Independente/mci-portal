@@ -4,7 +4,7 @@ import { DndContext, MouseSensor, TouchSensor, useDraggable, useDroppable, useSe
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { TbChevronRight, TbDots, TbFolder, TbFolderPlus, TbLock } from "react-icons/tb";
+import { TbChevronRight, TbDots, TbFileText, TbFolder, TbFolderPlus, TbLock } from "react-icons/tb";
 import {
   criarPastaAction,
   definirComiteAction,
@@ -20,6 +20,25 @@ import { campoDeTexto, DialogoDePedido } from "./DialogoDePedido";
 import { LixeiraDocumentos } from "./LixeiraDocumentos";
 
 type Comite = { slug: string; nome: string };
+type DocDaArvore = { id: string; titulo: string; pasta_id: string | null };
+
+const idDoDocumento = (pathname: string) => pathname.match(/^\/org\/documentos\/([0-9a-f-]{36})$/i)?.[1] ?? null;
+
+function LinhaDoc({ doc, nivel, atual }: { doc: DocDaArvore; nivel: number; atual: string | null }) {
+  return (
+    <li>
+      <Link
+        href={`/org/documentos/${doc.id}`}
+        aria-current={atual === doc.id ? "page" : undefined}
+        style={{ paddingLeft: nivel * 12 + 36 }}
+        className={`flex min-h-9 items-center gap-2 pr-2 text-sm hover:bg-sutil ${atual === doc.id ? "bg-superficie font-bold" : ""}`}
+      >
+        <TbFileText size={15} aria-hidden="true" className="shrink-0 text-suave" />
+        <span className="truncate">{doc.titulo}</span>
+      </Link>
+    </li>
+  );
+}
 type Dialogo =
   | { tipo: "nova"; pai: Pasta | null }
   | { tipo: "renomear"; pasta: Pasta }
@@ -36,9 +55,11 @@ function Linha({
   pasta,
   nivel,
   filhas,
+  docs,
   expandidos,
   alternar,
   atual,
+  atualDoc,
   comites,
   abrirDialogo,
   irmas,
@@ -47,9 +68,11 @@ function Linha({
   pasta: Pasta;
   nivel: number;
   filhas: Map<string | null, Pasta[]>;
+  docs: Map<string | null, DocDaArvore[]>;
   expandidos: Set<string>;
   alternar: (id: string) => void;
   atual: string | null;
+  atualDoc: string | null;
   comites: Map<string, string>;
   abrirDialogo: (d: Dialogo) => void;
   irmas: Pasta[];
@@ -57,6 +80,7 @@ function Linha({
 }) {
   const router = useRouter();
   const sub = filhas.get(pasta.id) ?? [];
+  const docsDaPasta = docs.get(pasta.id) ?? [];
   const aberto = expandidos.has(pasta.id);
   const { setNodeRef: refArrasto, listeners, attributes, isDragging } = useDraggable({ id: pasta.id });
   const { setNodeRef: refDentro, isOver: sobreDentro } = useDroppable({ id: `dentro:${pasta.id}` });
@@ -85,8 +109,8 @@ function Linha({
         <button
           type="button"
           aria-label={`${aberto ? "Recolher" : "Expandir"} ${pasta.nome}`}
-          aria-expanded={sub.length ? aberto : undefined}
-          disabled={!sub.length}
+          aria-expanded={sub.length || docsDaPasta.length ? aberto : undefined}
+          disabled={!sub.length && !docsDaPasta.length}
           onClick={() => alternar(pasta.id)}
           className="flex size-9 shrink-0 items-center justify-center text-suave disabled:opacity-30"
         >
@@ -147,7 +171,7 @@ function Linha({
           }}
         </MenuSuspenso>
       </div>
-      {aberto && sub.length > 0 && (
+      {aberto && (sub.length > 0 || docsDaPasta.length > 0) && (
         <ul>
           {sub.map((f) => (
             <Linha
@@ -155,14 +179,19 @@ function Linha({
               pasta={f}
               nivel={nivel + 1}
               filhas={filhas}
+              docs={docs}
               expandidos={expandidos}
               alternar={alternar}
               atual={atual}
+              atualDoc={atualDoc}
               comites={comites}
               abrirDialogo={abrirDialogo}
               irmas={sub}
               aoErro={aoErro}
             />
+          ))}
+          {docsDaPasta.map((d) => (
+            <LinhaDoc key={d.id} doc={d} nivel={nivel + 1} atual={atualDoc} />
           ))}
         </ul>
       )}
@@ -171,10 +200,18 @@ function Linha({
 }
 
 /** Coluna da esquerda: pastas em árvore. Arrastar para cima de uma pasta move para dentro; entre duas, reordena. */
-export function ArvoreDePastas({ pastas, comites }: { pastas: Pasta[]; comites: Comite[] }) {
+export function ArvoreDePastas({ pastas, comites, docs }: { pastas: Pasta[]; comites: Comite[]; docs: DocDaArvore[] }) {
   const pathname = usePathname();
   const atual = idDaRota(pathname);
-  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set(caminhoDaPasta(pastas, atual).map((p) => p.id)));
+  const atualDoc = idDoDocumento(pathname);
+  const pastaAtual = atual ?? docs.find((d) => d.id === atualDoc)?.pasta_id ?? null;
+  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set(caminhoDaPasta(pastas, pastaAtual).map((p) => p.id)));
+  // Ao navegar (busca, link, recentes), abre o caminho até o item atual.
+  const [rota, setRota] = useState(pathname);
+  if (rota !== pathname) {
+    setRota(pathname);
+    setExpandidos((s) => new Set([...s, ...caminhoDaPasta(pastas, pastaAtual).map((p) => p.id)]));
+  }
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aberta, setAberta] = useState(false);
@@ -186,6 +223,11 @@ export function ArvoreDePastas({ pastas, comites }: { pastas: Pasta[]; comites: 
     for (const p of [...pastas].sort(porPosicao)) m.set(p.pai_id, [...(m.get(p.pai_id) ?? []), p]);
     return m;
   }, [pastas]);
+  const docsPorPasta = useMemo(() => {
+    const m = new Map<string | null, DocDaArvore[]>();
+    for (const d of docs) m.set(d.pasta_id, [...(m.get(d.pasta_id) ?? []), d]);
+    return m;
+  }, [docs]);
   const raiz = filhas.get(null) ?? [];
 
   const sensores = useSensors(
@@ -262,9 +304,11 @@ export function ArvoreDePastas({ pastas, comites }: { pastas: Pasta[]; comites: 
                 pasta={p}
                 nivel={0}
                 filhas={filhas}
+                docs={docsPorPasta}
                 expandidos={expandidos}
                 alternar={alternar}
                 atual={atual}
+                atualDoc={atualDoc}
                 comites={nomesDosComites}
                 abrirDialogo={(d) => {
                   setErro(null);
@@ -277,6 +321,13 @@ export function ArvoreDePastas({ pastas, comites }: { pastas: Pasta[]; comites: 
               />
             ))}
           </ul>
+          {(docsPorPasta.get(null) ?? []).length > 0 && (
+            <ul>
+              {docsPorPasta.get(null)!.map((d) => (
+                <LinhaDoc key={d.id} doc={d} nivel={0} atual={atualDoc} />
+              ))}
+            </ul>
+          )}
           <div ref={refFim} className={`h-4 ${sobreFim ? "bg-marca" : ""}`} aria-hidden="true" />
         </DndContext>
         {pastas.length === 0 && <p className="px-2 text-sm text-suave">Nenhuma pasta ainda.</p>}
