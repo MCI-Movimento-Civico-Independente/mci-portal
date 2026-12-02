@@ -97,6 +97,9 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
             <Link role="menuitem" href="/comunidade" className={item}>
               Comunidade
             </Link>
+            <Link role="menuitem" href="/comunidade/perfil" className={item}>
+              Meu perfil
+            </Link>
             {!temGoogle && (
               <form action="/auth/google" method="post">
                 <input type="hidden" name="modo" value="vincular" />

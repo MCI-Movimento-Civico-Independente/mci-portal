@@ -23,7 +23,7 @@ export default async function EnviarPage({ searchParams }: { searchParams: Promi
 
   return (
     <div className="flex flex-col gap-6">
-      <TituloDeSecao rotulo="// participe" titulo="Enviar" />
+      <TituloDeSecao titulo="Enviar" />
       <nav aria-label="O que enviar">
         <ul className="flex flex-wrap gap-2">
           {CHAVES.map((c) => (

@@ -22,11 +22,11 @@ export const telegramDaConta = cache(async (contaId: string): Promise<number | n
 
 export type RegraDeXp = { xp: number; descricao: string | null };
 
-export async function regrasDeXp(): Promise<Map<string, RegraDeXp>> {
+export const regrasDeXp = cache(async (): Promise<Map<string, RegraDeXp>> => {
   const { data, error } = await db().from("xp_regras").select("acao, xp, descricao").eq("ativa", true);
   if (error) throw error;
   return new Map((data ?? []).map((r) => [r.acao as string, { xp: Number(r.xp) || 0, descricao: (r.descricao as string | null) ?? null }]));
-}
+});
 
 // ---------- Radar ----------
 
@@ -228,6 +228,9 @@ export type PerfilDaComunidade = {
   historico: EventoDeXp[];
   xpDoMes: number;
   provedores: string[];
+  /** Mês de entrada ("OUT 2026"), se a conta tiver data de criação. */
+  desde: string | null;
+  comites: { nome: string; coordenador: boolean }[];
 };
 
 /** Onde o nível atual começa e onde o próximo começa (a mesma conta do bot). */
@@ -247,13 +250,28 @@ export async function perfilDaComunidade(contaId: string): Promise<PerfilDaComun
     // Sem a coluna da origem, o histórico aparece sem ela.
     return (await base.from("xp_eventos").select("xp, criado_em, xp_regras(descricao)").eq("conta_id", contaId).gte("criado_em", inicioDoMes).gt("xp", 0).order("criado_em", { ascending: false }).limit(300)) as unknown as typeof com;
   };
-  const [perfil, niveis, conquistas, ganhas, historico, identidades] = await Promise.all([
+  // Data de entrada e comitês são enfeites do cartão: se falharem, o perfil aparece sem eles.
+  const extras = async () => {
+    const [conta, vinculos, comites] = await Promise.all([
+      base.from("contas").select("criado_em").eq("id", contaId).maybeSingle(),
+      base.from("comite_membros").select("comite_slug, papel").eq("conta_id", contaId),
+      base.from("comites_org").select("slug, nome").order("ordem"),
+    ]);
+    const nomes = new Map((comites.error ? [] : (comites.data ?? [])).map((c) => [c.slug as string, c.nome as string]));
+    const mes = conta.error || !conta.data?.criado_em ? null : new Date(conta.data.criado_em as string).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", month: "short", year: "numeric" }).replace(".", "").replace(" de ", " ").toUpperCase();
+    return {
+      desde: mes,
+      comites: (vinculos.error ? [] : (vinculos.data ?? [])).flatMap((v) => (nomes.has(v.comite_slug as string) ? [{ nome: nomes.get(v.comite_slug as string)!, coordenador: v.papel === "coordenador" }] : [])),
+    };
+  };
+  const [perfil, niveis, conquistas, ganhas, historico, identidades, extra] = await Promise.all([
     base.from("perfil_xp").select("nome, total, nivel, nivel_nome").eq("conta_id", contaId).maybeSingle(),
     base.from("niveis").select("nivel, nome, xp_min").order("nivel"),
     base.from("conquistas").select("slug, nome, descricao, acao, quantidade").eq("ativa", true).order("quantidade"),
     base.from("conquistas_membro").select("slug, ganho_em").eq("conta_id", contaId),
     eventos(),
     base.from("identidades").select("provedor").eq("conta_id", contaId),
+    extras().catch(() => ({ desde: null, comites: [] as { nome: string; coordenador: boolean }[] })),
   ]);
   for (const r of [perfil, niveis, conquistas, ganhas, historico, identidades]) if (r.error) throw r.error;
 
@@ -284,6 +302,8 @@ export async function perfilDaComunidade(contaId: string): Promise<PerfilDaComun
     })),
     xpDoMes: linhas.reduce((s, e) => s + Number(e.xp), 0),
     provedores: [...new Set((identidades.data ?? []).map((i) => i.provedor as string))],
+    desde: extra.desde,
+    comites: extra.comites,
   };
 }
 

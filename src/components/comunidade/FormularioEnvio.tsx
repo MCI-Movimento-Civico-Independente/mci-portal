@@ -45,7 +45,7 @@ export function FormularioEnvio({ chave, xp, inicial = {}, agendaId }: { chave: 
   }
 
   return (
-    <form onSubmit={enviar} className="flex flex-col gap-4 border-2 border-borda bg-superficie p-4 md:p-6">
+    <form onSubmit={enviar} className="flex flex-col gap-4 border-2 border-borda bg-cartao p-4 md:p-6">
       <div>
         <h2 className="font-impacto text-3xl uppercase leading-none">{def.titulo}</h2>
         <p className="mt-2 text-sm text-suave">{def.descricao}</p>

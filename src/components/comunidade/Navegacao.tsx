@@ -11,7 +11,7 @@ const TODAS = [
   { href: "/comunidade/comites", rotulo: "Comitês" },
   { href: "/comunidade/eventos", rotulo: "Eventos" },
   { href: "/comunidade/enviar", rotulo: "Enviar", icone: TbPencil },
-  { href: "/comunidade/perfil", rotulo: "Perfil", icone: TbUser },
+  { href: "/comunidade/perfil", rotulo: "Perfil", icone: TbUser, soNoCelular: true },
 ];
 
 const ativa = (pathname: string, href: string, exato?: boolean) => (exato ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
@@ -21,13 +21,13 @@ export function MenuDoTopo() {
   const pathname = usePathname();
   return (
     <nav aria-label="Comunidade" className="hidden md:block">
-      <ul className="flex items-center gap-1">
-        {TODAS.map((i) => (
+      <ul className="flex items-center gap-0.5">
+        {TODAS.filter((i) => !i.soNoCelular).map((i) => (
           <li key={i.href}>
             <Link
               href={i.href}
               aria-current={ativa(pathname, i.href, i.exato) ? "page" : undefined}
-              className="rotulo flex min-h-11 items-center px-3 text-sobre-bloco/75 hover:text-sobre-bloco aria-[current=page]:text-ouro aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+              className="flex min-h-11 items-center px-3 text-sm font-medium text-sobre-bloco/75 hover:text-sobre-bloco aria-[current=page]:text-sobre-bloco aria-[current=page]:underline aria-[current=page]:decoration-ouro aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
             >
               {i.rotulo}
             </Link>

@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { CartaoRadar } from "@/components/comunidade/CartaoRadar";
 import { Carregando, ErroDaSecao, TituloDeSecao, Vazio } from "@/components/comunidade/Falhas";
 import { getSessao } from "@/lib/auth/sessao";
+import { paraCartao } from "@/lib/comunidade/tipos";
 import { ehFiltroDoRadar, listarRadar, telegramDaConta, type FiltroDoRadar } from "@/lib/comunidade/dados";
 
 export const metadata = { title: "Radar · Comunidade MCi" };
@@ -30,7 +31,7 @@ export default async function RadarPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="flex flex-col gap-6">
-      <TituloDeSecao rotulo="// radar" titulo="Radar" />
+      <TituloDeSecao titulo="Radar" rotulo="// absurdo ou excelente?" />
       <p className="max-w-xl text-sm text-suave">Notícias que a comunidade vota: Absurdo ou Excelente? Cada voto novo vale XP.</p>
       <nav aria-label="Filtros do Radar">
         <ul className="flex flex-wrap gap-2">
@@ -63,10 +64,11 @@ async function Lista({ contaId, filtro }: { contaId: string; filtro: FiltroDoRad
     return <ErroDaSecao />;
   }
   if (!itens.length) return <Vazio titulo={VAZIOS[filtro][0]}>{VAZIOS[filtro][1]}</Vazio>;
+  const agora = new Date().getTime();
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {itens.map((i) => (
-        <CartaoRadar key={`${filtro}-${i.id}`} item={i} />
+        <CartaoRadar key={`${filtro}-${i.id}`} item={paraCartao(i, agora, filtro === "resultados")} />
       ))}
     </div>
   );

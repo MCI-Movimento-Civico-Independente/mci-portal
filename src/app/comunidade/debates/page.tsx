@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { CartaoDebate } from "@/components/comunidade/CartaoDebate";
 import { Carregando, ErroDaSecao, TituloDeSecao, Vazio } from "@/components/comunidade/Falhas";
 import { getSessao } from "@/lib/auth/sessao";
-import { listarDebates } from "@/lib/comunidade/dados";
+import { listarDebates, regrasDeXp } from "@/lib/comunidade/dados";
 
 export const metadata = { title: "Debates · Comunidade MCi" };
 
@@ -14,7 +14,7 @@ export default async function DebatesPage() {
   await connection();
   return (
     <div className="flex flex-col gap-6">
-      <TituloDeSecao rotulo="// debates" titulo="Debates" />
+      <TituloDeSecao titulo="Debates" />
       <Suspense fallback={<Carregando linhas={3} />}>
         <Lista contaId={sessao.conta.id} />
       </Suspense>
@@ -24,8 +24,10 @@ export default async function DebatesPage() {
 
 async function Lista({ contaId }: { contaId: string }) {
   let d;
+  let xp = 0;
   try {
     d = await listarDebates(contaId);
+    xp = (await regrasDeXp().catch(() => null))?.get("evento_inscricao")?.xp ?? 0;
   } catch (erro) {
     console.error("Comunidade: falha ao ler os debates:", erro);
     return <ErroDaSecao />;
@@ -39,7 +41,7 @@ async function Lista({ contaId }: { contaId: string }) {
         {d.proximos.length ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {d.proximos.map((x) => (
-              <CartaoDebate key={x.id} debate={x} />
+              <CartaoDebate key={x.id} debate={x} xp={xp} />
             ))}
           </div>
         ) : (

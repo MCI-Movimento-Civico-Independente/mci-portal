@@ -17,7 +17,7 @@ export default async function EventosPage() {
   await connection();
   return (
     <div className="flex flex-col gap-6">
-      <TituloDeSecao rotulo="// agenda" titulo="Eventos" />
+      <TituloDeSecao titulo="Eventos" />
       <Suspense fallback={<Carregando linhas={3} />}>
         <Lista contaId={sessao.conta.id} />
       </Suspense>
@@ -37,7 +37,7 @@ async function Lista({ contaId }: { contaId: string }) {
   return (
     <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {eventos.map((e) => (
-        <li key={e.id} className="flex flex-col gap-3 border-2 border-borda bg-superficie p-4 md:p-5">
+        <li key={e.id} className="flex flex-col gap-3 border-2 border-borda bg-cartao p-4 md:p-5">
           <p className="rotulo text-suave">{quando(e.quando)}</p>
           <h2 className="font-impacto text-2xl uppercase leading-tight">{e.titulo}</h2>
           {e.inscrito ? (

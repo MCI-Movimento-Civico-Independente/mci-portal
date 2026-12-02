@@ -22,6 +22,7 @@
   /* PAPEL */
   --fundo: #ecddd9; /* creme */
   --superficie: #f6eeeb; /* creme claro: cards */
+  --cartao: #ffffff; /* cards da comunidade: brancos sobre o creme */
   --sutil: #e4d3ce; /* hover e áreas discretas */
   --borda: #cdbdb8;
   --borda-forte: #8a7b77; /* contorno de campos (3:1 contra o fundo e a superfície) */
@@ -90,6 +91,7 @@
   /* NOITE */
   --fundo: #19191b; /* ground */
   --superficie: #232325; /* surface */
+  --cartao: #232325;
   --sutil: #2d2d30;
   --borda: #3b3b3f;
   --borda-forte: #75757c;
@@ -161,6 +163,7 @@
 @theme inline {
   --color-fundo: var(--fundo);
   --color-superficie: var(--superficie);
+  --color-cartao: var(--cartao);
   --color-sutil: var(--sutil);
   --color-borda: var(--borda);
   --color-borda-forte: var(--borda-forte);

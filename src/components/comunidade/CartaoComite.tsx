@@ -36,7 +36,7 @@ export function CartaoComite({ comite }: { comite: ComiteDaComunidade }) {
   }
 
   return (
-    <article className="flex flex-col gap-3 border-2 border-borda bg-superficie p-4 md:p-5">
+    <article className="flex flex-col gap-3 border-2 border-borda bg-cartao p-4 md:p-5">
       <div className="flex items-start justify-between gap-3">
         <h3 className="font-impacto text-2xl uppercase leading-tight">{comite.nome}</h3>
         <span className="rotulo shrink-0 text-suave">{comite.total === 1 ? "1 membro" : `${comite.total} membros`}</span>

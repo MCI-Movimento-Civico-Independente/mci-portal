@@ -241,3 +241,71 @@ export const FORMULARIOS: Record<ChaveDoFormulario, DefinicaoDoFormulario> = {
     ],
   },
 };
+
+// ---------- Datas curtas (horário de Brasília), em caixa alta como nos rótulos ----------
+
+const FUSO = "America/Sao_Paulo";
+const diaSP = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: FUSO });
+const diasEntre = (aMs: number, bMs: number) => Math.round((Date.parse(`${diaSP(aMs)}T00:00:00Z`) - Date.parse(`${diaSP(bMs)}T00:00:00Z`)) / 86_400_000);
+const MESES = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+
+/** "26 NOV" */
+export function diaEMes(iso: string): string {
+  const [, m, d] = diaSP(Date.parse(iso)).split("-");
+  return `${Number(d)} ${MESES[Number(m) - 1]}`;
+}
+
+/** "HÁ 5 MIN", "HÁ 2H", "ONTEM", "HÁ 3 DIAS" ou a data. `agora` em milissegundos. */
+export function quandoRelativo(iso: string, agora: number): string {
+  const t = Date.parse(iso);
+  const dif = Math.max(0, agora - t);
+  if (dif < 3_600_000) return `HÁ ${Math.max(1, Math.floor(dif / 60_000))} MIN`;
+  const dias = diasEntre(agora, t);
+  if (dias <= 0) return `HÁ ${Math.floor(dif / 3_600_000)}H`;
+  if (dias === 1) return "ONTEM";
+  return dias < 7 ? `HÁ ${dias} DIAS` : diaEMes(iso);
+}
+
+/** "HOJE", "ONTEM", o dia da semana (TER), "SEMANA PASSADA" ou a data. */
+export function quandoCurto(iso: string, agora: number, comSemana = true): string {
+  const dias = diasEntre(agora, Date.parse(iso));
+  if (dias <= 0) return "HOJE";
+  if (dias === 1) return "ONTEM";
+  if (!comSemana) return diaEMes(iso);
+  if (dias < 7) return new Date(iso).toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "short" }).replace(".", "").toUpperCase();
+  return dias < 14 ? "SEMANA PASSADA" : diaEMes(iso);
+}
+
+/** "QUARTA-FEIRA · 2 DE DEZEMBRO" */
+export function diaPorExtenso(agora: number): string {
+  const d = new Date(agora);
+  const semana = d.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long" });
+  const resto = d.toLocaleDateString("pt-BR", { timeZone: FUSO, day: "numeric", month: "long" }).replace(" de ", " DE ");
+  return `${semana} · ${resto}`.toUpperCase();
+}
+
+// ---------- Cartão do Radar ----------
+
+export type ItemParaCartao = {
+  id: number;
+  titulo: string;
+  resumo: string;
+  fonte_url: string | null;
+  imagem_url: string | null;
+  placar: Placar;
+  meuVoto: Voto | null;
+  etiqueta: "NOVA" | "CORRIGIDA" | "RESULTADO" | null;
+  meta: string;
+};
+
+type BaseDoRadar = Omit<ItemParaCartao, "etiqueta" | "meta"> & { origem: string | null; criado_em: string; publicado_em: string | null; nota_correcao: string | null };
+
+/** Etiqueta e linha de origem do cartão (calculadas no servidor, para não divergir no navegador). */
+export function paraCartao(i: BaseDoRadar, agora: number, resultado = false): ItemParaCartao {
+  const desde = i.publicado_em ?? i.criado_em;
+  const quando = quandoRelativo(desde, agora);
+  const nova = agora - Date.parse(desde) < 48 * 3_600_000;
+  const etiqueta = i.nota_correcao ? "CORRIGIDA" : resultado ? "RESULTADO" : nova && i.meuVoto === null ? "NOVA" : null;
+  const meta = i.nota_correcao ? `CHECADA PELA EQUIPE · ${quando}` : i.origem === "telegram" ? `ENVIADA POR MEMBRO · ${quando}` : `NO RADAR · ${quando}`;
+  return { id: i.id, titulo: i.titulo, resumo: i.resumo, fonte_url: i.fonte_url, imagem_url: i.imagem_url, placar: i.placar, meuVoto: i.meuVoto, etiqueta, meta };
+}
