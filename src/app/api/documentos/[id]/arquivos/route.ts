@@ -18,7 +18,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     tamanho <= 0 ||
     (especie !== "imagem" && especie !== "arquivo")
   ) {
-    return erroApi("Pedido inválido.", 400);
+    return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   }
   try {
     const doc = await carregarDocumento(id, { contaId: c.sessao.conta.id, souAdmin: c.sessao.souAdmin });

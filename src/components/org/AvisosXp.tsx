@@ -29,7 +29,7 @@ export function AvisosXp() {
               <li key={i}>{l}</li>
             ))}
           </ul>
-          <button type="button" aria-label="Fechar aviso" onClick={() => fecharAviso(a.id)} className="flex size-9 items-center justify-center hover:text-ouro">
+          <button type="button" aria-label="Fechar aviso" onClick={() => fecharAviso(a.id)} className="flex size-11 md:size-9 items-center justify-center hover:text-ouro">
             <TbX size={16} aria-hidden="true" />
           </button>
         </div>

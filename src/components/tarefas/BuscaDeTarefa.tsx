@@ -79,7 +79,7 @@ export function BuscaDeTarefa({
         )}
       </ul>
       {projetoId && (
-        <button type="button" onClick={() => setOutros((v) => !v)} className="min-h-9 self-start text-xs font-bold text-marca-texto hover:underline">
+        <button type="button" onClick={() => setOutros((v) => !v)} className="min-h-11 md:min-h-9 self-start text-xs font-bold text-marca-texto hover:underline">
           {outros ? "Voltar para este projeto" : "Buscar em outros projetos"}
         </button>
       )}

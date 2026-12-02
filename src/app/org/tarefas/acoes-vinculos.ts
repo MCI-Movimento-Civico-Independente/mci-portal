@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { quemDaSessao } from "@/lib/projetos/acesso";
 import { registrarEvento } from "@/lib/atividade";
 import { getSessao } from "@/lib/auth/sessao";
 import { listarFormularios } from "@/lib/formularios";
@@ -30,7 +31,9 @@ export async function carregarVinculosDaTarefaAction(
   const sessao = await exigirOrg();
   if (!UUID.test(tarefaId)) return { erro: "Tarefa inválida." };
   try {
-    const quem = { contaId: sessao.conta.id, podeOrg: sessao.podeOrg };
+    const quem = await quemDaSessao(sessao);
+    // Tarefa de projeto restrito: como se não existisse.
+    if (!(await tarefaPorId(tarefaId))) return { erro: "Tarefa não encontrada." };
     const [dependencias, mencoes] = await Promise.all([listarDependencias(tarefaId), mencoesDe("tarefa", tarefaId, { ...quem, souAdmin: sessao.souAdmin })]);
     return { dependencias, mencoes };
   } catch (erro) {
@@ -41,7 +44,7 @@ export async function carregarVinculosDaTarefaAction(
 
 export async function adicionarDependenciaAction(tarefaId: string, dependeDeId: string): Promise<{ erro?: string; aviso?: string }> {
   const sessao = await exigirOrg();
-  if (!UUID.test(tarefaId) || !UUID.test(dependeDeId)) return { erro: "Pedido inválido." };
+  if (!UUID.test(tarefaId) || !UUID.test(dependeDeId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if (tarefaId === dependeDeId) return { erro: "Uma tarefa não pode depender dela mesma." };
   try {
     const [tarefa, outra] = await Promise.all([tarefaPorId(tarefaId), tarefaPorId(dependeDeId)]);
@@ -69,7 +72,7 @@ export async function adicionarDependenciaAction(tarefaId: string, dependeDeId: 
 
 export async function removerDependenciaAction(tarefaId: string, dependeDeId: string): Promise<{ erro?: string }> {
   const sessao = await exigirOrg();
-  if (!UUID.test(tarefaId) || !UUID.test(dependeDeId)) return { erro: "Pedido inválido." };
+  if (!UUID.test(tarefaId) || !UUID.test(dependeDeId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   try {
     const outra = await tarefaPorId(dependeDeId);
     if (await removerDependencia(tarefaId, dependeDeId)) {
@@ -93,7 +96,7 @@ export async function removerDependenciaAction(tarefaId: string, dependeDeId: st
 export async function criarTarefaNoQuadroAction(projetoId: string, grupoId: string, titulo: string): Promise<{ erro?: string; id?: string }> {
   const sessao = await exigirOrg();
   const nome = typeof titulo === "string" ? titulo.trim() : "";
-  if (!UUID.test(projetoId) || !UUID.test(grupoId)) return { erro: "Pedido inválido." };
+  if (!UUID.test(projetoId) || !UUID.test(grupoId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if (!nome) return { erro: "Dê um assunto para a tarefa." };
   if (nome.length > 200) return { erro: "O assunto pode ter no máximo 200 caracteres." };
   try {

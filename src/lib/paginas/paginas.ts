@@ -1,4 +1,5 @@
 import "server-only";
+import { ocultosDaSessao } from "@/lib/projetos/acesso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Quem } from "@/lib/auth/projetos";
 import { mencoesNovas, renovarBids } from "@/lib/editor/bid";
@@ -28,6 +29,8 @@ export type Aba = { id: string; projeto_id: string; tipo: TipoDeAba; titulo: str
 const COLUNAS = "id, projeto_id, tipo, titulo, posicao";
 
 export async function listarAbas(projetoId: string): Promise<Aba[]> {
+  // Projeto restrito a outro comitê: sem abas, como se não existisse.
+  if ((await ocultosDaSessao()).has(projetoId)) return [];
   const { data, error } = await createAdminClient()
     .from("projeto_abas")
     .select(COLUNAS)
@@ -55,7 +58,8 @@ export async function abaPorId(id: string): Promise<Aba | null> {
     .is("excluido_em", null)
     .maybeSingle();
   if (error) throw error;
-  return data as Aba | null;
+  const aba = data as Aba | null;
+  return aba && (await ocultosDaSessao()).has(aba.projeto_id) ? null : aba;
 }
 
 /** Grava a ordem das abas: a posição é o índice na lista. */
@@ -86,6 +90,7 @@ async function inserirPagina(
 }
 
 export async function criarPagina(projetoId: string, autorId: string): Promise<string | null> {
+  if ((await ocultosDaSessao()).has(projetoId)) return null;
   const { data, error } = await createAdminClient().from("projetos").select("id").eq("id", projetoId).maybeSingle();
   if (error) throw error;
   if (!data) return null;
@@ -104,6 +109,7 @@ export async function criarVisao(
   autorId: string,
   tipo: TipoDeVisao,
 ): Promise<{ id: string } | "sem_projeto" | "sem_migracao"> {
+  if ((await ocultosDaSessao()).has(projetoId)) return "sem_projeto";
   const db = createAdminClient();
   const { data, error } = await db.from("projetos").select("id").eq("id", projetoId).maybeSingle();
   if (error) throw error;
@@ -129,6 +135,7 @@ export async function criarVisao(
 }
 
 export async function renomearAba(id: string, titulo: string): Promise<boolean> {
+  if (!(await abaPorId(id))) return false;
   const { data, error } = await createAdminClient()
     .from("projeto_abas")
     .update({ titulo })
@@ -141,6 +148,7 @@ export async function renomearAba(id: string, titulo: string): Promise<boolean> 
 
 /** Reordena. Abas que a lista não citar (criadas por outra pessoa agora há pouco) vão para o fim. */
 export async function reordenarAbas(projetoId: string, ids: string[]): Promise<void> {
+  if ((await ocultosDaSessao()).has(projetoId)) return;
   const atuais = (await listarAbas(projetoId)).map((a) => a.id);
   const pedidos = ids.filter((id) => atuais.includes(id));
   await gravarOrdem([...pedidos, ...atuais.filter((id) => !pedidos.includes(id))]);
@@ -190,6 +198,7 @@ async function sincronizarDaAba(projetoId: string, abaId: string) {
 }
 
 export async function excluirAba(id: string): Promise<void> {
+  if (!(await abaPorId(id))) return;
   const { data, error } = await createAdminClient()
     .from("projeto_abas")
     .update({ excluido_em: new Date().toISOString() })
@@ -204,6 +213,7 @@ const inicioDaLixeira = () => new Date(Date.now() - PAGINA.diasNaLixeira * 24 * 
 
 /** Páginas excluídas nos últimos dias, a mais recente primeiro. As mais antigas continuam no banco. */
 export async function listarLixeira(projetoId: string): Promise<{ id: string; titulo: string; excluidoEm: string }[]> {
+  if ((await ocultosDaSessao()).has(projetoId)) return [];
   const { data, error } = await createAdminClient()
     .from("projeto_abas")
     .select("id, titulo, excluido_em")
@@ -224,7 +234,7 @@ export async function restaurarAba(id: string, quem: Quem): Promise<boolean | "j
     .gte("excluido_em", inicioDaLixeira())
     .maybeSingle();
   if (error) throw error;
-  if (!aba) return false;
+  if (!aba || (await ocultosDaSessao()).has(aba.projeto_id as string)) return false;
   const abas = await listarAbas(aba.projeto_id as string);
   if (aba.tipo !== "pagina" && abas.some((a) => a.tipo === aba.tipo)) return "ja_tem_visao";
   const posicao = abas.reduce((m, a) => Math.max(m, a.posicao + 1), 0);

@@ -12,7 +12,7 @@ import { getSessao } from "@/lib/auth/sessao";
 import { hojeSP } from "@/lib/datas";
 import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
-import { comitesBasicos, projetoPorId, projetosBasicos } from "@/lib/organizacao";
+import { comitesBasicos, projetoSimples, projetosBasicos } from "@/lib/organizacao";
 import { fraseDoProgresso, progressoDe } from "@/lib/progresso";
 import { listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
@@ -34,7 +34,7 @@ export default async function ProjetoPage({
 
   const [projeto, comites, todosProjetos, todosGrupos, tarefas, membros, formularios, camposPersonalizados, aberta] =
     await Promise.all([
-      projetoPorId(id),
+      projetoSimples(id),
       comitesBasicos(),
       projetosBasicos(),
       listarGrupos(),

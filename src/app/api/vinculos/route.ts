@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { quemDaSessao } from "@/lib/projetos/acesso";
 import { erroApi, FALHOU, lerJson, SEM_CACHE, sessaoDaApi, UUID } from "@/lib/auth/api";
 import { buscarVinculos } from "@/lib/vinculos/servidor";
 
@@ -13,9 +14,9 @@ export async function POST(req: Request) {
   const corpo = await lerJson<{ tarefas?: unknown; grupos?: unknown }>(req);
   const tarefas = lista(corpo?.tarefas);
   const grupos = lista(corpo?.grupos);
-  if (!tarefas || !grupos) return erroApi("Pedido inválido.", 400);
+  if (!tarefas || !grupos) return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   try {
-    const quem = { contaId: c.sessao.conta.id, podeOrg: c.sessao.podeOrg };
+    const quem = await quemDaSessao(c.sessao);
     return NextResponse.json(await buscarVinculos(tarefas, grupos, quem), { headers: SEM_CACHE });
   } catch (e) {
     console.error("Falha ao buscar os vínculos:", e);

@@ -54,12 +54,12 @@ function FalhaNoEnvio({ props }: { props: NodeViewProps }) {
         <button
           type="button"
           onClick={() => void enviarAnexo(abaId, uploadId)}
-          className="rotulo min-h-9 border-2 border-inverso px-3 text-[11px] font-bold hover:bg-inverso hover:text-sobre-inverso"
+          className="rotulo min-h-11 md:min-h-9 border-2 border-inverso px-3 text-[11px] font-bold hover:bg-inverso hover:text-sobre-inverso"
         >
           Tentar de novo
         </button>
       )}
-      <button type="button" onClick={props.deleteNode} className="rotulo min-h-9 px-2 text-[11px] text-suave hover:text-marca-texto">
+      <button type="button" onClick={props.deleteNode} className="rotulo min-h-11 md:min-h-9 px-2 text-[11px] text-suave hover:text-marca-texto">
         Remover
       </button>
     </div>
@@ -71,7 +71,7 @@ const ALINHAMENTOS = [
   { valor: "centro", rotulo: "Centralizar", icone: TbAlignCenter },
   { valor: "total", rotulo: "Largura total", icone: TbArrowsHorizontal },
 ];
-const ferramenta = "flex size-9 items-center justify-center hover:bg-superficie aria-pressed:bg-inverso aria-pressed:text-sobre-inverso";
+const ferramenta = "flex size-11 md:size-9 items-center justify-center hover:bg-superficie aria-pressed:bg-inverso aria-pressed:text-sobre-inverso";
 // Legenda vazia: no celular fica sempre à vista; com mouse, aparece ao passar por cima.
 const aoPassar = "md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100";
 

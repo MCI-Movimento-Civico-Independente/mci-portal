@@ -22,16 +22,18 @@ export async function tarefasParaProgresso(recorte?: { coluna: "projeto_id" | "g
   });
 
   type Sub = { pai_id: string; status: string };
-  const subs: Sub[] = [];
-  // Sem recorte, todas as subtarefas de uma vez; com recorte, só as das tarefas lidas.
-  for (const pais of recorte ? emPartes(topo.map((t) => t.id)) : [null]) {
-    subs.push(
-      ...(await todasAsLinhas<Sub>((de, ate) => {
-        const q = db.from("tarefas").select("pai_id, status");
-        return (pais ? q.in("pai_id", pais) : q.not("pai_id", "is", null)).order("id").range(de, ate);
-      })),
-    );
-  }
+  // Sem recorte, todas as subtarefas de uma vez; com recorte, só as das tarefas lidas (os grupos
+  // de ids são buscados ao mesmo tempo).
+  const subs: Sub[] = (
+    await Promise.all(
+      (recorte ? emPartes(topo.map((t) => t.id)) : [null]).map((pais) =>
+        todasAsLinhas<Sub>((de, ate) => {
+          const q = db.from("tarefas").select("pai_id, status");
+          return (pais ? q.in("pai_id", pais) : q.not("pai_id", "is", null)).order("id").range(de, ate);
+        }),
+      ),
+    )
+  ).flat();
 
   const contas = new Map<string, [number, number]>();
   for (const s of subs) {

@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { TbFolder, TbLock } from "react-icons/tb";
 import { porPosicao, type Pasta } from "@/lib/documentos/tipos";
 
 /** Cartões das pastas de dentro de `pastaId` (nulo: raiz). */
 export function SubpastasEDocumentos({ pastaId, pastas }: { pastaId: string | null; pastas: Pasta[] }) {
   const filhas = pastas.filter((p) => p.pai_id === pastaId).sort(porPosicao);
-  if (!filhas.length) return <p className="text-sm text-suave">Nenhuma pasta aqui.</p>;
+  if (!filhas.length) return <EstadoVazio titulo="Nenhuma pasta aqui." compacto>Pastas organizam os documentos. Crie uma no menu da pasta, na árvore ao lado.</EstadoVazio>;
   return (
     <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {filhas.map((p) => (

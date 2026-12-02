@@ -65,10 +65,10 @@ function CopiaNaoSalva({ texto, aoDescartar }: { texto: string; aoDescartar: () 
       <p className="rotulo text-marca-texto">Seu texto que não foi salvo</p>
       <textarea readOnly rows={6} value={texto} className="mt-2 w-full border border-borda bg-superficie p-3 text-sm" />
       <div className="mt-3 flex flex-wrap gap-3">
-        <Botao className="min-h-9 px-4 text-xs" onClick={() => void navigator.clipboard.writeText(texto).then(() => setCopiado(true))}>
+        <Botao className="min-h-11 md:min-h-9 px-4 text-xs" onClick={() => void navigator.clipboard.writeText(texto).then(() => setCopiado(true))}>
           {copiado ? "Copiado" : "Copiar"}
         </Botao>
-        <Botao variante="secundario" className="min-h-9 px-3 text-xs" onClick={aoDescartar}>
+        <Botao variante="secundario" className="min-h-11 md:min-h-9 px-3 text-xs" onClick={aoDescartar}>
           Descartar
         </Botao>
       </div>
@@ -350,7 +350,7 @@ function Escrita({ abaId, projetoId, pagina, revisao, leitura }: { abaId: string
       {aviso && (
         <div role="alert" className="sticky bottom-24 z-30 flex items-center gap-3 border border-texto bg-menu p-3 text-sm font-bold md:bottom-6">
           <span className="flex-1">{aviso}</span>
-          <button type="button" onClick={() => setAviso(null)} className="min-h-9 px-2 text-xs text-suave hover:text-marca-texto">
+          <button type="button" onClick={() => setAviso(null)} className="min-h-11 md:min-h-9 px-2 text-xs text-suave hover:text-marca-texto">
             Fechar
           </button>
         </div>

@@ -1,4 +1,5 @@
 import { BuscaDocumentos } from "@/components/documentos/BuscaDocumentos";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { LinhaDeDocumento } from "@/components/documentos/LinhaDeDocumento";
 import { NovoDocumento } from "@/components/documentos/NovoDocumento";
 import { SubpastasEDocumentos } from "@/components/documentos/SubpastasEDocumentos";
@@ -46,12 +47,12 @@ export default async function DocumentosPage() {
 
       <section aria-labelledby="recentes">
         <h2 id="recentes" className="rotulo mb-2 font-bold">Recentes</h2>
-        {recentesDaPessoa.length ? lista(recentesDaPessoa, true) : <p className="text-sm text-suave">Os documentos que você abrir ou editar aparecem aqui.</p>}
+        {recentesDaPessoa.length ? lista(recentesDaPessoa, true) : <EstadoVazio titulo="Nada aberto por você ainda." compacto>Os documentos que você abrir ou editar aparecem aqui.</EstadoVazio>}
       </section>
 
       <section aria-labelledby="favoritos">
         <h2 id="favoritos" className="rotulo mb-2 font-bold">Favoritos</h2>
-        {favs.length ? lista(favs, true) : <p className="text-sm text-suave">Marque a estrela de um documento para achá-lo rápido.</p>}
+        {favs.length ? lista(favs, true) : <EstadoVazio titulo="Nenhum favorito." compacto>Marque a estrela de um documento para achá-lo rápido.</EstadoVazio>}
       </section>
 
       <section aria-labelledby="pastas">

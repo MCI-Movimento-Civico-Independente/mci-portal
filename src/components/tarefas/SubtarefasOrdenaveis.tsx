@@ -50,7 +50,7 @@ function Item({ id, children }: { id: string; children: (a: Pick<ArgsLinhaSub, "
             title="Arrastar para mudar a posição"
             {...attributes}
             {...listeners}
-            className="flex size-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
+            className="max-md:relative max-md:after:absolute max-md:after:-inset-3 max-md:after:content-[''] flex size-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
           >
             <TbGripVertical size={14} aria-hidden="true" />
           </button>
@@ -123,7 +123,7 @@ export function SubtarefasOrdenaveis({
 
   return (
     <div className="border-t border-borda">
-      <div className="flex min-h-9 items-center gap-2 border-b border-borda px-2">
+      <div className="flex min-h-11 md:min-h-9 items-center gap-2 border-b border-borda px-2">
         <CaixaDeSelecao
           marcadas={marcadasAqui}
           total={ordem.length}

@@ -41,7 +41,7 @@ function alcasPara(e: Editor, todas: Unidade[], alvo: Unidade, base: DOMRect): A
   });
 }
 
-const item = "flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm hover:bg-superficie disabled:text-suave disabled:hover:bg-transparent";
+const item = "flex min-h-11 md:min-h-9 w-full items-center gap-3 px-3 text-left text-sm hover:bg-superficie disabled:text-suave disabled:hover:bg-transparent";
 
 export function AlcaBloco({ editor, area }: { editor: Editor; area: RefObject<HTMLDivElement | null> }) {
   const [alcas, setAlcas] = useState<Alca[]>([]);
@@ -99,7 +99,12 @@ export function AlcaBloco({ editor, area }: { editor: Editor; area: RefObject<HT
     const fora = (ev: Event) => {
       if (!caixa.current?.contains(ev.target as globalThis.Node)) setMenu(null);
     };
-    const tecla = (ev: KeyboardEvent) => ev.key === "Escape" && setMenu(null);
+    const tecla = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      setMenu(null);
+      // O foco volta à alça que abriu o menu.
+      caixa.current?.querySelector("button")?.focus();
+    };
     document.addEventListener("pointerdown", fora);
     document.addEventListener("keydown", tecla);
     return () => {
@@ -190,7 +195,7 @@ export function AlcaBloco({ editor, area }: { editor: Editor; area: RefObject<HT
                   if (!andou.current) setMenu((m) => (m === a.u.pos ? null : a.u.pos));
                   andou.current = false;
                 }}
-                className="flex h-7 w-6 max-md:w-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
+                className="max-md:relative max-md:after:absolute max-md:after:-inset-x-3 max-md:after:-inset-y-2 max-md:after:content-[''] flex h-7 w-6 max-md:w-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
               >
                 <Icone size={15} aria-hidden="true" />
               </button>

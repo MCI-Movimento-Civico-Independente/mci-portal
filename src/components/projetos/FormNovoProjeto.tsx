@@ -42,6 +42,19 @@ export function FormNovoProjeto({ comites, comiteFixo }: { comites: ComiteBasico
         </div>
       </div>
       <div>
+        <label htmlFor="visivel-projeto" className={rotulo}>
+          Quem pode ver
+        </label>
+        <select id="visivel-projeto" name="visivel" defaultValue="" className={campo}>
+          <option value="">Toda a organização</option>
+          {comites.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              Só o comitê: {c.nome} (e admins)
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
         <label htmlFor="descricao-projeto" className={rotulo}>
           Descrição <span className="font-normal text-suave">(opcional)</span>
         </label>

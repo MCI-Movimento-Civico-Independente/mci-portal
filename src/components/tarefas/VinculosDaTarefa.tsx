@@ -64,7 +64,7 @@ export function VinculosDaTarefa({ tarefaId, projetoId, versao }: { tarefaId: st
                 disabled={pendente}
                 aria-label={`Remover a dependência de ${codigo(d.numero)}`}
                 onClick={() => agir(() => removerDependenciaAction(tarefaId, d.id))}
-                className="flex size-9 items-center justify-center hover:bg-inverso hover:text-sobre-inverso"
+                className="flex size-11 md:size-9 items-center justify-center hover:bg-inverso hover:text-sobre-inverso"
               >
                 <TbX size={15} aria-hidden="true" />
               </button>
@@ -80,7 +80,7 @@ export function VinculosDaTarefa({ tarefaId, projetoId, versao }: { tarefaId: st
               ignorar={[tarefaId, ...dados.dependencias.map((d) => d.id)]}
               aoEscolher={(t) => agir(() => adicionarDependenciaAction(tarefaId, t.id))}
             />
-            <button type="button" onClick={() => setEscolhendo(false)} className="min-h-9 text-xs text-suave hover:text-marca-texto">
+            <button type="button" onClick={() => setEscolhendo(false)} className="min-h-11 md:min-h-9 text-xs text-suave hover:text-marca-texto">
               Cancelar
             </button>
           </div>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { notFound } from "next/navigation";
 import { LinhaDeDocumento } from "@/components/documentos/LinhaDeDocumento";
 import { NovoDocumento } from "@/components/documentos/NovoDocumento";
@@ -57,7 +58,7 @@ export default async function PastaPage({ params }: { params: Promise<{ id: stri
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-suave">Nenhum documento nesta pasta.</p>
+          <EstadoVazio titulo="Esta pasta ainda não tem documentos." compacto>Use “Novo documento” no topo para criar o primeiro aqui.</EstadoVazio>
         )}
       </section>
     </div>

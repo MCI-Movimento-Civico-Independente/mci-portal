@@ -24,6 +24,8 @@ export type NovaNotificacao = {
   incluirAtor?: boolean;
   /** Corpo mais longo que o comum, mantendo as quebras de linha. */
   corpoLongo?: boolean;
+  /** Projeto do assunto: se for restrito a um comitê, só membros dele e admins são avisados. */
+  projetoId?: string | null;
 };
 
 const CORPO = 300;
@@ -47,18 +49,48 @@ export function depois(tarefa: () => Promise<unknown>) {
 }
 
 /**
+ * Tira os avisos de projetos restritos para quem não é do comitê (nem admin): nem o sininho nem o
+ * Telegram devem mostrar o título de uma tarefa que a pessoa não vê. Sem a migração, nada muda.
+ */
+async function soQuemPodeVer(lista: NovaNotificacao[]): Promise<NovaNotificacao[]> {
+  const projetos = [...new Set(lista.map((n) => n.projetoId).filter((i): i is string => !!i))];
+  if (!projetos.length) return lista;
+  const db = createAdminClient();
+  const r = await db.from("projetos").select("id, restrito_ao_comite").in("id", projetos).not("restrito_ao_comite", "is", null);
+  if (r.error) {
+    if (r.error.code === "42703") return lista;
+    throw r.error;
+  }
+  const restritos = new Map((r.data ?? []).map((p) => [p.id as string, p.restrito_ao_comite as string]));
+  if (!restritos.size) return lista;
+  const contas = [...new Set(lista.map((n) => n.contaId))];
+  const [membros, admins] = await Promise.all([
+    db.from("comite_membros").select("conta_id, comite_slug").in("conta_id", contas).in("comite_slug", [...new Set(restritos.values())]),
+    db.from("contas").select("id").in("id", contas).eq("papel", "admin"),
+  ]);
+  if (membros.error) throw membros.error;
+  if (admins.error) throw admins.error;
+  const dentro = new Set((membros.data ?? []).map((m) => `${m.conta_id}|${m.comite_slug}`));
+  const souAdmin = new Set((admins.data ?? []).map((a) => a.id as string));
+  return lista.filter((n) => {
+    const comite = n.projetoId ? restritos.get(n.projetoId) : undefined;
+    return !comite || souAdmin.has(n.contaId) || dentro.has(`${n.contaId}|${comite}`);
+  });
+}
+
+/**
  * Grava as notificações (respeitando as preferências, sem repetir) e avisa no Telegram as que
  * são novas. Nunca lança erro: a ação que gerou o aviso vale de qualquer jeito.
  */
 export async function notificar(lista: NovaNotificacao[]): Promise<number> {
   try {
-    const unicas = [
+    const db = createAdminClient();
+    const unicas = await soQuemPodeVer([
       ...new Map(
         lista.filter((n) => n.contaId !== n.atorId || n.incluirAtor).map((n) => [`${n.contaId}|${n.tipo}|${n.referencia}`, n]),
       ).values(),
-    ];
+    ]);
     if (!unicas.length) return 0;
-    const db = createAdminClient();
     const ids = [...new Set(unicas.map((n) => n.contaId))];
     const [contas, preferencias] = await Promise.all([
       // Quem tem acesso à organização. Os outros só recebem os avisos marcados com `externos`.

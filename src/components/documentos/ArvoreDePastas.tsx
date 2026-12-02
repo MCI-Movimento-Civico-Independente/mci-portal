@@ -32,7 +32,7 @@ function LinhaDoc({ doc, nivel, atual }: { doc: DocDaArvore; nivel: number; atua
         href={`/org/documentos/${doc.id}`}
         aria-current={atual === doc.id ? "page" : undefined}
         style={{ paddingLeft: nivel * 12 + 36 }}
-        className={`flex min-h-9 items-center gap-2 pr-2 text-sm hover:bg-sutil ${atual === doc.id ? "bg-superficie font-bold" : ""}`}
+        className={`flex min-h-11 md:min-h-9 items-center gap-2 pr-2 text-sm hover:bg-sutil ${atual === doc.id ? "bg-superficie font-bold" : ""}`}
       >
         <TbFileText size={15} aria-hidden="true" className="shrink-0 text-suave" />
         <span className="truncate">{doc.titulo}</span>
@@ -115,7 +115,7 @@ function Linha({
           aria-expanded={sub.length || docsDaPasta.length ? aberto : undefined}
           disabled={!sub.length && !docsDaPasta.length}
           onClick={() => alternar(pasta.id)}
-          className="flex size-9 shrink-0 items-center justify-center text-suave disabled:opacity-30"
+          className="flex size-11 md:size-9 shrink-0 items-center justify-center text-suave disabled:opacity-30"
         >
           <TbChevronRight size={14} aria-hidden="true" className={aberto ? "rotate-90" : ""} />
         </button>
@@ -124,7 +124,7 @@ function Linha({
           {...listeners}
           {...attributes}
           aria-roledescription="pasta (arraste para mover)"
-          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-sm"
+          className="flex min-h-11 md:min-h-9 min-w-0 flex-1 items-center gap-2 text-sm"
         >
           <TbFolder size={16} aria-hidden="true" className="shrink-0" />
           <span className="truncate">{pasta.nome}</span>
@@ -136,7 +136,7 @@ function Linha({
         <MenuSuspenso
           rotulo={`Ações da pasta ${pasta.nome}`}
           botao={<TbDots size={16} aria-hidden="true" />}
-          className="flex size-9 shrink-0 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso"
+          className="flex size-11 md:size-9 shrink-0 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso"
         >
           {(fechar) => {
             const item = (rotulo: string, f: () => void, desligado = false) => (
@@ -293,7 +293,7 @@ export function ArvoreDePastas({ pastas, comites, docs, souAdmin }: { pastas: Pa
       <div className={`${aberta ? "block" : "hidden"} md:sticky md:top-20 md:block`}>
         <DndContext sensors={sensores} onDragEnd={(e) => void aoSoltar(e)}>
           <div ref={refRaiz} className={`flex items-center ${sobreRaiz ? "outline outline-2 -outline-offset-2 outline-marca" : ""} ${pathname === "/org/documentos" ? "bg-superficie font-bold" : ""}`}>
-            <Link href="/org/documentos" className="flex min-h-9 flex-1 items-center gap-2 px-2 text-sm">
+            <Link href="/org/documentos" className="flex min-h-11 md:min-h-9 flex-1 items-center gap-2 px-2 text-sm">
               <TbFolder size={16} aria-hidden="true" />
               Documentos
             </Link>
@@ -302,7 +302,7 @@ export function ArvoreDePastas({ pastas, comites, docs, souAdmin }: { pastas: Pa
               aria-label="Nova pasta na raiz"
               title="Nova pasta"
               onClick={() => setDialogo({ tipo: "nova", pai: null })}
-              className="flex size-9 shrink-0 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso"
+              className="flex size-11 md:size-9 shrink-0 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso"
             >
               <TbFolderPlus size={16} aria-hidden="true" />
             </button>

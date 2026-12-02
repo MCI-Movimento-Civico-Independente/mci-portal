@@ -82,7 +82,7 @@ function medir(e: Editor, base: DOMRect): Medidas {
   return m;
 }
 
-const gatilho = "flex size-7 items-center justify-center border border-texto bg-menu text-texto hover:bg-inverso hover:text-sobre-inverso";
+const gatilho = "flex size-11 md:size-7 items-center justify-center border border-texto bg-menu text-texto hover:bg-inverso hover:text-sobre-inverso";
 
 /** Menu da célula, menu das colunas e os divisores que ajustam a largura. */
 export function ControlesDeBloco({ editor, area }: { editor: Editor; area: RefObject<HTMLDivElement | null> }) {

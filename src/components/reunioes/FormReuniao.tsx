@@ -97,7 +97,7 @@ export function FormReuniao({
               type="button"
               aria-pressed={dados.duracao === d}
               onClick={() => mudar({ duracao: d })}
-              className="rotulo min-h-9 border-2 border-borda-forte px-3 font-bold hover:border-inverso aria-pressed:border-inverso aria-pressed:bg-inverso aria-pressed:text-sobre-inverso"
+              className="rotulo min-h-11 md:min-h-9 border-2 border-borda-forte px-3 font-bold hover:border-inverso aria-pressed:border-inverso aria-pressed:bg-inverso aria-pressed:text-sobre-inverso"
             >
               {d} min
             </button>

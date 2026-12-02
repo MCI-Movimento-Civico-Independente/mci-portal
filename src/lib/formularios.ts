@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { FormularioView } from "./formularios-tipos";
 import { chaveFormulario } from "./campos-personalizados-tipos";
@@ -7,7 +8,8 @@ import { CHAVES_CONFIGURAVEIS } from "./tarefas-campos";
 // Mesmo modelo de acesso das demais áreas: quem chama já conferiu a sessão
 // (e, para editar, que é admin).
 
-export async function listarFormularios(): Promise<FormularioView[]> {
+/** Memoizada por requisição: a página, o layout e as janelas pedem a mesma lista. */
+export const listarFormularios = cache(async (): Promise<FormularioView[]> => {
   const db = createAdminClient();
   const [formularios, campos, comites] = await Promise.all([
     db.from("formularios").select("id, nome, descricao, padrao").order("padrao", { ascending: false }).order("nome"),
@@ -27,7 +29,7 @@ export async function listarFormularios(): Promise<FormularioView[]> {
       .filter((c) => c.formulario_id === f.id)
       .map((c) => c.slug),
   }));
-}
+});
 
 /** Cria um formulário copiando os campos do Padrão geral. */
 export async function criarFormulario(nome: string): Promise<{ id: string } | "nome_em_uso"> {

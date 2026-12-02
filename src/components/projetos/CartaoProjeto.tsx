@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { TbArrowUpRight } from "react-icons/tb";
+import { TbArrowUpRight, TbLock } from "react-icons/tb";
 import type { ProjetoResumo } from "@/lib/organizacao";
 import { fraseDoProgresso } from "@/lib/progresso";
 
 /** Cartão de projeto: nome, comitê, progresso das tarefas. */
-export function CartaoProjeto({ projeto, nomeComite }: { projeto: ProjetoResumo; nomeComite: string }) {
+export function CartaoProjeto({ projeto, nomeComite, restritoA }: { projeto: ProjetoResumo; nomeComite: string; restritoA?: string }) {
   const { id, nome, descricao, status, tarefasAbertas, tarefasTotal, progresso } = projeto;
   const { pct } = progresso;
   const arquivado = status === "arquivado";
@@ -18,7 +18,10 @@ export function CartaoProjeto({ projeto, nomeComite }: { projeto: ProjetoResumo;
     >
       <TbArrowUpRight size={18} aria-hidden="true" className="absolute right-3.5 top-3.5 text-suave group-hover:text-marca-texto" />
       <div className="flex flex-col gap-2 pr-6">
-        <p className="rotulo text-suave">{nomeComite}</p>
+        <p className="rotulo flex items-center gap-1.5 text-suave">
+          {nomeComite}
+          {restritoA && <TbLock size={12} aria-label={`Visível só para o comitê ${restritoA} e admins`} />}
+        </p>
         <h3 className="text-lg font-semibold leading-snug">{nome}</h3>
         {descricao && <p className="line-clamp-2 text-sm text-suave">{descricao}</p>}
       </div>

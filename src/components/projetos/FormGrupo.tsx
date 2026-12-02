@@ -28,13 +28,18 @@ export function PaletaCor({ id, cor, nome }: { id: string; cor: string; nome: st
   const [aberta, setAberta] = useState(false);
   const [pendente, iniciar] = useTransition();
   const raiz = useRef<HTMLDivElement>(null);
+  const gatilho = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!aberta) return;
     const fora = (e: MouseEvent) => {
       if (!raiz.current?.contains(e.target as Node)) setAberta(false);
     };
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setAberta(false);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAberta(false);
+      gatilho.current?.focus();
+    };
     document.addEventListener("mousedown", fora);
     document.addEventListener("keydown", tecla);
     return () => {
@@ -47,13 +52,14 @@ export function PaletaCor({ id, cor, nome }: { id: string; cor: string; nome: st
   return (
     <div ref={raiz} className="relative">
       <button
+        ref={gatilho}
         type="button"
         aria-label={`Cor do grupo ${nome}`}
         aria-haspopup="true"
         aria-expanded={aberta}
         disabled={pendente}
         onClick={() => setAberta((v) => !v)}
-        className="flex h-11 w-6 items-center justify-center hover:bg-sutil"
+        className="relative flex h-11 w-6 items-center justify-center after:absolute after:-inset-x-2.5 after:inset-y-0 after:content-[''] hover:bg-sutil"
       >
         <span aria-hidden="true" className="h-6 w-3 border border-borda-forte" style={{ backgroundColor: atual }} />
       </button>
@@ -74,7 +80,7 @@ export function PaletaCor({ id, cor, nome }: { id: string; cor: string; nome: st
                 setAberta(false);
                 iniciar(() => mudarCorGrupoAction(id, c.valor));
               }}
-              className="size-9 border-2 border-transparent hover:scale-110 aria-pressed:border-texto aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-texto"
+              className="size-11 md:size-9 border-2 border-transparent hover:scale-110 aria-pressed:border-texto aria-pressed:outline aria-pressed:outline-2 aria-pressed:outline-offset-1 aria-pressed:outline-texto"
               style={{ backgroundColor: c.valor }}
             />
           ))}

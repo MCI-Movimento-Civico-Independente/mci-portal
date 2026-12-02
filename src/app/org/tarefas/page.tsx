@@ -15,6 +15,7 @@ import { listarGrupos } from "@/lib/grupos";
 import { comitesBasicos, projetosBasicos } from "@/lib/organizacao";
 import { listarTarefas, membrosOrg, tarefaPorId, type TarefaDb } from "@/lib/tarefas";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 
 export const metadata = { title: "Tarefas · MCi" };
 
@@ -186,12 +187,11 @@ export default async function TarefasPage({
               Em aberto · {emAberto.length}
             </h2>
             {emAberto.length === 0 ? (
-              <p className="mt-3 text-[15px]">
-                Nenhuma tarefa em aberto.{" "}
-                <Link href={novaTarefaHref} className="font-bold text-marca-texto underline">
-                  Criar tarefa
-                </Link>
-              </p>
+              <div className="mt-3">
+                <EstadoVazio titulo="Nenhuma tarefa em aberto." acao={{ href: novaTarefaHref, rotulo: "Criar tarefa" }} compacto>
+                  Tarefas novas e as que passarem para você aparecem aqui.
+                </EstadoVazio>
+              </div>
             ) : (
               <div className="mt-3">
                 <TabelaTarefas tarefas={emAberto} membros={membros} comites={comites} projetos={projetos} hoje={hoje} qs={qs} />

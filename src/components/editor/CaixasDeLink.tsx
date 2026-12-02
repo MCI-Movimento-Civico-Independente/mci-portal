@@ -59,12 +59,12 @@ export function PedirCartao({ editor, aoFechar }: { editor: Editor; aoFechar: ()
               editor.commands.focus();
             }
           }}
-          className="min-h-9 min-w-0 flex-1 border-2 border-borda-forte bg-menu px-2 text-sm focus-visible:border-texto"
+          className="min-h-11 md:min-h-9 min-w-0 flex-1 border-2 border-borda-forte bg-menu px-2 text-sm focus-visible:border-texto"
         />
         <button type="button" onClick={criar} className={botao}>
           Criar cartão
         </button>
-        <button type="button" onClick={aoFechar} className="min-h-9 px-2 text-xs text-suave hover:text-marca-texto">
+        <button type="button" onClick={aoFechar} className="min-h-11 md:min-h-9 px-2 text-xs text-suave hover:text-marca-texto">
           Cancelar
         </button>
         {erro && (

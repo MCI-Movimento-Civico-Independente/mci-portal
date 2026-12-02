@@ -37,7 +37,7 @@ function lerEntrada(bruto: unknown): Entrada | null {
 export async function conferirImportacaoAction(bruto: unknown): Promise<{ previa: Previa } | { erros: string[] }> {
   await exigirOrg();
   const entrada = lerEntrada(bruto);
-  if (!entrada) return { erros: ["Pedido inválido. Recarregue a página."] };
+  if (!entrada) return { erros: ["Não deu para entender o pedido. Atualize a página e tente de novo."] };
   try {
     const r = await conferir(entrada, await catalogos());
     return "erros" in r ? r : { previa: r.previa };
@@ -50,7 +50,7 @@ export async function conferirImportacaoAction(bruto: unknown): Promise<{ previa
 export async function importarAction(id: string, bruto: unknown, avisar: boolean): Promise<{ projetoId: string } | { erros: string[] }> {
   const contaId = await exigirOrg();
   const entrada = lerEntrada(bruto);
-  if (!entrada || typeof id !== "string" || !UUID.test(id)) return { erros: ["Pedido inválido. Recarregue a página."] };
+  if (!entrada || typeof id !== "string" || !UUID.test(id)) return { erros: ["Não deu para entender o pedido. Atualize a página e tente de novo."] };
   try {
     const r = await importar(contaId, id, entrada, avisar === true);
     if ("projetoId" in r) revalidatePath("/org", "layout");

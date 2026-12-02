@@ -7,12 +7,13 @@ import { FormNovoProjeto } from "@/components/projetos/FormNovoProjeto";
 import { SecaoDeProjetos } from "@/components/projetos/SecaoDeProjetos";
 import { Botao } from "@/components/ui/Botao";
 import { comitesComResumo, projetosComResumo } from "@/lib/organizacao";
+import { restritosDe } from "@/lib/projetos/acesso";
 
 export const metadata = { title: "Projetos · MCI" };
 
 export default async function ProjetosPage({ searchParams }: { searchParams: Promise<{ comite?: string }> }) {
   const { comite: comiteParam } = await searchParams;
-  const [comites, todos] = await Promise.all([comitesComResumo(), projetosComResumo()]);
+  const [comites, todos, restritos] = await Promise.all([comitesComResumo(), projetosComResumo(), restritosDe()]);
   const selecionado = comites.find((c) => c.slug === comiteParam);
   const nomeDo = new Map(comites.map((c) => [c.slug, c.nome]));
 
@@ -87,7 +88,11 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {projetos.map((p) => (
               <li key={p.id}>
-                <CartaoProjeto projeto={p} nomeComite={nomeDo.get(p.comite_slug) ?? p.comite_slug} />
+                <CartaoProjeto
+                  projeto={p}
+                  nomeComite={nomeDo.get(p.comite_slug) ?? p.comite_slug}
+                  restritoA={restritos.has(p.id) ? (nomeDo.get(restritos.get(p.id)!) ?? restritos.get(p.id)) : undefined}
+                />
               </li>
             ))}
           </ul>

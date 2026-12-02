@@ -1,4 +1,5 @@
 import "server-only";
+import { ocultosDaSessao, soVisiveis } from "@/lib/projetos/acesso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { StatusTarefa } from "@/lib/tarefas-campos";
 import type { Dependencia } from "./tipos";
@@ -60,11 +61,14 @@ export async function ligacoesEntre(ids: string[]): Promise<Ligacao[]> {
 export async function listarDependencias(tarefaId: string): Promise<Dependencia[]> {
   const { data, error } = await createAdminClient()
     .from("tarefa_dependencias")
-    .select("tarefa:tarefas!depende_de_id(id, numero, titulo, status)")
+    .select("tarefa:tarefas!depende_de_id(id, numero, titulo, status, projeto_id, pai_id)")
     .eq("tarefa_id", tarefaId);
   if (error) throw error;
-  return (data as unknown as { tarefa: { id: string; numero: number; titulo: string; status: StatusTarefa } }[])
-    .map((d) => ({ ...d.tarefa, numero: Number(d.tarefa.numero) }))
+  type Linha = { id: string; numero: number; titulo: string; status: StatusTarefa; projeto_id: string | null; pai_id: string | null };
+  // Dependência em tarefa de projeto restrito a outro comitê: não aparece (nem o título).
+  const visiveis = await soVisiveis((data as unknown as { tarefa: Linha }[]).map((d) => d.tarefa), await ocultosDaSessao());
+  return visiveis
+    .map(({ id, numero, titulo, status }) => ({ id, titulo, status, numero: Number(numero) }))
     .sort((a, b) => a.numero - b.numero);
 }
 

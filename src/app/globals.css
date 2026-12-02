@@ -24,7 +24,7 @@
   --superficie: #f6eeeb; /* creme claro: cards */
   --sutil: #e4d3ce; /* hover e áreas discretas */
   --borda: #cdbdb8;
-  --borda-forte: #8f807b; /* contorno de campos (3:1 contra a superfície) */
+  --borda-forte: #8a7b77; /* contorno de campos (3:1 contra o fundo e a superfície) */
   --menu: #ffffff; /* menus suspensos */
 
   --texto: #000001;
@@ -37,7 +37,7 @@
 
   --marca: #d54a24; /* laranja: áreas grandes */
   --sobre-marca: #000001;
-  --marca-texto: #a8361a; /* laranja para texto pequeno e links */
+  --marca-texto: #a43317; /* laranja para texto pequeno e links */
   --marca-suave: #f0c9bb;
 
   --ouro: #cfbe48; /* amarelo: ativo, nível, XP */
@@ -52,7 +52,7 @@
   --absurdo: #c9300a;
   --sobre-absurdo: #ffffff;
 
-  --roxo: #8a63c9; /* coordenação */
+  --roxo: #8660c6; /* coordenação */
   --sobre-roxo: #ffffff;
 
   --azul: #1f6690; /* reuniões */
@@ -120,7 +120,7 @@
   --absurdo: #c9300a;
   --sobre-absurdo: #ffffff;
 
-  --roxo: #8a63c9;
+  --roxo: #8660c6;
   --sobre-roxo: #ffffff;
 
   --azul: #2678a8;
@@ -787,7 +787,7 @@ summary::-webkit-details-marker {
     --superficie: #f6eeeb; /* creme claro: cards */
     --sutil: #e4d3ce; /* hover e áreas discretas */
     --borda: #cdbdb8;
-    --borda-forte: #8f807b; /* contorno de campos (3:1 contra a superfície) */
+    --borda-forte: #8a7b77;
     --menu: #ffffff; /* menus suspensos */
     --texto: #000001;
     --suave: #5e5452;
@@ -797,7 +797,7 @@ summary::-webkit-details-marker {
     --sobre-bloco: #ecddd9;
     --marca: #d54a24; /* laranja: áreas grandes */
     --sobre-marca: #000001;
-    --marca-texto: #a8361a; /* laranja para texto pequeno e links */
+    --marca-texto: #a43317; /* laranja para texto pequeno e links */
     --marca-suave: #f0c9bb;
     --ouro: #cfbe48; /* amarelo: ativo, nível, XP */
     --sobre-ouro: #000001;
@@ -808,7 +808,7 @@ summary::-webkit-details-marker {
     --verde-texto: #1b5f2d;
     --absurdo: #c9300a;
     --sobre-absurdo: #ffffff;
-    --roxo: #8a63c9; /* coordenação */
+    --roxo: #8660c6; /* coordenação */
     --sobre-roxo: #ffffff;
     --azul: #1f6690; /* reuniões */
     --sobre-azul: #ffffff;

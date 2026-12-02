@@ -10,7 +10,7 @@ export async function salvarPreferenciaAction(tipo: string, portal: boolean, tel
   const sessao = await getSessao();
   if (!sessao) redirect("/login?next=/org/notificacoes");
   if (!sessao.podeOrg) redirect("/comunidade");
-  if (!ehTipo(tipo) || typeof portal !== "boolean" || typeof telegram !== "boolean") return { erro: "Pedido inválido." };
+  if (!ehTipo(tipo) || typeof portal !== "boolean" || typeof telegram !== "boolean") return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   try {
     await salvarPreferencia(sessao.conta.id, tipo, { portal, telegram });
     return {};

@@ -71,7 +71,7 @@ export function Sininho({ className }: { className: string }) {
       >
         <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-texto bg-menu px-3 py-2">
           <h2 className="font-titulo text-lg font-extrabold">Notificações</h2>
-          <button type="button" disabled={!naoLidas} onClick={() => void marcarComoLidas("todas")} className="min-h-9 text-xs font-bold text-marca-texto hover:underline disabled:text-suave disabled:no-underline">
+          <button type="button" disabled={!naoLidas} onClick={() => void marcarComoLidas("todas")} className="min-h-11 md:min-h-9 text-xs font-bold text-marca-texto hover:underline disabled:text-suave disabled:no-underline">
             Marcar todas como lidas
           </button>
         </div>

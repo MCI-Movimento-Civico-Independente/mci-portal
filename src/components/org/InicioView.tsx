@@ -10,6 +10,7 @@ import type { Proximo, Saudacao } from "@/lib/inicio";
 import type { ComiteResumo } from "@/lib/organizacao";
 import type { TarefaDb } from "@/lib/tarefas";
 import { CartaoComite } from "./CartaoComite";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 
 type Props = {
   primeiroNome: string;
@@ -114,12 +115,11 @@ export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudac
             </Link>
           </div>
           {tarefas.length === 0 ? (
-            <p className="mt-3 border-t-2 border-borda pt-4 text-[15px] text-suave">
-              Nenhuma tarefa em aberto agora.{" "}
-              <Link href="/org/tarefas?nova=1" className="font-bold text-marca-texto underline">
-                Criar tarefa
-              </Link>
-            </p>
+            <div className="mt-3 border-t-2 border-borda pt-4">
+              <EstadoVazio titulo="Nada em aberto para você." acao={{ href: "/org/tarefas?nova=1", rotulo: "Criar tarefa" }} compacto>
+                Quando alguém passar uma tarefa para você, ela aparece aqui.
+              </EstadoVazio>
+            </div>
           ) : (
             <ul className="mt-1 border-t-2 border-borda">
               {tarefas.map((t) => {

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSessao } from "@/lib/auth/sessao";
+import { definirRestricao, erroAoRestringir } from "@/lib/projetos/acesso";
 import { atualizarGrupo, criarGrupoPadrao, excluirGrupo, moverGrupo } from "@/lib/grupos";
 import { corHexValida } from "@/lib/grupos-tipos";
 import { comitesBasicos, criarProjeto, mudarStatusProjeto } from "@/lib/organizacao";
@@ -25,20 +26,41 @@ export async function criarProjetoAction(anterior: EstadoProjeto, form: FormData
   const comite = texto(form.get("comite"));
   const nome = texto(form.get("nome"));
   const descricao = texto(form.get("descricao"));
+  // "Quem pode ver": vazio é a organização inteira; senão, o comitê.
+  const visivel = texto(form.get("visivel"));
 
   if (!(await comitesBasicos()).some((c) => c.slug === comite)) return { erro: "Escolha o comitê do projeto." };
   if (!nome) return { erro: "Dê um nome ao projeto." };
   if (nome.length > 120) return { erro: "O nome pode ter no máximo 120 caracteres." };
   if (descricao.length > 1000) return { erro: "A descrição pode ter no máximo 1000 caracteres." };
 
+  if (visivel) {
+    const erro = await erroAoRestringir(visivel, { contaId: sessao.conta.id, souAdmin: sessao.souAdmin }).catch(() => "Algo deu errado. Tente de novo em alguns minutos.");
+    if (erro) return { erro };
+  }
+
   try {
-    await criarProjeto(sessao.conta.id, { comite_slug: comite, nome, descricao: descricao || null });
+    await criarProjeto(sessao.conta.id, { comite_slug: comite, nome, descricao: descricao || null, restrito_ao_comite: visivel || null });
   } catch (erro) {
     console.error("Falha ao criar projeto:", erro);
     return { erro: "Algo deu errado. Tente de novo em alguns minutos." };
   }
   revalidatePath("/org", "layout");
   return { ok: true, n: (anterior.n ?? 0) + 1 };
+}
+
+/** "Quem pode ver": nulo é a organização inteira; um comitê restringe a ele e aos admins. */
+export async function definirRestricaoAction(projetoId: string, comite: string | null): Promise<{ erro?: string }> {
+  const sessao = await exigirOrg();
+  if (!UUID.test(projetoId) || (comite !== null && (typeof comite !== "string" || comite.length > 60))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
+  try {
+    const r = await definirRestricao(projetoId, comite, { contaId: sessao.conta.id, souAdmin: sessao.souAdmin });
+    if (!r.erro) revalidatePath("/org", "layout");
+    return r;
+  } catch (erro) {
+    console.error("Falha ao mudar quem pode ver o projeto:", erro);
+    return { erro: "Algo deu errado. Tente de novo em alguns minutos." };
+  }
 }
 
 export async function arquivarProjetoAction(id: string, arquivar: boolean): Promise<void> {
@@ -80,7 +102,7 @@ export async function mudarCorGrupoAction(id: string, cor: string): Promise<void
 export async function atualizarGrupoAction(id: string, _anterior: EstadoProjeto, form: FormData): Promise<EstadoProjeto> {
   await exigirOrg();
   const nome = texto(form.get("nome"));
-  if (!UUID.test(id)) return { erro: "Pedido inválido." };
+  if (!UUID.test(id)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if (!nome) return { erro: "O nome não pode ficar vazio." };
   if (nome.length > 60) return { erro: "O nome pode ter no máximo 60 caracteres." };
 

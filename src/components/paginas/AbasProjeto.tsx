@@ -131,7 +131,7 @@ function ItemAba({
         <MenuSuspenso
           rotulo={`Opções da aba ${titulo}`}
           botao={<TbDots size={15} aria-hidden="true" />}
-          className={`flex size-8 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso ${
+          className={`flex size-11 md:size-8 items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso ${
             ativa ? "" : "md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
           }`}
         >

@@ -25,7 +25,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   if ("resposta" in c) return c.resposta;
   const { id } = await params;
   if (!UUID.test(id)) return erroApi("Documento não encontrado.", 404);
-  if (!req.headers.get("content-type")?.startsWith("application/json")) return erroApi("Pedido inválido.", 415);
+  if (!req.headers.get("content-type")?.startsWith("application/json")) return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 415);
 
   const texto = await req.text();
   if (Buffer.byteLength(texto) > PAGINA.conteudoMaxBytes + 1024) {
@@ -35,10 +35,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   try {
     corpo = JSON.parse(texto);
   } catch {
-    return erroApi("Pedido inválido.", 400);
+    return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   }
   const versao = corpo?.versao;
-  if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 1) return erroApi("Pedido inválido.", 400);
+  if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 1) return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   const v = validarPagina(corpo.conteudo);
   if ("erro" in v) return erroApi(v.erro, v.grande ? 413 : 400);
 

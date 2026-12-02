@@ -8,7 +8,7 @@ import { campo } from "@/components/tarefas/estilos";
 import { Avatar } from "@/components/ui/Avatar";
 import type { Membro, PapelNoComite, Situacao } from "@/lib/comites/membros";
 
-const botaoPequeno = "rotulo min-h-9 border-2 border-borda-forte px-2.5 text-[11px] font-bold hover:border-inverso disabled:opacity-50";
+const botaoPequeno = "rotulo min-h-11 md:min-h-9 border-2 border-borda-forte px-2.5 text-[11px] font-bold hover:border-inverso disabled:opacity-50";
 
 /** Um comitê: a lista de membros e, para quem coordena ou é admin, adicionar e remover. */
 export function ComiteMembros({

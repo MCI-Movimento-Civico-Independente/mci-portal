@@ -54,7 +54,7 @@ function Aviso({ texto, aoTirar, carregando = false }: { texto: string; aoTirar?
     <div className={`flex flex-wrap items-center gap-3 border border-dashed border-borda-forte bg-menu p-3 text-sm ${carregando ? "animate-pulse" : ""}`}>
       <span className="min-w-0 flex-1 font-bold text-suave">{texto}</span>
       {aoTirar && (
-        <button type="button" onClick={aoTirar} className="rotulo inline-flex min-h-9 items-center gap-1 px-2 text-[11px] hover:text-marca-texto">
+        <button type="button" onClick={aoTirar} className="rotulo inline-flex min-h-11 md:min-h-9 items-center gap-1 px-2 text-[11px] hover:text-marca-texto">
           <TbTrash size={14} aria-hidden="true" />
           Tirar o bloco
         </button>
@@ -178,7 +178,7 @@ function TarefaBlocoView(props: NodeViewProps) {
         ) : s.tipo === "removido" ? (
           <Aviso texto="Tarefa removida" aoTirar={props.deleteNode} />
         ) : (
-          <Aviso texto="Tarefa de outro projeto sem acesso" />
+          <Aviso texto="Tarefa de projeto restrito" />
         )}
       </NodeViewWrapper>
     );
@@ -236,7 +236,7 @@ function TarefaBlocoView(props: NodeViewProps) {
               {t.grupo.nome}
             </span>
           )}
-          <Link href={href} aria-label={`Abrir ${codigo(t.numero)} no quadro`} title="Abrir no quadro" className="sem-estilo flex size-9 shrink-0 items-center justify-center border border-borda hover:border-texto">
+          <Link href={href} aria-label={`Abrir ${codigo(t.numero)} no quadro`} title="Abrir no quadro" className="sem-estilo flex size-11 md:size-9 shrink-0 items-center justify-center border border-borda hover:border-texto">
             <TbArrowUpRight size={16} aria-hidden="true" />
           </Link>
         </div>
@@ -275,7 +275,7 @@ function TarefaMencaoView(props: NodeViewProps) {
     return (
       <NodeViewWrapper as="span" data-bid={props.node.attrs.bid} contentEditable={false}>
         <span className="border border-dashed border-borda-forte px-1.5 text-[0.9em] text-suave">
-          {s.tipo === "carregando" ? "tarefa…" : s.tipo === "removido" ? "Tarefa removida" : "Tarefa sem acesso"}
+          {s.tipo === "carregando" ? "tarefa…" : s.tipo === "removido" ? "Tarefa removida" : "Tarefa de projeto restrito"}
         </span>
       </NodeViewWrapper>
     );
@@ -341,7 +341,7 @@ function GrupoBlocoView(props: NodeViewProps) {
         ) : s.tipo === "removido" ? (
           <Aviso texto="Grupo removido" aoTirar={props.deleteNode} />
         ) : (
-          <Aviso texto="Grupo de outro projeto sem acesso" />
+          <Aviso texto="Grupo de projeto restrito" />
         )}
       </NodeViewWrapper>
     );
@@ -356,7 +356,7 @@ function GrupoBlocoView(props: NodeViewProps) {
           <span aria-hidden="true" className="size-3.5 shrink-0" style={{ background: g.cor }} />
           <span className="rotulo text-[10px] text-suave">Grupo</span>
           <span className="min-w-0 flex-1 truncate font-titulo text-lg font-extrabold">{g.nome}</span>
-          <Link href={linkDoGrupo(g)} className="sem-estilo inline-flex min-h-9 items-center gap-1 text-xs font-bold hover:underline">
+          <Link href={linkDoGrupo(g)} className="sem-estilo inline-flex min-h-11 md:min-h-9 items-center gap-1 text-xs font-bold hover:underline">
             Ver no quadro
             <TbArrowUpRight size={14} aria-hidden="true" />
           </Link>
@@ -404,7 +404,7 @@ function GrupoMencaoView(props: NodeViewProps) {
         </Link>
       ) : (
         <span className="border border-dashed border-borda-forte px-1.5 text-[0.9em] text-suave">
-          {s.tipo === "carregando" ? "grupo…" : s.tipo === "removido" ? "Grupo removido" : "Grupo sem acesso"}
+          {s.tipo === "carregando" ? "grupo…" : s.tipo === "removido" ? "Grupo removido" : "Grupo de projeto restrito"}
         </span>
       )}
     </NodeViewWrapper>

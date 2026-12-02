@@ -1,11 +1,15 @@
 import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { BuscaGlobal } from "@/components/busca/BuscaGlobal";
+import { BoasVindas } from "@/components/org/BoasVindas";
 import { AvisosXp } from "@/components/org/AvisosXp";
 import { ConfirmacaoGlobal } from "@/components/org/ConfirmacaoGlobal";
 import { BarraLateral } from "@/components/org/BarraLateral";
 import { BarraSuperior } from "@/components/org/BarraSuperior";
 import { NavegacaoInferior } from "@/components/org/NavegacaoInferior";
+import { provedoresDaConta } from "@/lib/auth/contas";
 import { getSessao } from "@/lib/auth/sessao";
+import { jaViuBoasVindas } from "@/lib/boas-vindas";
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   // A sessão depende de cookies, então a casca inteira espera dentro do Suspense.
@@ -22,6 +26,10 @@ async function CascaOrg({ children }: { children: ReactNode }) {
   if (!sessao) redirect("/login?next=/org");
   if (!sessao.podeOrg) redirect("/comunidade");
 
+  // Primeiro acesso: três passos de apresentação (uma vez por conta).
+  const primeiroAcesso = !(await jaViuBoasVindas(sessao.conta.id));
+  const temTelegram = primeiroAcesso && (await provedoresDaConta(sessao.conta.id).catch(() => [] as string[])).includes("telegram");
+
   return (
     <div className="flex min-h-dvh">
       <BarraLateral souAdmin={sessao.souAdmin} />
@@ -33,6 +41,8 @@ async function CascaOrg({ children }: { children: ReactNode }) {
         </main>
       </div>
       <NavegacaoInferior />
+      {primeiroAcesso && <BoasVindas temTelegram={temTelegram} />}
+      <BuscaGlobal />
       <AvisosXp />
       <ConfirmacaoGlobal />
     </div>

@@ -10,6 +10,7 @@ import { aplicarTrocas } from "@/lib/paginas/trocas";
 import { partesEmBrasilia } from "@/lib/reunioes/tipos";
 import { reuniaoPorId } from "@/lib/reunioes/servidor";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ocultosDe } from "@/lib/projetos/acesso";
 import { citacoesValidas, DO_DOCUMENTO, rotulosDe, sincronizarReferencias } from "@/lib/vinculos/servidor";
 import { acessoDe, quemVe, todasAsPastas, type Acesso, type QuemDoc } from "./acesso";
 import { renovarBids } from "@/lib/editor/bid";
@@ -30,7 +31,8 @@ import {
 // Quem chama já conferiu a sessão e o papel de organização. Aqui a regra é a das pastas
 // restritas a comitê: quem não vê a pasta também não vê o que há dentro.
 
-const doQuem = (q: QuemDoc) => ({ contaId: q.contaId, podeOrg: true });
+/** O "quem" das citações de tarefas e grupos (que respeita os projetos restritos). */
+const doQuem = async (q: QuemDoc) => ({ contaId: q.contaId, podeOrg: true, ocultos: await ocultosDe(q.contaId, q.souAdmin) });
 const COLUNAS_DOC = "id, pasta_id, titulo, atualizado_em, modelo, reuniao_id";
 const inicioDaLixeira = () => new Date(Date.now() - PAGINA.diasNaLixeira * 86_400_000).toISOString();
 const nomeDe = (a: { nome: string | null } | null) => a?.nome?.trim() || "Membro";
@@ -339,7 +341,7 @@ async function inserirDocumento(
   quem: QuemDoc,
   reuniaoId: string | null = null,
 ): Promise<{ id: string } | { erro: string; codigo?: string }> {
-  const rotulo = await rotulosDe(doc, doQuem(quem));
+  const rotulo = await rotulosDe(doc, await doQuem(quem));
   const { data, error } = await createAdminClient()
     .from("documentos")
     .insert({
@@ -442,7 +444,7 @@ export async function salvarDocumento(
   };
   if (antes.versao !== versao) return conflito();
 
-  const q = doQuem(quem);
+  const q = await doQuem(quem);
   if (!(await citacoesValidas(doc, antes.conteudo as Documento | null, q))) return { tipo: "citacao_invalida" };
 
   const trocas = await trazerAnexos({ projetoId: null, documentoId: id }, anexos, q);
@@ -494,7 +496,7 @@ export async function duplicarDocumento(id: string, quem: QuemDoc): Promise<{ id
   if (nova.error) throw nova.error;
   const novoId = nova.data.id as string;
   try {
-    await sincronizarReferencias(novoId, conteudo, await rotulosDe(conteudo, doQuem(quem)), DO_DOCUMENTO);
+    await sincronizarReferencias(novoId, conteudo, await rotulosDe(conteudo, await doQuem(quem)), DO_DOCUMENTO);
   } catch (e) {
     console.error("Falha ao atualizar as citações da cópia:", e);
   }
@@ -663,8 +665,11 @@ export type { Pasta };
 
 /** Arquivo de documento em pasta restrita: só quem vê a pasta lê. Arquivos de projeto passam direto. */
 export async function podeLerArquivo(arquivoId: string, quem: QuemDoc): Promise<boolean> {
-  const { data, error } = await createAdminClient().from("projeto_arquivos").select("documento_id").eq("id", arquivoId).maybeSingle();
+  const { data, error } = await createAdminClient().from("projeto_arquivos").select("documento_id, projeto_id").eq("id", arquivoId).maybeSingle();
   if (error) throw error;
+  // Arquivo de projeto restrito a outro comitê: só quem vê o projeto lê.
+  const projetoId = data?.projeto_id as string | null | undefined;
+  if (projetoId && (await ocultosDe(quem.contaId, quem.souAdmin)).has(projetoId)) return false;
   const docId = data?.documento_id as string | null | undefined;
   if (!docId) return true;
   const l = await linhaDoDocumento(docId);

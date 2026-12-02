@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { quemDaSessao } from "@/lib/projetos/acesso";
 import { getSessao } from "@/lib/auth/sessao";
 import { PAGINA } from "@/lib/limites";
 import { validarPagina } from "@/lib/paginas/documento";
@@ -35,7 +36,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ abaId: s
   const c = await conferir(params);
   if ("resposta" in c) return c.resposta;
   // Exigir JSON impede que um formulário de outro site grave com o cookie da pessoa.
-  if (!req.headers.get("content-type")?.startsWith("application/json")) return erro("Pedido inválido.", 415);
+  if (!req.headers.get("content-type")?.startsWith("application/json")) return erro("Não deu para entender o pedido. Atualize a página e tente de novo.", 415);
 
   const texto = await req.text();
   // Folga para o envelope; o limite exato do conteúdo é conferido na validação.
@@ -46,15 +47,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ abaId: s
   try {
     corpo = JSON.parse(texto);
   } catch {
-    return erro("Pedido inválido.", 400);
+    return erro("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   }
   const versao = corpo?.versao;
-  if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 1) return erro("Pedido inválido.", 400);
+  if (typeof versao !== "number" || !Number.isInteger(versao) || versao < 1) return erro("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   const v = validarPagina(corpo.conteudo);
   if ("erro" in v) return erro(v.erro, v.grande ? 413 : 400);
 
   try {
-    const quem = { contaId: c.sessao.conta.id, podeOrg: c.sessao.podeOrg };
+    const quem = await quemDaSessao(c.sessao);
     const r = await salvarPagina(c.abaId, versao, v.doc, v.anexos, quem);
     if (r.tipo === "nao_achou") return erro("Esta página foi excluída.", 404);
     if (r.tipo === "citacao_invalida") {

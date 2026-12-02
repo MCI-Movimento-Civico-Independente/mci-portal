@@ -10,7 +10,7 @@ import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
 import { comitesBasicos, projetosBasicos } from "@/lib/organizacao";
 import { listarReunioes } from "@/lib/reunioes/servidor";
-import { listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
+import { contarSemData, listarTarefas, membrosOrg, tarefaPorId } from "@/lib/tarefas";
 
 export const metadata = { title: "Calendário · MCi" };
 
@@ -44,8 +44,10 @@ export default async function CalendarioPage({
   const projeto = projetos.find((p) => p.id === projetoParam)?.id;
   const minhas = quem === "minhas";
 
-  const [tarefas, aberta, debates, reunioes] = await Promise.all([
-    listarTarefas({ comite, projetoId: projeto }),
+  const [tarefas, semData, aberta, debates, reunioes] = await Promise.all([
+    // Só as tarefas com data no período: o calendário não precisa (nem deve levar ao navegador) o quadro inteiro.
+    listarTarefas({ comite, projetoId: projeto, janela: { de, ate } }),
+    contarSemData({ comite, projetoId: projeto, executorId: minhas ? sessao.conta.id : undefined }),
     tarefaId && UUID.test(tarefaId) ? tarefaPorId(tarefaId) : Promise.resolve(null),
     // Os debates não são de um comitê nem de um projeto: saem de cena com esses filtros.
     comite || projeto ? Promise.resolve([]) : listarDebates(de, ate),
@@ -53,7 +55,7 @@ export default async function CalendarioPage({
     projeto ? Promise.resolve([]) : listarReunioes(de, ate, sessao.conta.id, { comite, soMinhas: minhas }),
   ]);
   if (tarefaId && !aberta) notFound();
-  const { itens, semData } = itensDeTarefas(tarefas, { de, ate, hoje, executor: minhas ? sessao.conta.id : undefined });
+  const { itens } = itensDeTarefas(tarefas, { de, ate, hoje, executor: minhas ? sessao.conta.id : undefined });
 
   // Dia escolhido: o do endereço, hoje (no mês atual) ou o primeiro do mês.
   const diaInicial =

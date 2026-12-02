@@ -8,7 +8,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const c = await sessaoDaApi();
   if ("resposta" in c) return c.resposta;
   const { id, arquivoId } = await params;
-  if (!(await lerJson(req)) || !UUID.test(id) || !UUID.test(arquivoId)) return erroApi("Pedido inválido.", 400);
+  if (!(await lerJson(req)) || !UUID.test(id) || !UUID.test(arquivoId)) return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   try {
     const doc = await carregarDocumento(id, { contaId: c.sessao.conta.id, souAdmin: c.sessao.souAdmin });
     if (!doc) return erroApi("Documento não encontrado.", 404);

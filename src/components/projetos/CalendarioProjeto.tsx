@@ -164,7 +164,7 @@ export function CalendarioProjeto({ tarefas, membros, hoje, caminho }: { tarefas
         {!erro && !movida && !celular && <p className="text-suave">Arraste uma barra para outro dia para mudar a entrega; o início anda junto.</p>}
       </div>
 
-      <ListaDoDia dia={dia} itens={itens} membros={membros} linkDaTarefa={linkDaTarefa} />
+      <ListaDoDia dia={dia} hoje={hoje} itens={itens} membros={membros} linkDaTarefa={linkDaTarefa} />
 
       {semData > 0 && (
         <p className="text-sm text-suave">

@@ -39,13 +39,13 @@ export async function salvarReuniaoAction(id: string | null, bruto: unknown): Pr
 
 export async function cancelarReuniaoAction(id: string, motivo: string): Promise<{ erro?: string }> {
   const quem = await exigirOrg();
-  if (!UUID.test(id) || typeof motivo !== "string") return { erro: "Pedido inválido." };
+  if (!UUID.test(id) || typeof motivo !== "string") return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if (motivo.trim().length > LIMITE_REUNIAO.motivo) return { erro: `O motivo pode ter no máximo ${LIMITE_REUNIAO.motivo} caracteres.` };
   return executar(() => cancelarReuniao(quem, id, motivo.trim()));
 }
 
 export async function responderReuniaoAction(id: string, resposta: string): Promise<{ erro?: string }> {
   const quem = await exigirOrg();
-  if (!UUID.test(id) || (resposta !== "vou" && resposta !== "nao_vou")) return { erro: "Pedido inválido." };
+  if (!UUID.test(id) || (resposta !== "vou" && resposta !== "nao_vou")) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   return executar(() => responderReuniao(quem.contaId, id, resposta));
 }

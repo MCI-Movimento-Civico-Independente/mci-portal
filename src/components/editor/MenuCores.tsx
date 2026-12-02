@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import { CORES, type Cor, type MarcaDeCor } from "@/lib/paginas/cores";
 
 const quadro =
-  "flex size-10 items-center justify-center border border-borda hover:border-texto aria-pressed:border-2 aria-pressed:border-texto";
+  "flex size-11 md:size-10 items-center justify-center border border-borda hover:border-texto aria-pressed:border-2 aria-pressed:border-texto";
 
 /** Paleta do menu de seleção: cor do texto e cor do fundo do trecho marcado. */
 export function MenuCores({
@@ -42,7 +42,7 @@ export function MenuCores({
             <span
               aria-hidden="true"
               {...(marca === "corDoTexto" ? { "data-tinta": c.valor ?? undefined } : { "data-grifo": c.valor ?? undefined })}
-              className={`flex size-7 items-center justify-center font-titulo text-base font-extrabold ${
+              className={`flex size-11 md:size-7 items-center justify-center font-titulo text-base font-extrabold ${
                 marca === "corDoFundo" && !c.valor ? "border border-dashed border-borda-forte" : ""
               }`}
             >

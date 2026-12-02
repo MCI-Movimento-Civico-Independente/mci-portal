@@ -30,7 +30,7 @@ export function usePosicaoNoCursor(onde: () => DOMRect | null) {
   return caixa;
 }
 
-const linha = "flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm";
+const linha = "flex min-h-11 md:min-h-9 w-full items-center gap-3 px-3 text-left text-sm";
 
 type Props = { editor: Editor; canal: CanalDeComandos; acoes: AcoesDaTela };
 

@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { ocultosDaSessao, soVisiveis } from "@/lib/projetos/acesso";
 import type { Prioridade, StatusTarefa } from "./tarefas-campos";
 import { aoAtribuir, aoConcluir } from "./notificacoes/eventos";
 import { bloqueiosAbertos } from "./vinculos/dependencias";
@@ -94,6 +96,15 @@ async function comBloqueios(tarefas: TarefaDb[]): Promise<TarefaDb[]> {
   return tarefas;
 }
 
+/** Todas as subtarefas das tarefas dadas, buscando os grupos de ids ao mesmo tempo. */
+async function subtarefasDe(paiIds: string[]): Promise<Linha[]> {
+  const admin = createAdminClient();
+  const partes = await Promise.all(
+    emPartes(paiIds).map((pais) => todasAsLinhas<Linha>((de, ate) => admin.from("tarefas").select(COLUNAS).in("pai_id", pais).order("id").range(de, ate))),
+  );
+  return partes.flat();
+}
+
 /**
  * Tarefas de primeiro nível, cada uma com as subtarefas aninhadas.
  * Com `executorId`: as tarefas desse executor e também as tarefas-pai de
@@ -103,13 +114,26 @@ export type FiltroTarefas = {
   executorId?: string;
   comite?: string;
   projetoId?: string;
+  /** Projetos a esconder; sem isto, os da pessoa logada. */
+  ocultos?: ReadonlySet<string>;
+  /**
+   * Só as tarefas com alguma data dentro do período (calendário). Cada uma vem com todas as
+   * subtarefas da tarefa original. Vale para a lista geral, sem executor nem projeto.
+   */
+  janela?: { de: string; ate: string };
 };
 
 export async function listarTarefas(filtro: FiltroTarefas = {}): Promise<TarefaDb[]> {
   const admin = createAdminClient();
+  // Projetos restritos a comitês de que a pessoa não faz parte ficam de fora (as subtarefas
+  // vêm penduradas na tarefa original, então saem junto).
+  const ocultos = filtro.ocultos ?? (await ocultosDaSessao());
+  if (filtro.projetoId && ocultos.has(filtro.projetoId)) return [];
   // Subtarefas herdam o comitê e o projeto da tarefa original, então o filtro vale para ela.
   const passa = (t: Linha) =>
-    (!filtro.comite || t.comite_slug === filtro.comite) && (!filtro.projetoId || t.projeto_id === filtro.projetoId);
+    (!filtro.comite || t.comite_slug === filtro.comite) &&
+    (!filtro.projetoId || t.projeto_id === filtro.projetoId) &&
+    !(t.projeto_id && ocultos.has(t.projeto_id));
 
   // Com projeto, a busca é só nele e traz tudo, sem o limite da lista geral.
   if (!filtro.executorId && filtro.projetoId) {
@@ -117,11 +141,34 @@ export async function listarTarefas(filtro: FiltroTarefas = {}): Promise<TarefaD
       admin.from("tarefas").select(COLUNAS).eq("projeto_id", filtro.projetoId!).is("pai_id", null).order("id").range(de, ate),
     );
     const visiveis = topo.filter(passa);
-    const subs: Linha[] = [];
-    for (const pais of emPartes(visiveis.map((t) => t.id))) {
-      subs.push(...(await todasAsLinhas<Linha>((de, ate) => admin.from("tarefas").select(COLUNAS).in("pai_id", pais).order("id").range(de, ate))));
-    }
-    return comBloqueios(montar(visiveis, subs));
+    return comBloqueios(montar(visiveis, await subtarefasDe(visiveis.map((t) => t.id))));
+  }
+
+  if (!filtro.executorId && filtro.janela) {
+    const { de, ate } = filtro.janela;
+    // Uma tarefa entra se alguma das datas cai no período ou se o período está dentro dela.
+    const naJanela = [
+      `and(prazo.gte.${de},prazo.lte.${ate})`,
+      `and(data_inicio.gte.${de},data_inicio.lte.${ate})`,
+      `and(data_inicio.lte.${de},prazo.gte.${ate})`,
+      `and(prazo.lte.${de},data_inicio.gte.${ate})`,
+    ].join(",");
+    const achadas = await todasAsLinhas<Linha>((a, b) => admin.from("tarefas").select(COLUNAS).or(naJanela).order("id").range(a, b));
+    const topo = achadas.filter((t) => !t.pai_id);
+    const jaTem = new Set(topo.map((t) => t.id));
+    // As subtarefas achadas trazem a tarefa original, que pode não ter data nenhuma.
+    const faltam = [...new Set(achadas.map((t) => t.pai_id).filter((i): i is string => !!i))].filter((i) => !jaTem.has(i));
+    const pais = (
+      await Promise.all(
+        emPartes(faltam).map(async (ids) => {
+          const { data, error } = await admin.from("tarefas").select(COLUNAS).in("id", ids);
+          if (error) throw error;
+          return comoLinhas(data);
+        }),
+      )
+    ).flat();
+    const visiveis = [...topo, ...pais].filter(passa);
+    return comBloqueios(montar(visiveis, await subtarefasDe(visiveis.map((t) => t.id))));
   }
 
   if (!filtro.executorId) {
@@ -164,6 +211,37 @@ export async function listarTarefas(filtro: FiltroTarefas = {}): Promise<TarefaD
   return comBloqueios(montar(visiveis, comoLinhas(subs)));
 }
 
+/**
+ * Quantas tarefas e subtarefas em aberto não têm data nenhuma (o aviso do calendário). Lê só as
+ * poucas colunas necessárias, e só das tarefas sem data. As subtarefas valem pela tarefa original.
+ */
+export async function contarSemData(filtro: { comite?: string; projetoId?: string; executorId?: string } = {}): Promise<number> {
+  const admin = createAdminClient();
+  const ocultos = await ocultosDaSessao();
+  if (filtro.projetoId && ocultos.has(filtro.projetoId)) return 0;
+  type Leve = { id: string; pai_id: string | null; comite_slug: string | null; projeto_id: string | null; responsavel_id: string | null; executores_extra: string[] | null };
+  const COLS = "id, pai_id, comite_slug, projeto_id, responsavel_id, executores_extra";
+  const sem = await todasAsLinhas<Leve>((de, ate) =>
+    admin.from("tarefas").select(COLS).is("prazo", null).is("data_inicio", null).neq("status", "concluida").order("id").range(de, ate),
+  );
+  const meus = filtro.executorId ? sem.filter((t) => [t.responsavel_id, ...(t.executores_extra ?? [])].includes(filtro.executorId!)) : sem;
+  const faltam = [...new Set(meus.map((t) => t.pai_id).filter((i): i is string => !!i))];
+  const donos = new Map<string, Leve>();
+  const lotes = await Promise.all(
+    emPartes(faltam).map(async (ids) => {
+      const { data, error } = await admin.from("tarefas").select(COLS).in("id", ids);
+      if (error) throw error;
+      return (data ?? []) as Leve[];
+    }),
+  );
+  for (const p of lotes.flat()) donos.set(p.id, p);
+  return meus.filter((t) => {
+    const dono = t.pai_id ? donos.get(t.pai_id) : t;
+    if (!dono) return false;
+    return (!filtro.comite || dono.comite_slug === filtro.comite) && (!filtro.projetoId || dono.projeto_id === filtro.projetoId) && !(dono.projeto_id && ocultos.has(dono.projeto_id));
+  }).length;
+}
+
 /** Tarefas (de qualquer nível) em aberto atribuídas à conta, para o Início. */
 export async function tarefasAbertasDe(contaId: string, limite = 50): Promise<TarefaDb[]> {
   const { data, error } = await createAdminClient()
@@ -175,7 +253,8 @@ export async function tarefasAbertasDe(contaId: string, limite = 50): Promise<Ta
     .order("criado_em", { ascending: false })
     .limit(limite);
   if (error) throw error;
-  return comBloqueios(comoLinhas(data).map((t) => ({ ...t, subtarefas: [], paiTitulo: null, bloqueios: [] })));
+  const minhas = await soVisiveis(comoLinhas(data), await ocultosDaSessao());
+  return comBloqueios(minhas.map((t) => ({ ...t, subtarefas: [], paiTitulo: null, bloqueios: [] })));
 }
 
 /** Uma tarefa com as subtarefas (se for de primeiro nível) ou o título da pai (se for subtarefa). */
@@ -185,18 +264,23 @@ export async function tarefaPorId(id: string): Promise<TarefaDb | null> {
   if (error) throw error;
   if (!data) return null;
   const tarefa = data as unknown as Linha;
+  const ocultos = await ocultosDaSessao();
 
   if (tarefa.pai_id) {
     const { data: pai, error: erroPai } = await admin
       .from("tarefas")
-      .select("titulo")
+      .select("titulo, projeto_id")
       .eq("id", tarefa.pai_id)
       .maybeSingle();
     if (erroPai) throw erroPai;
+    // Projeto restrito (o da própria subtarefa ou o da tarefa original): como se não existisse.
+    const projeto = tarefa.projeto_id ?? (pai?.projeto_id as string | null | undefined) ?? null;
+    if (projeto && ocultos.has(projeto)) return null;
     const sub: TarefaDb = { ...tarefa, subtarefas: [], paiTitulo: (pai?.titulo as string | undefined) ?? null, bloqueios: [] };
     return (await comBloqueios([sub]))[0];
   }
 
+  if (tarefa.projeto_id && ocultos.has(tarefa.projeto_id)) return null;
   const { data: filhas, error: erroFilhas } = await admin
     .from("tarefas")
     .select(COLUNAS)
@@ -207,7 +291,8 @@ export async function tarefaPorId(id: string): Promise<TarefaDb | null> {
 }
 
 /** Pessoas que podem ser solicitante ou executor: quem tem acesso à organização. */
-export async function membrosOrg(): Promise<Pessoa[]> {
+/** Quem é da organização. Memoizada por requisição: layout, página e janelas pedem a mesma lista. */
+export const membrosOrg = cache(async (): Promise<Pessoa[]> => {
   const { data, error } = await createAdminClient()
     .from("contas")
     .select("id, nome")
@@ -215,7 +300,7 @@ export async function membrosOrg(): Promise<Pessoa[]> {
     .order("nome");
   if (error) throw error;
   return (data ?? []) as Pessoa[];
-}
+});
 
 export type NovaTarefa = {
   /** Quando o id nasce no navegador (as imagens da descrição já subiram para a pasta dele). */

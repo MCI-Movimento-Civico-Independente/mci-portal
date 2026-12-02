@@ -96,7 +96,7 @@ function Linha({ t, membros, comites, projetos, hoje, qs, caminho = "/org/tarefa
             aria-expanded={expansor.aberto}
             aria-label={expansor.aberto ? "Recolher subtarefas" : "Mostrar subtarefas"}
             onClick={expansor.alternar}
-            className="flex size-6 items-center justify-center hover:bg-sutil"
+            className="relative flex size-6 items-center justify-center after:absolute after:-inset-2.5 after:content-[''] hover:bg-sutil"
           >
             <TbChevronRight size={16} aria-hidden="true" className={`transition-transform ${expansor.aberto ? "rotate-90" : ""}`} />
           </button>
@@ -208,7 +208,7 @@ function ItemArrastavel(props: Omit<LinhaProps, "expansor" | "sub">) {
             title="Arrastar para mudar de grupo ou de posição"
             {...attributes}
             {...listeners}
-            className="flex size-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
+            className="max-md:relative max-md:after:absolute max-md:after:-inset-3 max-md:after:content-[''] flex size-5 cursor-grab touch-none items-center justify-center text-suave hover:bg-inverso hover:text-sobre-inverso active:cursor-grabbing"
           >
             <TbGripVertical size={14} aria-hidden="true" />
           </button>

@@ -102,7 +102,7 @@ const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
 /** Confere o que veio do navegador. Não olha o banco nem se a data já passou. */
 export function validarReuniao(bruto: unknown): { dados: DadosReuniao } | { erro: string } {
-  if (typeof bruto !== "object" || bruto === null) return { erro: "Pedido inválido." };
+  if (typeof bruto !== "object" || bruto === null) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const b = bruto as Record<string, unknown>;
   const L = LIMITE_REUNIAO;
   const titulo = texto(b.titulo);
@@ -127,10 +127,10 @@ export function validarReuniao(bruto: unknown): { dados: DadosReuniao } | { erro
     if (!href || !/^https?:/.test(href) || href.length > L.link) return { erro: "O link da reunião precisa ser um endereço http ou https." };
     link = href;
   }
-  if (!Array.isArray(b.convidados)) return { erro: "Pedido inválido." };
+  if (!Array.isArray(b.convidados)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const convidados = new Map<string, Convite>();
   for (const c of b.convidados as Partial<Convite>[]) {
-    if (typeof c?.contaId !== "string" || !UUID.test(c.contaId) || typeof c.origem !== "string") return { erro: "Pedido inválido." };
+    if (typeof c?.contaId !== "string" || !UUID.test(c.contaId) || typeof c.origem !== "string") return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
     const contaId = c.contaId.toLowerCase();
     if (!convidados.has(contaId)) convidados.set(contaId, { contaId, origem: c.origem.slice(0, 80) });
   }

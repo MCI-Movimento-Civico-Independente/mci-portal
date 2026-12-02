@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { TIPOS, type NotificacaoView, type TipoNotificacao } from "@/lib/notificacoes/tipos";
 import { ItemNotificacao } from "./ItemNotificacao";
 import { lerNotificacoes, marcarComoLidas, notificacoesIniciais, ouvirNotificacoes } from "./notificacoes-dados";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 
 /** A lista completa (até 200), com filtro por tipo. */
 export function ListaDeNotificacoes({ tipo }: { tipo: TipoNotificacao | null }) {
@@ -55,10 +56,12 @@ export function ListaDeNotificacoes({ tipo }: { tipo: TipoNotificacao | null }) 
         <div className="h-48 animate-pulse bg-sutil" aria-busy="true" />
       ) : dados === "erro" ? (
         <p role="alert" className="text-sm font-bold text-marca-texto">
-          Não deu para carregar as notificações.
+          Não deu para carregar as notificações. Tente de novo em instantes.
         </p>
       ) : dados.itens.length === 0 ? (
-        <p className="text-[15px]">Nenhuma notificação{tipo ? " deste tipo" : ""}.</p>
+        <EstadoVazio titulo={tipo ? "Nenhuma notificação deste tipo." : "Nenhuma notificação por enquanto."} acao={tipo ? { href: "/org/notificacoes", rotulo: "Ver todas" } : undefined} outra={tipo ? undefined : { href: "/org/notificacoes?aba=preferencias", rotulo: "Escolher o que receber" }}>
+          {tipo ? "Quando houver uma, ela aparece aqui." : "Menções, tarefas passadas para você, prazos e reuniões aparecem aqui."}
+        </EstadoVazio>
       ) : (
         <div className="border-t border-borda bg-menu">
           {dados.itens.map((n) => (

@@ -37,7 +37,7 @@ export function ThemeToggle() {
             aria-label={rotulo}
             title={rotulo}
             onClick={() => setTheme(valor)}
-            className={`flex size-9 items-center justify-center text-suave hover:text-texto ${
+            className={`flex size-11 md:size-9 items-center justify-center text-suave hover:text-texto ${
               ativo ? "bg-inverso text-sobre-inverso hover:text-sobre-inverso" : ""
             }`}
           >

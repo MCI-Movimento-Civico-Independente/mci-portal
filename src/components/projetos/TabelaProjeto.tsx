@@ -28,6 +28,7 @@ import {
   type Ordem,
 } from "@/lib/tabela";
 import { codigo } from "@/lib/vinculos/tipos";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 
 /** Largura de cada coluna em px; o título é a que estica (e nunca fica abaixo do mínimo). */
 const LARGURA: Record<ChaveColuna, number> = {
@@ -218,7 +219,7 @@ export function TabelaProjeto({
               disabled={!!l.porSubtarefa}
               aria-label={`${abertas ? "Recolher" : "Mostrar"} as subtarefas de ${t.titulo}`}
               onClick={() => alternar(expandidas, setExpandidas, t.id)}
-              className="flex size-7 items-center justify-center hover:bg-inverso hover:text-sobre-inverso disabled:opacity-40"
+              className="relative flex size-7 items-center justify-center after:absolute after:-inset-2 after:content-[''] hover:bg-inverso hover:text-sobre-inverso disabled:opacity-40"
             >
               <TbChevronRight size={15} aria-hidden="true" className={`transition-transform ${abertas ? "rotate-90" : ""}`} />
             </button>
@@ -359,7 +360,9 @@ export function TabelaProjeto({
       )}
 
       {total === 0 ? (
-        <p className="border-2 border-borda bg-superficie p-4 text-[15px] text-suave">Este projeto ainda não tem tarefas. Crie no Quadro principal.</p>
+        <EstadoVazio titulo="Este projeto ainda não tem tarefas." acao={{ href: `/org/projetos/${projetoId}`, rotulo: "Ir para o quadro" }}>
+          Crie a primeira no quadro principal; ela aparece aqui na tabela.
+        </EstadoVazio>
       ) : mostradas === 0 ? (
         <p className="border-2 border-borda bg-superficie p-4 text-[15px] text-suave">Nenhuma tarefa combina com os filtros.</p>
       ) : (

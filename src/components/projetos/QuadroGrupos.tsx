@@ -18,6 +18,7 @@ import { useEffect, useState, useTransition } from "react";
 import { moverTarefaAction } from "@/app/org/tarefas/acoes";
 import { BarraDeMassa } from "@/components/tarefas/BarraDeMassa";
 import { CaixaDeSelecao } from "@/components/tarefas/CaixaDeSelecao";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { TabelaTarefas } from "@/components/tarefas/TabelaTarefas";
 import type { SelecaoGlobal } from "@/components/tarefas/selecao-tipos";
 import { useSelecao } from "@/components/tarefas/useSelecao";
@@ -339,7 +340,11 @@ export function QuadroGrupos({
           )}
         </DragOverlay>
       </DndContext>
-      {grupos.length === 0 && <p className="px-1 text-[15px] text-suave">Este projeto ainda não tem grupos. Adicione o primeiro abaixo.</p>}
+      {grupos.length === 0 ? (
+        <EstadoVazio titulo="Este projeto ainda não tem grupos.">Grupos organizam as tarefas do quadro (por exemplo, “A fazer” e “Em andamento”). Adicione o primeiro logo abaixo.</EstadoVazio>
+      ) : (
+        tarefas.length === 0 && <EstadoVazio titulo="Nenhuma tarefa por aqui ainda.">Use “Nova tarefa” dentro de um grupo para começar. Depois é só arrastar entre os grupos.</EstadoVazio>
+      )}
       <BotaoNovoGrupo projetoId={projetoId} />
       {selecao.ids.length > 0 && (
         // Presa ao pé da tela enquanto o quadro está à vista (acima da navegação, no celular).

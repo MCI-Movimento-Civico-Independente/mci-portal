@@ -63,9 +63,8 @@ export function lerPlano(bruto: string): Leitura {
   let raiz: unknown;
   try {
     raiz = JSON.parse(extrairJson(bruto));
-  } catch (erro) {
-    const detalhe = erro instanceof Error ? ` (${erro.message})` : "";
-    return { erros: [`Não consegui ler o JSON. Copie o bloco inteiro, do primeiro { ao último }, e tente de novo.${detalhe}`] };
+  } catch {
+    return { erros: ["Não consegui ler o texto colado. Copie o bloco inteiro, do primeiro { ao último }, e tente de novo."] };
   }
   if (!ehObjeto(raiz)) return { erros: ["O JSON precisa ser um objeto com “grupos”."] };
 

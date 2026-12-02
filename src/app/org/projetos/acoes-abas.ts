@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { quemDaSessao } from "@/lib/projetos/acesso";
 import { getSessao } from "@/lib/auth/sessao";
 import { formatarDataHora } from "@/lib/datas";
 import { PAGINA } from "@/lib/limites";
@@ -68,7 +69,7 @@ export async function renomearAbaAction(id: string, titulo: string): Promise<Ret
 export async function reordenarAbasAction(projetoId: string, ids: string[]): Promise<RetornoAba> {
   await exigirOrg();
   if (!UUID.test(projetoId) || !Array.isArray(ids) || ids.length > 100 || ids.some((i) => typeof i !== "string" || !UUID.test(i))) {
-    return { erro: "Pedido inválido." };
+    return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   }
   return tentar("reordenar as abas", async () => {
     await reordenarAbas(projetoId, ids);
@@ -80,7 +81,7 @@ export async function duplicarAbaAction(id: string): Promise<RetornoAba> {
   const sessao = await exigirOrg();
   if (!UUID.test(id)) return { erro: "Aba inválida." };
   return tentar("duplicar a aba", async () => {
-    const nova = await duplicarAba(id, { contaId: sessao.conta.id, podeOrg: sessao.podeOrg });
+    const nova = await duplicarAba(id, await quemDaSessao(sessao));
     return nova ? { id: nova } : { erro: "Aba não encontrada." };
   });
 }
@@ -113,7 +114,7 @@ export async function restaurarAbaAction(id: string): Promise<RetornoAba> {
   const sessao = await exigirOrg();
   if (!UUID.test(id)) return { erro: "Aba inválida." };
   return tentar("restaurar a aba", async () => {
-    const r = await restaurarAba(id, { contaId: sessao.conta.id, podeOrg: sessao.podeOrg });
+    const r = await restaurarAba(id, await quemDaSessao(sessao));
     if (r === "ja_tem_visao") return { erro: "O projeto já tem uma aba deste tipo. Exclua a atual antes de restaurar esta." };
     return r ? { id } : { erro: "Esta aba não está mais na lixeira." };
   });
@@ -139,7 +140,7 @@ export async function listarArquivosAction(projetoId: string): Promise<{ uso: Us
 /** Guarda quais colunas da Tabela do projeto a pessoa quer ver. */
 export async function salvarColunasAction(projetoId: string, colunas: string[]): Promise<{ erro?: string }> {
   const sessao = await exigirOrg();
-  if (!UUID.test(projetoId) || !Array.isArray(colunas) || colunas.length > 20) return { erro: "Pedido inválido." };
+  if (!UUID.test(projetoId) || !Array.isArray(colunas) || colunas.length > 20) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   try {
     const ok = await gravarColunas(sessao.conta.id, projetoId, colunasValidas(colunas));
     // Sem a tabela no banco, a escolha vale só nesta visita.

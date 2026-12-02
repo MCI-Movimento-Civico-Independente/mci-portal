@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { CampoPersonalizado, TipoCampoPersonalizado, ValorPersonalizado } from "./campos-personalizados-tipos";
 
@@ -7,13 +8,14 @@ import type { CampoPersonalizado, TipoCampoPersonalizado, ValorPersonalizado } f
 
 const COLUNAS = "id, rotulo, tipo, opcoes, obrigatorio, arquivado";
 
-export async function listarCamposPersonalizados(incluirArquivados = false): Promise<CampoPersonalizado[]> {
+/** Memoizada por requisição: a página, o layout e as janelas pedem a mesma lista. */
+export const listarCamposPersonalizados = cache(async (incluirArquivados = false): Promise<CampoPersonalizado[]> => {
   let consulta = createAdminClient().from("campos_personalizados").select(COLUNAS).order("criado_em");
   if (!incluirArquivados) consulta = consulta.eq("arquivado", false);
   const { data, error } = await consulta;
   if (error) throw error;
   return (data ?? []) as CampoPersonalizado[];
-}
+});
 
 export async function criarCampoPersonalizado(
   criadoPor: string,

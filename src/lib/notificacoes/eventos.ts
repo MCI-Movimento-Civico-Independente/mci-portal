@@ -54,7 +54,7 @@ async function seguro(rotulo: string, fazer: () => Promise<void>) {
   }
 }
 
-const daTarefa = (t: Tarefa) => ({ link: linkDaTarefa(t), origemTipo: "tarefa" as const, origemId: t.id });
+const daTarefa = (t: Tarefa) => ({ link: linkDaTarefa(t), origemTipo: "tarefa" as const, origemId: t.id, projetoId: t.projeto_id });
 
 /** Pessoas que passaram a ser executoras. */
 export const aoAtribuir = (tarefaId: string, novos: string[], atorId: string) =>
@@ -103,6 +103,7 @@ export const aoImportar = (dados: { importacaoId: string; projetoId: string; pro
           atorId: dados.atorId,
           origemTipo: "tarefa",
           origemId: primeira.id,
+          projetoId: dados.projetoId,
           referencia: `importacao:${dados.importacaoId}`,
         };
       }),
@@ -168,9 +169,9 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
   if (!mencoes.length) return [];
   await seguro("uma menção", async () => {
     const ator = await nomeDaConta(atorId);
-    let lugar: { nome: string; link: (bid: string) => string; origemTipo: NovaNotificacao["origemTipo"]; origemId: string };
+    let lugar: { nome: string; link: (bid: string) => string; origemTipo: NovaNotificacao["origemTipo"]; origemId: string; projetoId?: string | null };
     if (onde.tipo === "pagina") {
-      lugar = { nome: onde.titulo, link: (bid) => `/org/projetos/${onde.projetoId}/${onde.abaId}?bid=${bid}`, origemTipo: "pagina", origemId: onde.abaId };
+      lugar = { nome: onde.titulo, link: (bid) => `/org/projetos/${onde.projetoId}/${onde.abaId}?bid=${bid}`, origemTipo: "pagina", origemId: onde.abaId, projetoId: onde.projetoId };
     } else if (onde.tipo === "documento") {
       lugar = { nome: onde.titulo, link: (bid) => `/org/documentos/${onde.documentoId}?bid=${bid}`, origemTipo: "documento", origemId: onde.documentoId };
     } else {
@@ -181,6 +182,7 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
         link: () => linkDaTarefa(t),
         origemTipo: onde.tipo === "comentario" ? "comentario" : "tarefa",
         origemId: onde.tipo === "comentario" ? onde.comentarioId : t.id,
+        projetoId: t.projeto_id,
       };
     }
     // Documento em pasta restrita: não avisa quem não conseguiria abri-lo.
@@ -194,6 +196,7 @@ export async function aoMencionar(novo: Documento, antigo: Documento | null, ond
         link: lugar.link(m.bid),
         atorId,
         origemTipo: lugar.origemTipo,
+        projetoId: lugar.projetoId,
         origemId: lugar.origemId,
         referencia: `${lugar.origemTipo}:${lugar.origemId}:${m.bid}`,
       })),
@@ -220,6 +223,7 @@ export const aoComentar = (tarefaId: string, comentarioId: string, atorId: strin
           atorId,
           origemTipo: "comentario",
           origemId: comentarioId,
+          projetoId: t.projeto_id,
           referencia: `comentario:${comentarioId}`,
         })),
     );

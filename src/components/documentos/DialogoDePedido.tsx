@@ -57,10 +57,10 @@ export function DialogoDePedido({
           </p>
         )}
         <div className="mt-5 flex flex-wrap justify-end gap-3">
-          <Botao variante="secundario" className="min-h-10 px-4" onClick={() => ref.current?.close()}>
+          <Botao variante="secundario" className="min-h-11 md:min-h-10 px-4" onClick={() => ref.current?.close()}>
             Cancelar
           </Botao>
-          <Botao type="submit" disabled={ocupado} className="min-h-10 px-4">
+          <Botao type="submit" disabled={ocupado} className="min-h-11 md:min-h-10 px-4">
             {ocupado ? "Aguarde…" : rotuloConfirmar}
           </Botao>
         </div>

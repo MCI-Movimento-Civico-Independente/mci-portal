@@ -29,12 +29,12 @@ function ImagemView({ node, editor, extension, deleteNode }: NodeViewProps) {
             <button
               type="button"
               onClick={() => repetirEnvio(editor, uploadId, tipo, tarefaId)}
-              className="rotulo min-h-8 border-2 border-inverso px-3 text-[11px] font-bold hover:bg-inverso hover:text-sobre-inverso"
+              className="rotulo min-h-11 md:min-h-8 border-2 border-inverso px-3 text-[11px] font-bold hover:bg-inverso hover:text-sobre-inverso"
             >
               Tentar de novo
             </button>
           )}
-          <button type="button" onClick={deleteNode} className="rotulo min-h-8 px-2 text-[11px] text-suave hover:text-marca-texto">
+          <button type="button" onClick={deleteNode} className="rotulo min-h-11 md:min-h-8 px-2 text-[11px] text-suave hover:text-marca-texto">
             Remover
           </button>
         </div>

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { TbPlus, TbSearch } from "react-icons/tb";
+import { TbPlus } from "react-icons/tb";
+import { BotaoDeBusca } from "@/components/busca/BotaoDeBusca";
 import { MenuAvatar } from "@/components/MenuAvatar";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Sininho } from "./Sininho";
@@ -22,13 +23,11 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
     <div className="sticky top-0 z-10">
       {/* Celular: barra preta com logo, busca e avatar (o tema fica no menu do avatar). */}
       <header className="flex print:hidden h-[72px] items-center justify-between bg-bloco px-[18px] text-sobre-bloco md:hidden">
-        <Link href="/org" aria-label="MCI, início">
+        <Link href="/org" aria-label="MCI, início" className="flex min-h-11 items-center">
           <Logo className="text-[32px]" />
         </Link>
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="Buscar" className="flex size-11 items-center justify-center hover:text-ouro">
-            <TbSearch size={20} aria-hidden="true" />
-          </button>
+          <BotaoDeBusca compacto className="flex size-11 items-center justify-center hover:text-ouro" />
           <Sininho className="hover:text-ouro" />
           {menu}
         </div>
@@ -36,15 +35,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
 
       {/* Desktop: busca, nova tarefa, notificações, tema e avatar. */}
       <header className="hidden print:!hidden items-center gap-4 border-b-2 border-borda bg-fundo px-8 py-3 md:flex">
-        <label className="relative block max-w-[520px] flex-1">
-          <span className="sr-only">Buscar tarefas, projetos, pessoas</span>
-          <TbSearch size={17} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-suave" />
-          <input
-            type="search"
-            placeholder="Buscar tarefas, projetos, pessoas"
-            className="min-h-11 w-full border-2 border-borda-forte bg-superficie pl-10 pr-4 text-sm placeholder:text-suave hover:border-texto focus-visible:border-marca-texto"
-          />
-        </label>
+        <BotaoDeBusca />
 
         <div className="ml-auto flex items-center gap-3">
           <Botao href="/org/tarefas?nova=1">

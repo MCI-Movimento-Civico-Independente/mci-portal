@@ -9,7 +9,7 @@ export async function POST(req: Request) {
   const corpo = await lerJson<{ ids?: unknown; todas?: unknown }>(req);
   const ids = corpo?.ids;
   const lista = Array.isArray(ids) && ids.length <= 200 && ids.every((i) => typeof i === "string" && UUID.test(i)) ? (ids as string[]) : null;
-  if (corpo?.todas !== true && !lista) return erroApi("Pedido inválido.", 400);
+  if (corpo?.todas !== true && !lista) return erroApi("Não deu para entender o pedido. Atualize a página e tente de novo.", 400);
   try {
     await marcarLidas(c.sessao.conta.id, corpo?.todas === true ? "todas" : lista!);
     return NextResponse.json({}, { headers: SEM_CACHE });

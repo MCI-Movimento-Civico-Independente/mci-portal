@@ -22,13 +22,19 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
   const aberto = abertoEm === pathname;
   const raiz = useRef<HTMLDivElement>(null);
+  const botao = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!aberto) return;
     const fora = (e: PointerEvent) => {
       if (!raiz.current?.contains(e.target as Node)) setAbertoEm(null);
     };
-    const tecla = (e: KeyboardEvent) => e.key === "Escape" && setAbertoEm(null);
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setAbertoEm(null);
+      // O foco volta ao avatar, de onde o menu saiu.
+      botao.current?.focus();
+    };
     document.addEventListener("pointerdown", fora);
     document.addEventListener("keydown", tecla);
     return () => {
@@ -40,6 +46,7 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
   return (
     <div ref={raiz} className="relative">
       <button
+        ref={botao}
         type="button"
         aria-label={`Menu de ${nome}`}
         aria-haspopup="menu"

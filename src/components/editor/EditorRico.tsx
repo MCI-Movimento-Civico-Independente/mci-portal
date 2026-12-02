@@ -284,7 +284,7 @@ function Corpo({
           <span className="rotulo text-[10px] text-suave">Cole ou arraste imagens aqui</span>
         ) : ehDescricao ? (
           <>
-            <Botao variante="secundario" className="min-h-9 px-3 text-xs" onClick={() => editor && void salvar(editor).then((ok) => ok && aoSair?.(JSON.parse(salvoRef.current)))}>
+            <Botao variante="secundario" className="min-h-11 md:min-h-9 px-3 text-xs" onClick={() => editor && void salvar(editor).then((ok) => ok && aoSair?.(JSON.parse(salvoRef.current)))}>
               Pronto
             </Botao>
             <span role="status" aria-live="polite" className="rotulo text-[10px] text-suave">
@@ -293,11 +293,11 @@ function Corpo({
           </>
         ) : (
           <>
-            <Botao className="min-h-9 px-4 text-xs" disabled={enviando || !editor} onClick={() => editor && void enviar(editor)}>
+            <Botao className="min-h-11 md:min-h-9 px-4 text-xs" disabled={enviando || !editor} onClick={() => editor && void enviar(editor)}>
               {enviando ? "Enviando…" : rotuloEnviar}
             </Botao>
             {aoCancelar && (
-              <Botao variante="secundario" className="min-h-9 px-3 text-xs" onClick={aoCancelar}>
+              <Botao variante="secundario" className="min-h-11 md:min-h-9 px-3 text-xs" onClick={aoCancelar}>
                 Cancelar
               </Botao>
             )}

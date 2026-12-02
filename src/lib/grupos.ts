@@ -1,4 +1,6 @@
 import "server-only";
+import { cache } from "react";
+import { ocultosDaSessao } from "@/lib/projetos/acesso";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CORES_GRUPO, type CorGrupo, type GrupoBasico } from "./grupos-tipos";
 
@@ -6,13 +8,15 @@ import { CORES_GRUPO, type CorGrupo, type GrupoBasico } from "./grupos-tipos";
 
 const COLUNAS = "id, projeto_id, nome, cor, ordem";
 
-export async function listarGrupos(projetoId?: string): Promise<GrupoBasico[]> {
+/** Memoizada por requisição: a página, o layout e as janelas pedem a mesma lista. */
+export const listarGrupos = cache(async (projetoId?: string): Promise<GrupoBasico[]> => {
   let consulta = createAdminClient().from("projeto_grupos").select(COLUNAS).order("ordem").order("criado_em");
   if (projetoId) consulta = consulta.eq("projeto_id", projetoId);
-  const { data, error } = await consulta;
+  const [{ data, error }, ocultos] = await Promise.all([consulta, ocultosDaSessao()]);
   if (error) throw error;
-  return (data ?? []) as GrupoBasico[];
-}
+  // Grupos de projetos restritos a outros comitês não aparecem.
+  return ((data ?? []) as GrupoBasico[]).filter((g) => !ocultos.has(g.projeto_id));
+});
 
 /** Cria "Novo grupo" (ou "Novo grupo 2", 3...) já pronto para renomear e trocar a cor. */
 export async function criarGrupoPadrao(projetoId: string): Promise<void> {

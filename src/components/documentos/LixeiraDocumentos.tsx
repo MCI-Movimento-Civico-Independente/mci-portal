@@ -96,7 +96,7 @@ export function LixeiraDocumentos() {
   const [aberta, setAberta] = useState(false);
   return (
     <>
-      <button type="button" onClick={() => setAberta(true)} className="flex min-h-9 w-full items-center gap-2 px-2 text-sm text-suave hover:text-texto">
+      <button type="button" onClick={() => setAberta(true)} className="flex min-h-11 md:min-h-9 w-full items-center gap-2 px-2 text-sm text-suave hover:text-texto">
         <TbTrash size={16} aria-hidden="true" />
         Lixeira
       </button>

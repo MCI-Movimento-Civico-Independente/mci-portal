@@ -11,7 +11,7 @@ import { BLOCOS_DA_PAGINA, transformar } from "./blocos";
 import { MenuCores } from "./MenuCores";
 import { naTabela } from "./inserir";
 
-const botao = "flex size-9 shrink-0 items-center justify-center hover:bg-superficie aria-pressed:bg-inverso aria-pressed:text-sobre-inverso";
+const botao = "flex size-11 md:size-9 shrink-0 items-center justify-center hover:bg-superficie aria-pressed:bg-inverso aria-pressed:text-sobre-inverso";
 
 /** Menu flutuante da página ao selecionar texto. */
 export function MenuSelecao({ editor, aoPedirLink }: { editor: Editor; aoPedirLink: () => void }) {
@@ -77,7 +77,7 @@ export function MenuSelecao({ editor, aoPedirLink }: { editor: Editor; aoPedirLi
           hidden={ativo.tabela}
           aria-expanded={lista}
           onClick={() => setPainel((v) => (v === "blocos" ? null : "blocos"))}
-          className={`h-9 items-center gap-1 whitespace-nowrap px-2 text-sm hover:bg-superficie ${ativo.tabela ? "hidden" : "flex"}`}
+          className={`h-11 md:h-9 items-center gap-1 whitespace-nowrap px-2 text-sm hover:bg-superficie ${ativo.tabela ? "hidden" : "flex"}`}
         >
           Transformar em
           <TbChevronDown size={14} aria-hidden="true" />
@@ -92,7 +92,7 @@ export function MenuSelecao({ editor, aoPedirLink }: { editor: Editor; aoPedirLi
                   setPainel(null);
                   transformar(editor, b);
                 }}
-                className="flex min-h-9 w-full items-center gap-3 px-3 text-left text-sm hover:bg-superficie"
+                className="flex min-h-11 md:min-h-9 w-full items-center gap-3 px-3 text-left text-sm hover:bg-superficie"
               >
                 <b.icone size={16} aria-hidden="true" />
                 {b.rotulo}

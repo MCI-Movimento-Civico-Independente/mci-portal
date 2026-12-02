@@ -145,7 +145,7 @@ export function CalendarioView({ mes, hoje, diaInicial, itens, filtros, comites,
         </p>
       )}
 
-      <ListaDoDia dia={dia} itens={itens} membros={janela.membros} linkDaTarefa={linkDaTarefa} />
+      <ListaDoDia dia={dia} hoje={hoje} itens={itens} membros={janela.membros} linkDaTarefa={linkDaTarefa} />
 
       {semData > 0 && (
         <p className="text-sm text-suave">

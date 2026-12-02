@@ -193,7 +193,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
             aria-selected={aba === a}
             disabled={criando !== null}
             onClick={() => setAba(a)}
-            className="rotulo min-h-10 flex-1 border-b-[3px] border-transparent font-bold text-suave aria-selected:border-texto aria-selected:text-texto"
+            className="rotulo min-h-11 md:min-h-10 flex-1 border-b-[3px] border-transparent font-bold text-suave aria-selected:border-texto aria-selected:text-texto"
           >
             {a}
           </button>
@@ -216,7 +216,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
               disabled={ocupado}
               onMouseMove={() => i !== indice && setEscolha({ assinatura, i })}
               onClick={o.escolher}
-              className="flex min-h-10 w-full items-center gap-3 px-3 py-1 text-left aria-selected:bg-superficie"
+              className="flex min-h-11 md:min-h-10 w-full items-center gap-3 px-3 py-1 text-left aria-selected:bg-superficie"
             >
               {o.conteudo}
             </button>
@@ -229,7 +229,7 @@ function Lista({ editor, canal, projetoId, estado }: Props & { estado: NonNullab
         )}
       </div>
       <div className="rotulo flex flex-wrap justify-between gap-x-3 border-t border-borda px-3 py-1.5 text-[10px] text-suave">
-        <button type="button" onClick={() => setModo(modo === "bloco" ? "mencao" : "bloco")} className="min-h-7 font-bold text-texto hover:underline">
+        <button type="button" onClick={() => setModo(modo === "bloco" ? "mencao" : "bloco")} className="min-h-11 md:min-h-7 font-bold text-texto hover:underline">
           Inserir como: {modo === "bloco" ? "bloco" : "menção"} (Shift+Enter)
         </button>
         <span className="self-center">Tab troca a aba · Enter insere</span>

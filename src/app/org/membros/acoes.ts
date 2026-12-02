@@ -30,7 +30,7 @@ const ehPapel = (p: string): p is PapelNoComite => p === "coordenador" || p === 
 
 async function mudar(comite: string, contaId: string, fazer: () => Promise<{ erro?: string }>) {
   try {
-    if (!UUID.test(contaId) || !(await comiteExiste(comite))) return { erro: "Pedido inválido." };
+    if (!UUID.test(contaId) || !(await comiteExiste(comite))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
     const r = await fazer();
     if (!r.erro) revalidatePath("/org", "layout");
     return r;
@@ -44,7 +44,7 @@ async function mudar(comite: string, contaId: string, fazer: () => Promise<{ err
 export async function buscarContasAction(comite: string, busca: string): Promise<{ contas?: Situacao[]; erro?: string }> {
   const quem = await exigirOrg();
   try {
-    if (typeof busca !== "string" || !(await comiteExiste(comite)) || !(await podeGerir(comite, quem))) return { erro: "Pedido inválido." };
+    if (typeof busca !== "string" || !(await comiteExiste(comite)) || !(await podeGerir(comite, quem))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
     return { contas: await buscarContas(comite, busca) };
   } catch (erro) {
     console.error("Falha ao buscar contas:", erro);
@@ -54,7 +54,7 @@ export async function buscarContasAction(comite: string, busca: string): Promise
 
 export async function adicionarMembroAction(comite: string, contaId: string, papel: string) {
   const quem = await exigirOrg();
-  if (!ehPapel(papel)) return { erro: "Pedido inválido." };
+  if (!ehPapel(papel)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   return mudar(comite, contaId, () => adicionarMembro(quem, comite, contaId, papel));
 }
 
@@ -65,6 +65,6 @@ export async function removerMembroAction(comite: string, contaId: string) {
 
 export async function mudarPapelNoComiteAction(comite: string, contaId: string, papel: string) {
   const quem = await exigirOrg();
-  if (!ehPapel(papel)) return { erro: "Pedido inválido." };
+  if (!ehPapel(papel)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   return mudar(comite, contaId, () => mudarPapelNoComite(quem, comite, contaId, papel));
 }

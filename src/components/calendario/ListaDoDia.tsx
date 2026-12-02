@@ -8,6 +8,7 @@ import { diaCurto, nomeDoDia, ordenarDoDia, type ItemCalendario, type ItemReunia
 import type { Pessoa } from "@/lib/tarefas";
 import { codigo } from "@/lib/vinculos/tipos";
 import { corDoItem } from "./cores";
+import { EstadoVazio } from "@/components/ui/EstadoVazio";
 
 /** O que a data escolhida significa para a tarefa. */
 function situacao(t: ItemTarefa, dia: string) {
@@ -31,7 +32,7 @@ function Reuniao({ r }: { r: ItemReuniao }) {
         </span>
         {r.cancelada && <span className="bg-absurdo px-1.5 py-0.5 font-bold text-sobre-absurdo">Cancelada</span>}
       </p>
-      <Link href={`/org/reunioes/${r.id}`} className={`flex min-h-9 items-center text-sm font-bold hover:text-marca-texto hover:underline ${r.cancelada ? "line-through opacity-70" : ""}`}>
+      <Link href={`/org/reunioes/${r.id}`} className={`flex min-h-11 md:min-h-9 items-center text-sm font-bold hover:text-marca-texto hover:underline ${r.cancelada ? "line-through opacity-70" : ""}`}>
         {r.titulo}
       </Link>
       <p className="text-xs text-suave">
@@ -48,11 +49,13 @@ function Reuniao({ r }: { r: ItemReuniao }) {
 /** Tudo o que acontece no dia escolhido. */
 export function ListaDoDia({
   dia,
+  hoje,
   itens,
   membros,
   linkDaTarefa,
 }: {
   dia: string;
+  hoje: string;
   itens: ItemCalendario[];
   membros: Pessoa[];
   linkDaTarefa: (id: string) => string;
@@ -65,7 +68,11 @@ export function ListaDoDia({
         {nomeDoDia(dia)}
       </h2>
       {doDia.length === 0 ? (
-        <p className="px-3 py-4 text-sm text-suave md:px-4">Nada marcado neste dia.</p>
+        <div className="p-3 md:p-4">
+          <EstadoVazio titulo="Nada marcado neste dia." compacto acao={dia >= hoje ? { href: `/org/reunioes/nova?dia=${dia}`, rotulo: "Marcar reunião" } : undefined}>
+            Tarefas com data e reuniões aparecem aqui. Defina o prazo de uma tarefa para vê-la no calendário.
+          </EstadoVazio>
+        </div>
       ) : (
         <ul>
           {doDia.map((item) => (
@@ -92,7 +99,7 @@ export function ListaDoDia({
                     </p>
                     <LinkLocal
                       href={linkDaTarefa(item.id)}
-                      className={`flex min-h-9 items-center text-sm font-bold hover:text-marca-texto hover:underline ${item.status === "concluida" ? "line-through opacity-70" : ""}`}
+                      className={`flex min-h-11 md:min-h-9 items-center text-sm font-bold hover:text-marca-texto hover:underline ${item.status === "concluida" ? "line-through opacity-70" : ""}`}
                     >
                       {item.titulo}
                     </LinkLocal>

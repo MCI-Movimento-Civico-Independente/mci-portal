@@ -40,7 +40,7 @@ const texto = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim(
 
 export async function alterarPapelAction(contaId: string, papel: string): Promise<EstadoAdmin> {
   const sessao = await exigirAdmin();
-  if (!UUID.test(contaId) || !PAPEIS.includes(papel as (typeof PAPEIS)[number])) return { erro: "Pedido inválido." };
+  if (!UUID.test(contaId) || !PAPEIS.includes(papel as (typeof PAPEIS)[number])) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const novo = papel as (typeof PAPEIS)[number];
 
   try {
@@ -83,7 +83,7 @@ export async function criarComiteAction(anterior: EstadoAdmin, form: FormData): 
 export async function renomearComiteAction(slug: string, _anterior: EstadoAdmin, form: FormData): Promise<EstadoAdmin> {
   const sessao = await exigirAdmin();
   const nome = texto(form.get("nome"));
-  if (!SLUG.test(slug)) return { erro: "Pedido inválido." };
+  if (!SLUG.test(slug)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if (!nome) return { erro: "O nome não pode ficar vazio." };
   if (nome.length > 100) return { erro: "O nome pode ter no máximo 100 caracteres." };
 
@@ -149,7 +149,7 @@ export async function criarFormularioAction(_anterior: EstadoAdmin, form: FormDa
 
 export async function salvarFormularioAction(id: string, _anterior: EstadoAdmin, form: FormData): Promise<EstadoAdmin> {
   const sessao = await exigirAdmin();
-  if (!UUID.test(id)) return { erro: "Pedido inválido." };
+  if (!UUID.test(id)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const nome = texto(form.get("nome"));
   const descricao = texto(form.get("descricao"));
   if (!nome) return { erro: "O nome não pode ficar vazio." };
@@ -211,7 +211,7 @@ export async function criarCampoPersonalizadoAction(
   if (!rotulo) return { erro: "Dê um nome ao campo." };
   if (rotulo.length > 60) return { erro: "O nome pode ter no máximo 60 caracteres." };
   if (!TIPOS_PERSONALIZADOS.some((t) => t.valor === tipo)) return { erro: "Escolha o tipo do campo." };
-  if (formularioId && !UUID.test(formularioId)) return { erro: "Pedido inválido." };
+  if (formularioId && !UUID.test(formularioId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const opcoes = lerOpcoesDoForm(tipo, form);
   if ("erro" in opcoes) return { erro: opcoes.erro };
   // Uma caixa de marcação "obrigatória" não faz sentido: forçaria sempre marcar.
@@ -237,7 +237,7 @@ export async function atualizarCampoPersonalizadoAction(
   form: FormData,
 ): Promise<EstadoAdmin> {
   const sessao = await exigirAdmin();
-  if (!UUID.test(id)) return { erro: "Pedido inválido." };
+  if (!UUID.test(id)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const rotulo = texto(form.get("rotulo"));
   if (!rotulo) return { erro: "O nome não pode ficar vazio." };
   if (rotulo.length > 60) return { erro: "O nome pode ter no máximo 60 caracteres." };

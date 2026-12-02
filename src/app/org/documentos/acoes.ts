@@ -28,7 +28,7 @@ import { ehModelo } from "@/lib/documentos/tipos";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FALHOU = "Algo deu errado. Tente de novo em alguns minutos.";
-const INVALIDO = "Pedido inválido.";
+const INVALIDO = "Não deu para entender o pedido. Atualize a página e tente de novo.";
 
 // Server Actions são endpoints públicos: cada uma confere sessão e papel de novo.
 async function exigirOrg() {

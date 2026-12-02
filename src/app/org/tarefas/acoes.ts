@@ -157,7 +157,7 @@ const valorAtual = (t: TarefaDb, chave: ChaveCampo) => (t as unknown as Record<s
 export async function atualizarCampoAction(id: string, chave: string, valor: string, forcar = false): Promise<EstadoForm> {
   const sessao = await exigirOrg();
   const campo = campoPorChave(chave);
-  if (!campo || !UUID.test(id)) return { erro: "Pedido inválido." };
+  if (!campo || !UUID.test(id)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
 
   const [atual, cat] = await Promise.all([tarefaPorId(id), carregarCatalogos()]);
   if (!atual) return { erro: "Tarefa não encontrada." };
@@ -451,7 +451,7 @@ export async function comentarAction(tarefaId: string, bruto: unknown): Promise<
 /** Só o autor edita o próprio comentário. */
 export async function editarComentarioAction(id: string, tarefaId: string, bruto: unknown): Promise<EstadoForm> {
   const sessao = await exigirOrg();
-  if (!UUID.test(id) || !UUID.test(tarefaId)) return { erro: "Pedido inválido." };
+  if (!UUID.test(id) || !UUID.test(tarefaId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   const v = validarDocumento(bruto, "comentario", tarefaId);
   if ("erro" in v) return { erro: v.erro };
   if (estaVazio(v.doc)) return { erro: "O comentário não pode ficar vazio." };
@@ -488,7 +488,7 @@ export async function atualizarCampoPersonalizadoTarefaAction(
   valor: string,
 ): Promise<EstadoForm> {
   const sessao = await exigirOrg();
-  if (!UUID.test(tarefaId) || !UUID.test(campoId)) return { erro: "Pedido inválido." };
+  if (!UUID.test(tarefaId) || !UUID.test(campoId)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
 
   const campo = (await listarCamposPersonalizados()).find((c) => c.id === campoId);
   if (!campo) return { erro: "Campo não encontrado." };
@@ -517,7 +517,7 @@ export async function atualizarCampoPersonalizadoTarefaAction(
 /** Arrastar e soltar: muda a tarefa de grupo e/ou de posição dentro do projeto. */
 export async function moverTarefaAction(id: string, grupoId: string, antesDeId: string | null): Promise<EstadoForm> {
   const sessao = await exigirOrg();
-  if (!UUID.test(id) || !UUID.test(grupoId) || (antesDeId !== null && !UUID.test(antesDeId))) return { erro: "Pedido inválido." };
+  if (!UUID.test(id) || !UUID.test(grupoId) || (antesDeId !== null && !UUID.test(antesDeId))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
 
   const [atual, grupos] = await Promise.all([tarefaPorId(id), listarGrupos()]);
   if (!atual) return { erro: "Tarefa não encontrada." };
@@ -546,7 +546,7 @@ export async function moverTarefaAction(id: string, grupoId: string, antesDeId: 
 /** Período (início e entrega) escolhido no calendário: salva os dois de uma vez. Vazio limpa. */
 export async function atualizarPeriodoAction(id: string, inicio: string, fim: string): Promise<EstadoForm> {
   const sessao = await exigirOrg();
-  if (!UUID.test(id)) return { erro: "Pedido inválido." };
+  if (!UUID.test(id)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   if ((inicio && !dataValida(inicio)) || (fim && !dataValida(fim))) return { erro: "Data inválida." };
   if (inicio && fim && inicio > fim) return { erro: ERRO_PERIODO };
 
@@ -582,7 +582,7 @@ export async function atualizarPeriodoAction(id: string, inicio: string, fim: st
 export async function atualizarExecutoresAction(id: string, ids: string[]): Promise<EstadoForm> {
   const sessao = await exigirOrg();
   if (!UUID.test(id) || !Array.isArray(ids) || ids.length > 30 || ids.some((i) => typeof i !== "string" || !UUID.test(i))) {
-    return { erro: "Pedido inválido." };
+    return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   }
   const lista = [...new Set(ids)];
   const [atual, cat] = await Promise.all([tarefaPorId(id), carregarCatalogos()]);
@@ -616,7 +616,7 @@ export async function atualizarExecutoresAction(id: string, ids: string[]): Prom
 /** Arrastar e soltar de subtarefas: muda a posição entre as irmãs. */
 export async function moverSubtarefaAction(id: string, antesDeId: string | null): Promise<EstadoForm> {
   await exigirOrg();
-  if (!UUID.test(id) || (antesDeId !== null && !UUID.test(antesDeId))) return { erro: "Pedido inválido." };
+  if (!UUID.test(id) || (antesDeId !== null && !UUID.test(antesDeId))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   try {
     if ((await reordenarSubtarefa(id, antesDeId)) === "nao_achou") return { erro: "Subtarefa não encontrada." };
   } catch (erro) {
@@ -637,7 +637,7 @@ export type MudancaEmMassa =
 export async function atualizarEmMassaAction(ids: string[], mudanca: MudancaEmMassa, forcar = false): Promise<EstadoForm> {
   const sessao = await exigirOrg();
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > LIMITE_EM_MASSA || ids.some((i) => typeof i !== "string" || !UUID.test(i))) {
-    return { erro: "Pedido inválido." };
+    return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   }
   const alvos = [...new Set(ids)];
   const cat = await carregarCatalogos();
@@ -674,7 +674,7 @@ export async function atualizarEmMassaAction(ids: string[], mudanca: MudancaEmMa
       break;
     }
     default:
-      return { erro: "Pedido inválido." };
+      return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   }
 
   const nomes = (conjunto: (string | null)[]) =>
