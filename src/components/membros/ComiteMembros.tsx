@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { TbPlus, TbSearch, TbTrash } from "react-icons/tb";
-import { adicionarMembroAction, buscarContasAction, mudarPapelNoComiteAction, removerMembroAction } from "@/app/org/membros/acoes";
+import { aceitarPedidosAction, adicionarMembroAction, buscarContasAction, mudarPapelNoComiteAction, removerMembroAction } from "@/app/org/membros/acoes";
 import { Alcance } from "@/components/reunioes/SeletorDeConvidados";
 import { campo } from "@/components/tarefas/estilos";
 import { Avatar } from "@/components/ui/Avatar";
@@ -18,6 +18,7 @@ export function ComiteMembros({
   podeGerir,
   souAdmin,
   aberto,
+  aceitando,
 }: {
   slug: string;
   nome: string;
@@ -25,7 +26,10 @@ export function ComiteMembros({
   podeGerir: boolean;
   souAdmin: boolean;
   aberto: boolean;
+  /** O comitê recebe pedidos da comunidade? null: a coluna ainda não existe (esconde o interruptor). */
+  aceitando: boolean | null;
 }) {
+  const [aceita, setAceita] = useState(aceitando);
   const [busca, setBusca] = useState("");
   const [achadas, setAchadas] = useState<Situacao[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -67,6 +71,25 @@ export function ComiteMembros({
       </summary>
 
       <div className="border-t-2 border-borda">
+        {souAdmin && aceita !== null && (
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 border-b border-borda px-4 py-2 text-sm">
+            <span>
+              <span className="font-bold">Aceitando pedidos</span>
+              <span className="block text-xs text-suave">Desligado, o comitê some da lista de pedidos na comunidade.</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={aceita}
+              disabled={pendente}
+              onChange={(e) => {
+                const novo = e.target.checked;
+                agir(() => aceitarPedidosAction(slug, novo), () => setAceita(novo));
+              }}
+              className="size-6 shrink-0 accent-[var(--marca)]"
+            />
+          </label>
+        )}
         {membros.length === 0 && <p className="px-4 py-3 text-sm text-suave">Ninguém neste comitê ainda.</p>}
         <ul>
           {membros.map((m) => {

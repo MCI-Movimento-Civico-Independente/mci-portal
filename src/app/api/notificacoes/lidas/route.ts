@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { erroApi, FALHOU, lerJson, SEM_CACHE, sessaoDaApi, UUID } from "@/lib/auth/api";
+import { erroApi, FALHOU, lerJson, SEM_CACHE, sessaoDaApiMembro, UUID } from "@/lib/auth/api";
 import { marcarLidas } from "@/lib/notificacoes/servidor";
 
 /** Corpo: {"ids": [...]} ou {"todas": true}. Só mexe nas notificações da própria pessoa. */
 export async function POST(req: Request) {
-  const c = await sessaoDaApi();
+  const c = await sessaoDaApiMembro();
   if ("resposta" in c) return c.resposta;
   const corpo = await lerJson<{ ids?: unknown; todas?: unknown }>(req);
   const ids = corpo?.ids;

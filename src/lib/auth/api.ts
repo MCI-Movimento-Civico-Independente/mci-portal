@@ -16,6 +16,13 @@ export async function sessaoDaApi() {
   return { sessao };
 }
 
+/** Para rotas que qualquer membro logado usa (ex.: as próprias notificações): só confere o login. */
+export async function sessaoDaApiMembro() {
+  const sessao = await getSessao();
+  if (!sessao) return { resposta: erroApi("Entre no portal de novo para continuar.", 401) };
+  return { sessao };
+}
+
 /** Só aceita JSON: um formulário de outro site não consegue enviar esse tipo com o cookie da pessoa. */
 export async function lerJson<T>(req: Request): Promise<T | null> {
   if (!req.headers.get("content-type")?.startsWith("application/json")) return null;

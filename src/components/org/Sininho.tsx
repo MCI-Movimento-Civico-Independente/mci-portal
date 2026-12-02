@@ -18,7 +18,7 @@ import {
 const diaDe = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
 /** Sininho do topo: contador de não lidas e a lista em "Hoje" e "Anteriores". */
-export function Sininho({ className }: { className: string }) {
+export function Sininho({ className, verTodas = true }: { className: string; verTodas?: boolean }) {
   const id = useId();
   const painel = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
@@ -85,9 +85,11 @@ export function Sininho({ className }: { className: string }) {
             {grupo("Anteriores", itens.filter((n) => diaDe(n.criadoEm) !== hojeSP()))}
           </>
         )}
-        <Link href="/org/notificacoes" onClick={fechar} className="block min-h-11 px-3 py-3 text-center text-sm font-bold hover:bg-superficie">
-          Ver todas e ajustar preferências
-        </Link>
+        {verTodas && (
+          <Link href="/org/notificacoes" onClick={fechar} className="block min-h-11 px-3 py-3 text-center text-sm font-bold hover:bg-superficie">
+            Ver todas e ajustar preferências
+          </Link>
+        )}
       </div>
     </>
   );

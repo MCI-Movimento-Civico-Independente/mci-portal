@@ -89,3 +89,24 @@ export async function pedirCardsDeXp(pedido: CardsDeXp): Promise<void> {
     await new Promise((pronto) => setTimeout(pronto, ESPERA_503_MS));
   }
 }
+
+/**
+ * Pede ao bot o convite de uso único para o chat do comitê (POST /api/portal/comite-convite), uma
+ * vez por aprovação. Devolve null se o convite foi enviado, ou o que a coordenação precisa saber.
+ */
+export async function pedirConviteDeComite(contaId: string, comiteSlug: string): Promise<string | null> {
+  const config = configuracaoDoBot();
+  if (!config) return "O bot não está configurado; envie o convite manualmente.";
+  try {
+    const r = await postarNoBot(config, "/api/portal/comite-convite", { conta_id: contaId, comite_slug: comiteSlug });
+    const json = (await r.json().catch(() => null)) as { enviado?: boolean; motivo?: string } | null;
+    if (r.ok && json?.enviado) return null;
+    if (r.ok && json?.motivo === "sem_chat") return "Este comitê ainda não tem chat cadastrado; envie o convite manualmente.";
+    if (r.ok && (json?.motivo === "sem_telegram" || json?.motivo === "bloqueado")) return "A pessoa não recebe mensagens do bot; envie o convite manualmente.";
+    console.error(`O bot respondeu ${r.status} ao convite do comitê ${comiteSlug}.`);
+    return "Não consegui criar o convite. Confira se o bot é admin do chat do comitê com permissão de convidar.";
+  } catch (erro) {
+    console.error("Falha ao pedir o convite do comitê:", erro instanceof Error ? erro.message : erro);
+    return "Não consegui criar o convite. Confira se o bot é admin do chat do comitê com permissão de convidar.";
+  }
+}

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { erroApi, FALHOU, SEM_CACHE, sessaoDaApi } from "@/lib/auth/api";
+import { erroApi, FALHOU, SEM_CACHE, sessaoDaApiMembro } from "@/lib/auth/api";
 import { listarNotificacoes } from "@/lib/notificacoes/servidor";
 import { ehTipo } from "@/lib/notificacoes/tipos";
 
 /** As notificações de quem está logado. ?tipo=<tipo>&limite=<até 200> */
 export async function GET(req: Request) {
-  const c = await sessaoDaApi();
+  const c = await sessaoDaApiMembro();
   if ("resposta" in c) return c.resposta;
   const p = new URL(req.url).searchParams;
   const tipo = p.get("tipo");

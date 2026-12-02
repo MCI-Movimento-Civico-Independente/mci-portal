@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { cookies } from "next/headers";
-import { acharContaPorIdentidade, criarContaComIdentidade, criarSessao } from "@/lib/auth/contas";
+import { getSessao } from "@/lib/auth/sessao";
+import { acharContaPorIdentidade, criarContaComIdentidade, criarSessao, vincularIdentidade } from "@/lib/auth/contas";
 import { destinoPosLogin } from "@/lib/auth/destino";
 import { clientIdTelegram, COOKIE_OIDC, trocarCodigo } from "@/lib/auth/telegram-oidc";
 import { timingSafeEqual } from "node:crypto";
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   if (params.get("error")) return falha("telegram");
 
-  let guardado: { state: string; verifier: string; next: string | null };
+  let guardado: { state: string; verifier: string; next: string | null; modo?: string };
   try {
     guardado = JSON.parse(bruto ?? "");
   } catch {
@@ -44,6 +45,14 @@ export async function GET(request: NextRequest) {
       clientId,
       clientSecret,
     });
+
+    if (guardado.modo === "vincular") {
+      const sessao = await getSessao();
+      if (!sessao) return falha("telegram");
+      const r = await vincularIdentidade(sessao.conta.id, "telegram", perfil.id);
+      const aviso = r === "ok" ? "telegram_vinculado" : "telegram_outra_conta";
+      return NextResponse.redirect(new URL(`/comunidade?aviso=${aviso}`, origem));
+    }
 
     const conta =
       (await acharContaPorIdentidade("telegram", perfil.id)) ??

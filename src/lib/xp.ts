@@ -122,6 +122,29 @@ export async function premiarConclusao(tarefa: TarefaConcluida, concluidoPor: st
   }
 }
 
+/**
+ * XP de quem acabou de entrar num comitê (ação comite_entrada, uma vez por comitê). Nunca lança
+ * erro: a entrada vale mesmo se o XP falhar. Devolve o XP dado (0 se já pago ou sem Telegram/conta).
+ */
+export async function premiarEntradaNoComite(contaId: string, comiteSlug: string): Promise<number> {
+  try {
+    const { data: identidades, error } = await createAdminClient().from("identidades").select("provedor, externo_id").eq("conta_id", contaId);
+    if (error) throw error;
+    const identidade = (identidades ?? []).find((i) => i.provedor === "telegram") ?? identidades?.[0];
+    if (!identidade) return 0;
+    const r = await registrar(identidade as { provedor: string; externo_id: string }, "comite_entrada", `comite:${comiteSlug}`);
+    const slugs = slugsDasConquistas(r.novas_conquistas);
+    const nivel = r.subiu_de_nivel ? (r.nivel ?? null) : null;
+    if (nivel !== null || slugs.length) {
+      depois(() => pedirCardsDeXp({ conta_id: contaId, ...(nivel !== null ? { nivel } : {}), novas_conquistas: slugs }));
+    }
+    return r.ok ? (r.xp ?? 0) : 0;
+  } catch (erro) {
+    console.error("Falha ao registrar o XP de entrada no comitê:", erro);
+    return 0;
+  }
+}
+
 /** Junta os registros por pessoa (várias conclusões de uma vez) e tira quem não tem o que avisar. */
 export function resumirPremios(premios: PremioXp[], euId: string, nome: (contaId: string) => string): AvisoXp[] {
   const porConta = new Map<string, AvisoXp>();

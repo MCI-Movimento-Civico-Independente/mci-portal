@@ -13,6 +13,8 @@ import {
   type Quem,
   type Situacao,
 } from "@/lib/comites/membros";
+import { decidirPedido } from "@/lib/comites/pedidos";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { comitesBasicos } from "@/lib/organizacao";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -67,4 +69,35 @@ export async function mudarPapelNoComiteAction(comite: string, contaId: string, 
   const quem = await exigirOrg();
   if (!ehPapel(papel)) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   return mudar(comite, contaId, () => mudarPapelNoComite(quem, comite, contaId, papel));
+}
+
+/** Aprova ou recusa o pedido de alguém da comunidade para entrar num comitê. */
+export async function decidirPedidoAction(pedidoId: number, aprovar: boolean): Promise<{ erro?: string; aviso?: string }> {
+  const quem = await exigirOrg();
+  if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
+  try {
+    const r = await decidirPedido(quem, pedidoId, aprovar === true);
+    if (!r.erro) revalidatePath("/org", "layout");
+    return r;
+  } catch (erro) {
+    console.error("Falha ao decidir o pedido de comitê:", erro);
+    return { erro: FALHOU };
+  }
+}
+
+/** Liga ou desliga os pedidos da comunidade para um comitê. Só admin. */
+export async function aceitarPedidosAction(comite: string, ativo: boolean): Promise<{ erro?: string }> {
+  const quem = await exigirOrg();
+  if (!quem.souAdmin) return { erro: "Só um admin liga ou desliga os pedidos." };
+  try {
+    if (typeof ativo !== "boolean" || !(await comiteExiste(comite))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
+    const { error } = await createAdminClient().from("comites_org").update({ ativo }).eq("slug", comite);
+    if (error) throw error;
+    revalidatePath("/org", "layout");
+    revalidatePath("/comunidade", "layout");
+    return {};
+  } catch (erro) {
+    console.error("Falha ao mudar se o comitê aceita pedidos:", erro);
+    return { erro: FALHOU };
+  }
 }
