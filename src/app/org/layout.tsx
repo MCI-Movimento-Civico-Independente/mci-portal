@@ -28,7 +28,8 @@ async function CascaOrg({ children }: { children: ReactNode }) {
 
   // Primeiro acesso: três passos de apresentação (uma vez por conta).
   const primeiroAcesso = !(await jaViuBoasVindas(sessao.conta.id));
-  const temTelegram = primeiroAcesso && (await provedoresDaConta(sessao.conta.id).catch(() => [] as string[])).includes("telegram");
+  // Só no primeiro acesso se sabe (e vale a consulta) se o Telegram já está ligado; ao rever, o texto é neutro.
+  const temTelegram = primeiroAcesso ? (await provedoresDaConta(sessao.conta.id).catch(() => [] as string[])).includes("telegram") : null;
 
   return (
     <div className="flex min-h-dvh">
@@ -41,7 +42,7 @@ async function CascaOrg({ children }: { children: ReactNode }) {
         </main>
       </div>
       <NavegacaoInferior />
-      {primeiroAcesso && <BoasVindas temTelegram={temTelegram} />}
+      <BoasVindas primeiroAcesso={primeiroAcesso} primeiroNome={sessao.primeiroNome} temTelegram={temTelegram} />
       <BuscaGlobal />
       <AvisosXp />
       <ConfirmacaoGlobal />

@@ -110,7 +110,7 @@ export function FormReuniao({
         </p>
       )}
 
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div>
           <label htmlFor="local" className={rotulo}>
             Local {opcional}

@@ -884,3 +884,19 @@ summary::-webkit-details-marker {
     outline: 0;
   }
 }
+
+/* Passeio de boas-vindas: o item do menu que o passo está explicando. */
+a[data-destaque="true"] {
+  box-shadow: inset 0 0 0 3px var(--marca);
+  animation: destaque-do-passeio 1.6s ease-in-out infinite;
+}
+@keyframes destaque-do-passeio {
+  50% {
+    box-shadow: inset 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  a[data-destaque="true"] {
+    animation: none;
+  }
+}

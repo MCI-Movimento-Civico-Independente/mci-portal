@@ -42,7 +42,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
       </div>
 
       <section aria-label="Comitês">
-        <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {comites.map((c, i) => (
             <li key={c.slug}>
               <CartaoComite
@@ -85,7 +85,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         {projetos.length === 0 ? (
           <p className="text-[15px] text-suave">Nenhum projeto por aqui ainda. Crie o primeiro abaixo.</p>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {projetos.map((p) => (
               <li key={p.id}>
                 <CartaoProjeto

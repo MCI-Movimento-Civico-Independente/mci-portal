@@ -78,7 +78,7 @@ export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudac
         </div>
       </section>
 
-      <div className="grid gap-5 md:grid-cols-[1fr_385px] md:gap-7">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_385px] md:gap-7">
         {/* Nível: cartão amarelo chapado, como no manual. */}
         <section
           aria-labelledby="titulo-nivel"
@@ -182,7 +182,7 @@ export function InicioView({ primeiroNome, nivel, abertas, comites, hoje, saudac
             Ver projetos
           </Link>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {comites.map((c, i) => (
             <CartaoComite key={c.slug} comite={c} indice={i} />
           ))}

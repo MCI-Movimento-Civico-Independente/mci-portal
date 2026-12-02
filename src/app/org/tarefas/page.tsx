@@ -162,7 +162,7 @@ export default async function TarefasPage({
       </form>
 
       {quadro ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {STATUS_OPCOES.map(({ valor, rotulo }) => {
             const itens: TarefaDb[] = tarefas.filter((t) => t.status === valor);
             return (

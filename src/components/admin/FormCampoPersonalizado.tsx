@@ -29,7 +29,7 @@ export function FormNovoCampo({ formularioId }: { formularioId?: string }) {
   return (
     <form key={estado.n ?? 0} action={acao} className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">Novo campo personalizado</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="novo-campo-rotulo" className={rotulo}>
             Nome do campo

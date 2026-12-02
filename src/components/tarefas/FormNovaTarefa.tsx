@@ -90,7 +90,7 @@ export function FormNovaTarefa({
         <CampoDescricao placeholder="O que precisa ser feito e qual o resultado esperado" />
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div>
           <label htmlFor="comite_slug" className={rotulo}>
             Comitê {opcional}

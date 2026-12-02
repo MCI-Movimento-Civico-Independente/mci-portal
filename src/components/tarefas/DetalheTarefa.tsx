@@ -91,7 +91,7 @@ export function DetalheTarefa({
         </div>
       </div>
 
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
         {camposTela.map((c) => (
           <div key={c.chave} className="grid grid-cols-[110px_1fr] items-center">
             <dt className="rotulo text-suave">{c.rotulo}</dt>

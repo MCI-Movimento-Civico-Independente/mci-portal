@@ -161,7 +161,7 @@ export function VisaoGeral({
       <Card className="p-3 md:p-5">
         <Bateria titulo="Projeto" dados={doProjeto} href={(status) => hrefDoQuadro(status)} />
         {quantosGrupos > 0 && (
-          <div className="mt-5 grid gap-5 border-t border-borda pt-4 md:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-5 border-t border-borda pt-4 md:grid-cols-2">
             {grupos.map((g) => (
               <Bateria
                 key={g.id}
@@ -175,7 +175,7 @@ export function VisaoGeral({
         )}
       </Card>
 
-      <div className="grid gap-3 md:grid-cols-2 md:gap-4">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
         <Cartao id="vg-atrasadas" titulo={`Atrasadas · ${atrasadasAgora.length}`}>
           {lista(atrasadasAgora, "Nenhuma tarefa atrasada.", (t) => `venceu ${dataComAno(t.prazo!)}`)}
         </Cartao>

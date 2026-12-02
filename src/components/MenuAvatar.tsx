@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { EVENTO_PASSEIO } from "@/components/org/BoasVindas";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 type Props = {
@@ -74,6 +75,19 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
                   Membros dos comitês
                 </Link>
               </>
+            )}
+            {podeOrg && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setAbertoEm(null);
+                  window.dispatchEvent(new Event(EVENTO_PASSEIO));
+                }}
+                className={item}
+              >
+                Ver apresentação do portal
+              </button>
             )}
             {souAdmin && (
               <Link role="menuitem" href="/org/admin" className={item}>

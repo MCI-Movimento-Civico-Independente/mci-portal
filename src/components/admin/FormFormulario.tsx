@@ -89,7 +89,7 @@ export function FormEditarFormulario({
           Sempre presentes: Assunto, Descrição,{" "}
           {fixos.map((c) => c.rotulo).join(", ")}. Marque os outros campos que este formulário deve ter.
         </p>
-        <ul className="mt-3 grid gap-x-6 sm:grid-cols-2">
+        <ul className="mt-3 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
           {CAMPOS_CONFIGURAVEIS.map((c) => (
             <li key={c.chave}>
               <label className="flex min-h-11 cursor-pointer items-center gap-3 hover:bg-sutil">
@@ -109,7 +109,7 @@ export function FormEditarFormulario({
         {personalizados.length > 0 && (
           <>
             <h3 className="mt-5 rotulo text-suave">Campos personalizados</h3>
-            <ul className="mt-1 grid gap-x-6 sm:grid-cols-2">
+            <ul className="mt-1 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
               {personalizados.map((c) => (
                 <li key={c.id}>
                   <label className="flex min-h-11 cursor-pointer items-center gap-3 hover:bg-sutil">

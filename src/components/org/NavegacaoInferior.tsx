@@ -17,6 +17,7 @@ export function NavegacaoInferior() {
           <Link
             key={item.href}
             href={item.href}
+            data-nav={item.href}
             aria-current={ativo ? "page" : undefined}
             className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 text-xs font-semibold ${
               ativo ? "text-ouro" : "text-sobre-bloco hover:text-ouro"

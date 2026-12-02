@@ -25,7 +25,7 @@ const GRUPOS: { resposta: Resposta; titulo: string; marca: string }[] = [
 
 function Dado({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-x-4 border-b border-borda py-2.5 last:border-b-0 md:grid-cols-[8rem_1fr]">
+    <div className="grid grid-cols-1 gap-x-4 border-b border-borda py-2.5 last:border-b-0 md:grid-cols-[8rem_1fr]">
       <dt className="rotulo pt-0.5 text-suave">{rotulo}</dt>
       <dd className="min-w-0 break-words text-[15px]">{children}</dd>
     </div>

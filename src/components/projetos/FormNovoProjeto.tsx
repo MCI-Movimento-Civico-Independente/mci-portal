@@ -14,7 +14,7 @@ export function FormNovoProjeto({ comites, comiteFixo }: { comites: ComiteBasico
   return (
     <form key={estado.n ?? 0} action={acao} className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">Novo projeto</h2>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {comiteFixo ? (
           <input type="hidden" name="comite" value={comiteFixo} />
         ) : (

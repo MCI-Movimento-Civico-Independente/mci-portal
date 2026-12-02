@@ -27,6 +27,7 @@ export function BarraLateral({ souAdmin = false }: { souAdmin?: boolean }) {
               <Link
                 key={item.href}
                 href={item.href}
+                data-nav={item.href}
                 aria-current={ativo ? "page" : undefined}
                 className={`flex min-h-11 items-center gap-3 px-3.5 text-[15px] ${
                   ativo

@@ -8,7 +8,7 @@ export function SubpastasEDocumentos({ pastaId, pastas }: { pastaId: string | nu
   const filhas = pastas.filter((p) => p.pai_id === pastaId).sort(porPosicao);
   if (!filhas.length) return <EstadoVazio titulo="Nenhuma pasta aqui." compacto>Pastas organizam os documentos. Crie uma no menu da pasta, na árvore ao lado.</EstadoVazio>;
   return (
-    <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
       {filhas.map((p) => (
         <li key={p.id}>
           <Link href={`/org/documentos/pasta/${p.id}`} className="flex min-h-11 items-center gap-3 border-2 border-borda-forte px-3 hover:border-texto">
