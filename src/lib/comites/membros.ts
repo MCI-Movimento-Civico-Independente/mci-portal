@@ -122,3 +122,34 @@ export async function mudarPapelNoComite(quem: Quem, comite: string, contaId: st
   if (error) throw error;
   return {};
 }
+
+
+export type PessoaDaLista = { id: string; nome: string; acesso: boolean; telegram: boolean; desde: string | null };
+
+/** Quem aparece na lateral: quem tem acesso à organização e quem já está em algum comitê. */
+export async function pessoasDaLista(vinculosDosComites: { contaId: string }[]): Promise<PessoaDaLista[]> {
+  const db = createAdminClient();
+  const [org, ident] = await Promise.all([
+    db.from("contas").select("id").in("papel", ["organizacao", "admin"]).limit(2000),
+    db.from("identidades").select("conta_id").eq("provedor", "telegram").limit(5000),
+  ]);
+  if (org.error) throw org.error;
+  const ids = [...new Set([...(org.data ?? []).map((c) => c.id as string), ...vinculosDosComites.map((v) => v.contaId)])];
+  const situacoes = await situacaoDasContas(ids);
+  const comTelegram = new Set((ident.error ? [] : (ident.data ?? [])).map((i) => i.conta_id as string));
+  const entrada = await db.from("contas").select("id, criado_em").in("id", ids);
+  const desde = new Map((entrada.error ? [] : (entrada.data ?? [])).map((c) => [c.id as string, (c.criado_em as string | null) ?? null]));
+  return [...situacoes.values()]
+    .map((s) => ({ id: s.id, nome: s.nome, acesso: s.acesso, telegram: s.telegram || comTelegram.has(s.id), desde: desde.get(s.id) ?? null }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+/** Busca por nome em todas as contas (para quem ainda não está na lista da lateral). */
+export async function buscarPessoas(busca: string): Promise<PessoaDaLista[]> {
+  const termo = busca.replace(/[^\p{L}\p{N}\s._-]/gu, "").trim().slice(0, 60);
+  if (termo.length < 2) return [];
+  const { data, error } = await createAdminClient().from("contas").select("id").ilike("nome", `%${termo}%`).order("nome").limit(20);
+  if (error) throw error;
+  const situacoes = await situacaoDasContas((data ?? []).map((c) => c.id as string));
+  return [...situacoes.values()].map((s) => ({ id: s.id, nome: s.nome, acesso: s.acesso, telegram: s.telegram, desde: null }));
+}

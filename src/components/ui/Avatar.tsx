@@ -31,8 +31,10 @@ function tomDe(chave: string) {
 const Fotos = createContext<Record<string, string>>({});
 export const FotosDeAvatar = Fotos.Provider;
 
+const TAMANHOS = { sm: "size-6 text-[9px]", md: "size-7 text-[10px]", lg: "size-10 text-sm", xl: "size-16 text-xl", xxl: "size-20 text-2xl" };
+
 /** Foto do Telegram quando há; senão, círculo com as iniciais. */
-export function Avatar({ pessoa, tamanho = "md" }: { pessoa: Pessoa; tamanho?: "sm" | "md" }) {
+export function Avatar({ pessoa, tamanho = "md" }: { pessoa: Pessoa; tamanho?: "sm" | "md" | "lg" | "xl" | "xxl" }) {
   const url = useContext(Fotos)[pessoa.id] ?? null;
   // Se a imagem não carregar, volta às iniciais (guarda a url que falhou, para valer só para ela).
   const [falhou, setFalhou] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function Avatar({ pessoa, tamanho = "md" }: { pessoa: Pessoa; tamanho?: "
     <span
       aria-hidden="true"
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-superficie font-mono font-bold leading-none ${
-        tamanho === "sm" ? "size-6 text-[9px]" : "size-7 text-[10px]"
+        TAMANHOS[tamanho]
       } ${tomDe(pessoa.id)}`}
     >
       {foto ? (

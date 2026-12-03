@@ -8,30 +8,48 @@ import { podeGerir, type Quem } from "./membros";
 // Pedidos para entrar num comitê, feitos pela comunidade (o bot grava em pedidos_comite pelo
 // Telegram da pessoa). Aqui a coordenação decide: aprovar põe a pessoa em comite_membros.
 
+export type StatusDoPedido = "pendente" | "aprovado" | "recusado";
+
 export type PedidoDeComite = {
   id: number;
   comite: string;
+  status: StatusDoPedido;
   contaId: string | null;
   nome: string;
   habilidades: string;
   disponibilidade: string;
+  /** Quando o pedido foi feito (a coluna pode não existir). */
+  criadoEm: string | null;
+  nivel: { numero: number; nome: string | null } | null;
+  /** Entrada da conta no portal (ISO). */
+  desde: string | null;
+  /** Comitês em que a pessoa já está. */
+  jaEm: string[];
 };
 
 const SEM_TABELA = new Set(["PGRST205", "42P01"]);
+const SEM_COLUNA = "42703";
+const STATUS = new Set<string>(["pendente", "aprovado", "recusado"]);
 
-/** Pedidos pendentes dos comitês que `quem` pode gerir (admin: todos). */
+/** Pedidos (de qualquer status) dos comitês que `quem` pode gerir (admin: todos), do mais novo ao mais antigo. */
 export async function listarPedidos(quem: Quem, comitesQueGere: string[]): Promise<PedidoDeComite[]> {
   if (!quem.souAdmin && comitesQueGere.length === 0) return [];
   const db = createAdminClient();
-  let consulta = db.from("pedidos_comite").select("id, telegram_id, comite, habilidades, disponibilidade").eq("status", "pendente").order("id").limit(200);
-  if (!quem.souAdmin) consulta = consulta.in("comite", comitesQueGere);
-  const { data, error } = await consulta;
+  const ler = (colunas: string) => {
+    let c = db.from("pedidos_comite").select(colunas).order("id", { ascending: false }).limit(300);
+    if (!quem.souAdmin) c = c.in("comite", comitesQueGere);
+    return c;
+  };
+  let resp = await ler("id, telegram_id, comite, habilidades, disponibilidade, status, criado_em");
+  // Sem a coluna da data, a tela mostra os pedidos sem "há quanto tempo".
+  if (resp.error?.code === SEM_COLUNA) resp = await ler("id, telegram_id, comite, habilidades, disponibilidade, status");
+  const { data, error } = resp;
   // Sem a tabela do bot ainda, simplesmente não há pedidos para mostrar.
   if (error) {
     if (error.code && SEM_TABELA.has(error.code)) return [];
     throw error;
   }
-  const linhas = data ?? [];
+  const linhas = (data ?? []) as unknown as Record<string, unknown>[];
   if (!linhas.length) return [];
 
   const ids = [...new Set(linhas.map((l) => String(l.telegram_id)))];
@@ -39,19 +57,38 @@ export async function listarPedidos(quem: Quem, comitesQueGere: string[]): Promi
   if (e2) throw e2;
   const contaDe = new Map((identidades ?? []).map((i) => [String(i.externo_id), i.conta_id as string]));
   const contas = [...new Set(contaDe.values())];
-  const { data: nomes, error: e3 } = contas.length ? await db.from("contas").select("id, nome").in("id", contas) : { data: [], error: null };
-  if (e3) throw e3;
-  const nomeDe = new Map((nomes ?? []).map((c) => [c.id as string, (c.nome as string | null)?.trim() || "Sem nome"]));
+
+  // Nome é essencial; nível, entrada e comitês são enfeites do painel (se falharem, ficam vazios).
+  const [nomes, niveis, membros] = contas.length
+    ? await Promise.all([
+        db.from("contas").select("id, nome, criado_em").in("id", contas),
+        db.from("perfil_xp").select("conta_id, nivel, nivel_nome").in("conta_id", contas),
+        db.from("comite_membros").select("conta_id, comite_slug").in("conta_id", contas),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }, { data: [], error: null }];
+  let nomesLidos = nomes;
+  if (nomes.error?.code === SEM_COLUNA) nomesLidos = (await db.from("contas").select("id, nome").in("id", contas)) as unknown as typeof nomes;
+  if (nomesLidos.error) throw nomesLidos.error;
+  const nomeDe = new Map((nomesLidos.data ?? []).map((c) => [c.id as string, c as { nome?: string | null; criado_em?: string | null }]));
+  const nivelDe = new Map((niveis.error ? [] : (niveis.data ?? [])).map((n) => [n.conta_id as string, { numero: Number(n.nivel), nome: (n.nivel_nome as string | null) ?? null }]));
+  const jaEm = new Map<string, string[]>();
+  for (const m of membros.error ? [] : (membros.data ?? [])) jaEm.set(m.conta_id as string, [...(jaEm.get(m.conta_id as string) ?? []), m.comite_slug as string]);
 
   return linhas.map((l) => {
     const contaId = contaDe.get(String(l.telegram_id)) ?? null;
+    const conta = contaId ? nomeDe.get(contaId) : undefined;
     return {
       id: Number(l.id),
       comite: l.comite as string,
+      status: STATUS.has(l.status as string) ? (l.status as StatusDoPedido) : "pendente",
       contaId,
-      nome: (contaId && nomeDe.get(contaId)) || `Telegram ${l.telegram_id}`,
+      nome: conta?.nome?.trim() || `Telegram ${l.telegram_id}`,
       habilidades: (l.habilidades as string | null) ?? "",
       disponibilidade: (l.disponibilidade as string | null) ?? "",
+      criadoEm: (l.criado_em as string | null | undefined) ?? null,
+      nivel: (contaId && nivelDe.get(contaId)) || null,
+      desde: conta?.criado_em ?? null,
+      jaEm: (contaId && jaEm.get(contaId)) || [],
     };
   });
 }
@@ -60,13 +97,15 @@ export async function listarPedidos(quem: Quem, comitesQueGere: string[]): Promi
  * Aprova ou recusa. Aprovar: entra em comite_membros, registra o XP comite_entrada (e pede os
  * cards ao bot) e avisa a pessoa no Telegram. Devolve a mensagem de erro, se houver.
  */
-export async function decidirPedido(quem: Quem, pedidoId: number, aprovar: boolean): Promise<{ erro?: string; aviso?: string }> {
+export async function decidirPedido(quem: Quem, pedidoId: number, aprovar: boolean, motivo?: string): Promise<{ erro?: string; aviso?: string }> {
   const db = createAdminClient();
   const { data: pedido, error } = await db.from("pedidos_comite").select("id, telegram_id, comite, status").eq("id", pedidoId).maybeSingle();
   if (error) throw error;
   if (!pedido) return { erro: "Pedido não encontrado." };
   if (pedido.status !== "pendente") return { erro: "Esse pedido já foi decidido." };
   const comite = pedido.comite as string;
+  const porque = motivo?.trim().slice(0, 300) ?? "";
+  if (!aprovar && porque.length < 3) return { erro: "Escreva o motivo da recusa." };
   if (!(await podeGerir(comite, quem))) return { erro: "Só a coordenação do comitê ou um admin decide este pedido." };
 
   const { data: ident, error: e2 } = await db.from("identidades").select("conta_id").eq("provedor", "telegram").eq("externo_id", String(pedido.telegram_id)).maybeSingle();
@@ -103,7 +142,7 @@ export async function decidirPedido(quem: Quem, pedidoId: number, aprovar: boole
           {
             conta_id: contaId,
             titulo: aprovar ? `Você entrou no comitê ${nome}!` : `Pedido para o comitê ${nome}`,
-            corpo: aprovar ? "A coordenação aprovou seu pedido. Bem-vindo(a)! Você vai receber o convite do chat em breve." : "Seu pedido não foi aprovado desta vez.",
+            corpo: aprovar ? "A coordenação aprovou seu pedido. Bem-vindo(a)! Você vai receber o convite do chat em breve." : `Seu pedido não foi aprovado desta vez. Motivo: ${porque}`,
             link: "/comunidade/comites",
           },
         ]),

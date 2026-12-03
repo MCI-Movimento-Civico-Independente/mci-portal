@@ -903,3 +903,89 @@ a[data-destaque="true"] {
     animation: none;
   }
 }
+
+/* Organograma dos comitês: coordenação no topo, membros ligados por linhas. */
+.organo-tronco {
+  width: 2px;
+  height: 1.5rem;
+  margin-inline: auto;
+  background: var(--texto);
+}
+.organo-filhos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.organo-filho {
+  position: relative;
+  padding: 1.5rem 0.75rem 0;
+}
+.organo-filho::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 2px;
+  height: 1.5rem;
+  background: var(--texto);
+}
+.organo-filho::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--texto);
+}
+.organo-filho:first-child::after {
+  left: 50%;
+}
+.organo-filho:last-child::after {
+  right: 50%;
+}
+.organo-filho:only-child::after {
+  display: none;
+}
+.organo-fundo {
+  background-image: radial-gradient(circle, var(--borda-forte) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .organo-no {
+    animation: organo-entra 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .organo-tronco {
+    transform-origin: top;
+    animation: organo-desce 300ms ease-out both;
+    animation-delay: 150ms;
+  }
+  .organo-filho::before,
+  .organo-filho::after {
+    animation: organo-risca 400ms ease-out both;
+    animation-delay: 250ms;
+  }
+  .organo-filho::before {
+    transform-origin: top;
+  }
+  .organo-filho::after {
+    transform-origin: center;
+  }
+}
+@keyframes organo-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+}
+@keyframes organo-desce {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes organo-risca {
+  from {
+    transform: scale(0);
+  }
+}

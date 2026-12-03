@@ -6,10 +6,12 @@ import { getSessao } from "@/lib/auth/sessao";
 import {
   adicionarMembro,
   buscarContas,
+  buscarPessoas,
   mudarPapelNoComite,
   podeGerir,
   removerMembro,
   type PapelNoComite,
+  type PessoaDaLista,
   type Quem,
   type Situacao,
 } from "@/lib/comites/membros";
@@ -72,11 +74,11 @@ export async function mudarPapelNoComiteAction(comite: string, contaId: string, 
 }
 
 /** Aprova ou recusa o pedido de alguém da comunidade para entrar num comitê. */
-export async function decidirPedidoAction(pedidoId: number, aprovar: boolean): Promise<{ erro?: string; aviso?: string }> {
+export async function decidirPedidoAction(pedidoId: number, aprovar: boolean, motivo?: string): Promise<{ erro?: string; aviso?: string }> {
   const quem = await exigirOrg();
   if (!Number.isSafeInteger(pedidoId) || pedidoId <= 0) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
   try {
-    const r = await decidirPedido(quem, pedidoId, aprovar === true);
+    const r = await decidirPedido(quem, pedidoId, aprovar === true, typeof motivo === "string" ? motivo : undefined);
     if (!r.erro) revalidatePath("/org", "layout");
     return r;
   } catch (erro) {
@@ -98,6 +100,18 @@ export async function aceitarPedidosAction(comite: string, ativo: boolean): Prom
     return {};
   } catch (erro) {
     console.error("Falha ao mudar se o comitê aceita pedidos:", erro);
+    return { erro: FALHOU };
+  }
+}
+
+/** Busca de pessoas pelo nome, para a lateral da página de membros. */
+export async function buscarPessoasAction(busca: string): Promise<{ pessoas?: PessoaDaLista[]; erro?: string }> {
+  await exigirOrg();
+  try {
+    if (typeof busca !== "string") return { erro: "Não deu para entender o pedido." };
+    return { pessoas: await buscarPessoas(busca) };
+  } catch (erro) {
+    console.error("Falha ao buscar pessoas:", erro);
     return { erro: FALHOU };
   }
 }
