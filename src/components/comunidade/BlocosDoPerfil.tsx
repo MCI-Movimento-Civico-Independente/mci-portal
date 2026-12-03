@@ -5,13 +5,18 @@ import { diaEMes, formatarXp, progressoDoNivel, quandoCurto, rotuloDaOrigem } fr
 import { BotaoVincularTelegram } from "./Falhas";
 
 /** Cartão preto da pessoa: avatar, nome, desde quando e os comitês. */
-export function CartaoDaPessoa({ inicial, nome, p }: { inicial: string; nome: string; p: PerfilDaComunidade }) {
+export function CartaoDaPessoa({ inicial, nome, p, foto = null }: { inicial: string; nome: string; p: PerfilDaComunidade; foto?: string | null }) {
   const coordena = p.comites.some((c) => c.coordenador);
   return (
     <section className="relative isolate overflow-hidden bg-bloco p-6 text-sobre-bloco">
       <div aria-hidden="true" className="absolute -right-12 -top-12 -z-10 size-40 rounded-full bg-marca" />
-      <div aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-ouro font-impacto text-3xl text-sobre-ouro">
-        {inicial}
+      <div aria-hidden="true" className="flex size-16 items-center justify-center overflow-hidden rounded-full bg-ouro font-impacto text-3xl text-sobre-ouro">
+        {foto ? (
+          // eslint-disable-next-line @next/next/no-img-element -- bucket público já otimizado pelo bot
+          <img src={foto} alt="" decoding="async" className="size-full object-cover" />
+        ) : (
+          inicial
+        )}
       </div>
       <h1 className="mt-4 break-words font-impacto text-5xl uppercase leading-none">{nome}</h1>
       <p className="rotulo mt-2 text-[10px] text-sobre-bloco/75">

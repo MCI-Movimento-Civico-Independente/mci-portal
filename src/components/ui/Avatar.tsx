@@ -1,3 +1,6 @@
+"use client";
+
+import { createContext, useContext, useState } from "react";
 import type { Pessoa } from "@/lib/tarefas";
 
 /** "Vitor Moraes" → "VM"; "Vitor" → "V". Primeira letra do primeiro e do último nome. */
@@ -24,16 +27,29 @@ function tomDe(chave: string) {
   return TONS[h % TONS.length];
 }
 
-/** "Foto de perfil" provisória: círculo com as iniciais. */
+/** Fotos de perfil (id da conta → endereço), dadas pelo layout: o Avatar acha a foto sozinho pelo id. */
+const Fotos = createContext<Record<string, string>>({});
+export const FotosDeAvatar = Fotos.Provider;
+
+/** Foto do Telegram quando há; senão, círculo com as iniciais. */
 export function Avatar({ pessoa, tamanho = "md" }: { pessoa: Pessoa; tamanho?: "sm" | "md" }) {
+  const url = useContext(Fotos)[pessoa.id] ?? null;
+  // Se a imagem não carregar, volta às iniciais (guarda a url que falhou, para valer só para ela).
+  const [falhou, setFalhou] = useState<string | null>(null);
+  const foto = url && falhou !== url ? url : null;
   return (
     <span
       aria-hidden="true"
-      className={`inline-flex shrink-0 items-center justify-center rounded-full border-2 border-superficie font-mono font-bold leading-none ${
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-superficie font-mono font-bold leading-none ${
         tamanho === "sm" ? "size-6 text-[9px]" : "size-7 text-[10px]"
       } ${tomDe(pessoa.id)}`}
     >
-      {iniciais(pessoa.nome)}
+      {foto ? (
+        // eslint-disable-next-line @next/next/no-img-element -- bucket público já otimizado pelo bot
+        <img src={foto} alt="" loading="lazy" decoding="async" onError={() => setFalhou(foto)} className="size-full object-cover" />
+      ) : (
+        iniciais(pessoa.nome)
+      )}
     </span>
   );
 }

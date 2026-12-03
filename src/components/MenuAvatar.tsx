@@ -12,18 +12,22 @@ type Props = {
   podeOrg: boolean;
   souAdmin?: boolean;
   temGoogle: boolean;
+  /** Foto do Telegram, quando há. */
+  foto?: string | null;
 };
 
 const item = "flex min-h-11 w-full items-center px-3 text-left text-sm font-medium hover:bg-sutil";
 
 /** Avatar com menu: Organização (só com papel), Administração, Comunidade, tema, Vincular Google, Sair. */
-export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle }: Props) {
+export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle, foto = null }: Props) {
   const pathname = usePathname();
   // Guarda a rota em que o menu foi aberto: ao navegar, ele fecha sozinho.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
   const aberto = abertoEm === pathname;
   const raiz = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const [fotoQuebrada, setFotoQuebrada] = useState<string | null>(null);
+  const fotoAtiva = foto && fotoQuebrada !== foto ? foto : null;
 
   useEffect(() => {
     if (!aberto) return;
@@ -55,7 +59,12 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
         onClick={() => setAbertoEm(aberto ? null : pathname)}
         className="flex size-11 shrink-0 items-center justify-center rounded-full bg-marca text-lg font-extrabold text-sobre-marca hover:bg-ouro hover:text-sobre-ouro"
       >
-        {inicial}
+        {fotoAtiva ? (
+          // eslint-disable-next-line @next/next/no-img-element -- bucket público já otimizado pelo bot
+          <img src={fotoAtiva} alt="" decoding="async" onError={() => setFotoQuebrada(fotoAtiva)} className="size-full rounded-full object-cover" />
+        ) : (
+          inicial
+        )}
       </button>
 
       {aberto && (

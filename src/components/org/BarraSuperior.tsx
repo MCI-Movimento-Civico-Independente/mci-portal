@@ -8,7 +8,7 @@ import { Botao } from "@/components/ui/Botao";
 import { Logo } from "@/components/ui/Logo";
 import type { Sessao } from "@/lib/auth/sessao";
 
-export function BarraSuperior({ sessao }: { sessao: Sessao }) {
+export function BarraSuperior({ sessao, foto = null }: { sessao: Sessao; foto?: string | null }) {
   const menu = (
     <MenuAvatar
       inicial={sessao.inicial}
@@ -16,6 +16,7 @@ export function BarraSuperior({ sessao }: { sessao: Sessao }) {
       podeOrg={sessao.podeOrg}
       souAdmin={sessao.souAdmin}
       temGoogle={sessao.temGoogle}
+      foto={foto}
     />
   );
 

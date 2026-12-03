@@ -3,8 +3,10 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { CartaoDaEscada, CartaoDaPessoa, ContasVinculadas, GradeDeConquistas, ListaDoHistorico } from "@/components/comunidade/BlocosDoPerfil";
 import { Carregando, ErroDaSecao, MensagemDeFalha, TituloDeSecao, Vazio } from "@/components/comunidade/Falhas";
+import { FotoDoTelegram } from "@/components/comunidade/FotoDoTelegram";
 import { SobreVoce } from "@/components/comunidade/SobreVoce";
 import { getSessao } from "@/lib/auth/sessao";
+import { fotoDaConta } from "@/lib/avatares-servidor";
 import { perfilDaComunidade, regrasDeXp, type PerfilDaComunidade } from "@/lib/comunidade/dados";
 import { lerSobreVoce } from "@/lib/comunidade/leituras-bot";
 
@@ -29,16 +31,18 @@ async function Conteudo({ contaId, inicial, nome }: { contaId: string; inicial: 
     console.error("Comunidade: falha ao ler o perfil:", erro);
     return <ErroDaSecao />;
   }
+  const foto = await fotoDaConta(contaId);
   const agora = new Date().getTime();
   const ganhas = p.conquistas.filter((c) => c.ganhoEm).length;
 
   return (
     <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[1fr_2.2fr]">
       <div className="flex flex-col gap-6">
-        <CartaoDaPessoa inicial={inicial} nome={nome} p={p} />
+        <CartaoDaPessoa inicial={inicial} nome={nome} p={p} foto={foto.url} />
         <Suspense fallback={<Carregando linhas={1} />}>
           <Perguntas />
         </Suspense>
+        {p.provedores.includes("telegram") && foto.usar !== null && <FotoDoTelegram usando={foto.usar} />}
         <section className="flex flex-col gap-1">
           <TituloDeSecao titulo="Contas vinculadas" />
           <ContasVinculadas provedores={p.provedores} />

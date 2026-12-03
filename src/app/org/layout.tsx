@@ -9,7 +9,9 @@ import { BarraSuperior } from "@/components/org/BarraSuperior";
 import { NavegacaoInferior } from "@/components/org/NavegacaoInferior";
 import { provedoresDaConta } from "@/lib/auth/contas";
 import { getSessao } from "@/lib/auth/sessao";
+import { avataresDaOrg } from "@/lib/avatares-servidor";
 import { jaViuBoasVindas } from "@/lib/boas-vindas";
+import { FotosDeAvatar } from "@/components/ui/Avatar";
 
 export default function OrgLayout({ children }: { children: ReactNode }) {
   // A sessão depende de cookies, então a casca inteira espera dentro do Suspense.
@@ -31,11 +33,14 @@ async function CascaOrg({ children }: { children: ReactNode }) {
   // Só no primeiro acesso se sabe (e vale a consulta) se o Telegram já está ligado; ao rever, o texto é neutro.
   const temTelegram = primeiroAcesso ? (await provedoresDaConta(sessao.conta.id).catch(() => [] as string[])).includes("telegram") : null;
 
+  const fotos = await avataresDaOrg();
+
   return (
+    <FotosDeAvatar value={fotos}>
     <div className="flex min-h-dvh">
       <BarraLateral souAdmin={sessao.souAdmin} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <BarraSuperior sessao={sessao} />
+        <BarraSuperior sessao={sessao} foto={fotos[sessao.conta.id] ?? null} />
         {/* pb-24: espaço para a navegação inferior no celular */}
         <main className="flex-1 px-[18px] pb-24 pt-[18px] md:px-8 md:pb-10 md:pt-7">
           {children}
@@ -47,5 +52,6 @@ async function CascaOrg({ children }: { children: ReactNode }) {
       <AvisosXp />
       <ConfirmacaoGlobal />
     </div>
+    </FotosDeAvatar>
   );
 }

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { getSessao } from "@/lib/auth/sessao";
+import { BUCKET_AVATARES } from "@/lib/avatares";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { comiteAceitaPedidos } from "@/lib/comunidade/dados";
 import { chamarBot, linkDoGrupo, type FalhaDoBot } from "@/lib/comunidade/bot";
 import { FORMULARIOS, type AvisoDoXp, type ChaveDoFormulario, type Placar, type Resultado, type Voto } from "@/lib/comunidade/tipos";
@@ -107,3 +109,43 @@ export async function apagarRespostaAction(slug: string): Promise<Resultado> {
   return { ok: true };
 }
 
+
+// Foto do Telegram. A conta é sempre a da sessão; o caminho a apagar vem do banco, nunca do navegador.
+
+/** Liga ou desliga "Usar minha foto do Telegram". Desligar apaga a foto do bucket e limpa avatar_caminho. */
+export async function usarFotoAction(ligar: boolean): Promise<{ ok: boolean; erro?: string }> {
+  const sessao = await getSessao();
+  if (!sessao) return { ok: false, erro: SEM_LOGIN.erro };
+  const db = createAdminClient();
+  const id = sessao.conta.id;
+  try {
+    if (ligar) {
+      const { error } = await db.from("contas").update({ usar_foto_telegram: true }).eq("id", id);
+      if (error) throw error;
+    } else {
+      const { data, error } = await db.from("contas").select("avatar_caminho").eq("id", id).maybeSingle();
+      if (error) throw error;
+      const caminho = data?.avatar_caminho as string | null | undefined;
+      if (caminho) {
+        const apagou = await db.storage.from(BUCKET_AVATARES).remove([caminho]);
+        if (apagou.error) throw apagou.error;
+      }
+      const { error: e2 } = await db.from("contas").update({ usar_foto_telegram: false, avatar_caminho: null }).eq("id", id);
+      if (e2) throw e2;
+    }
+  } catch (erro) {
+    console.error("Comunidade: falha ao mudar a foto do Telegram:", erro);
+    return { ok: false, erro: "Não deu para salvar. Tente de novo." };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+/** Pede ao bot que busque de novo a foto do Telegram desta conta. */
+export async function atualizarFotoAction(): Promise<{ ok: boolean; erro?: string }> {
+  if (!(await getSessao())) return { ok: false, erro: SEM_LOGIN.erro };
+  const r = await chamarBot<unknown>("POST", "/api/portal/avatar", {});
+  if (!r.ok) return { ok: false, erro: r.motivo === "sem_telegram" ? "Vincule seu Telegram para atualizar a foto." : r.erro };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
