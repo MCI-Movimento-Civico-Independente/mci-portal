@@ -141,11 +141,19 @@ export async function usarFotoAction(ligar: boolean): Promise<{ ok: boolean; err
   return { ok: true };
 }
 
-/** Pede ao bot que busque de novo a foto do Telegram desta conta. */
-export async function atualizarFotoAction(): Promise<{ ok: boolean; erro?: string }> {
+export type ResultadoDaFoto = "atualizado" | "igual" | "sem_foto" | "desativado" | "sem_telegram" | "aguarde";
+
+/** Pede ao bot que busque de novo a foto do Telegram desta conta; devolve o resultado dele e a nova foto. */
+export async function atualizarFotoAction(): Promise<{ ok: true; resultado: ResultadoDaFoto; avatarUrl: string | null } | { ok: false; erro: string }> {
   if (!(await getSessao())) return { ok: false, erro: SEM_LOGIN.erro };
-  const r = await chamarBot<unknown>("POST", "/api/portal/avatar", {});
-  if (!r.ok) return { ok: false, erro: r.motivo === "sem_telegram" ? "Vincule seu Telegram para atualizar a foto." : r.erro };
-  revalidatePath("/", "layout");
-  return { ok: true };
+  const r = await chamarBot<{ resultado?: string; avatar_url?: string | null }>("POST", "/api/portal/avatar", {});
+  if (!r.ok) {
+    if (r.motivo === "sem_telegram") return { ok: true, resultado: "sem_telegram", avatarUrl: null };
+    if (r.status === 429) return { ok: true, resultado: "aguarde", avatarUrl: null };
+    return { ok: false, erro: r.erro };
+  }
+  const valores: ResultadoDaFoto[] = ["atualizado", "igual", "sem_foto", "desativado", "sem_telegram", "aguarde"];
+  const resultado = valores.find((v) => v === r.dados.resultado) ?? "atualizado";
+  if (resultado === "atualizado" || resultado === "igual") revalidatePath("/", "layout");
+  return { ok: true, resultado, avatarUrl: typeof r.dados.avatar_url === "string" ? r.dados.avatar_url : null };
 }
