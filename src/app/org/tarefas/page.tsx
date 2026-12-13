@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CartaoTarefa } from "@/components/tarefas/CartaoTarefa";
 import { JanelasTarefa } from "@/components/tarefas/JanelasTarefa";
+import { PorProjeto } from "@/components/tarefas/PorProjeto";
 import { TabelaTarefas } from "@/components/tarefas/TabelaTarefas";
 import { Botao } from "@/components/ui/Botao";
 import { Card } from "@/components/ui/Card";
@@ -12,7 +13,7 @@ import { hojeSP } from "@/lib/datas";
 import { listarCamposPersonalizados } from "@/lib/campos-personalizados";
 import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
-import { comitesBasicos, projetosBasicos } from "@/lib/organizacao";
+import { comitesBasicos, projetosBasicos, projetosComResumo } from "@/lib/organizacao";
 import { listarTarefas, membrosOrg, tarefaPorId, type TarefaDb } from "@/lib/tarefas";
 import { STATUS_OPCOES } from "@/lib/tarefas-campos";
 import { EstadoVazio } from "@/components/ui/EstadoVazio";
@@ -20,6 +21,9 @@ import { EstadoVazio } from "@/components/ui/EstadoVazio";
 export const metadata = { title: "Tarefas · MCi" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "projeto" é a visão padrão e não aparece na URL. */
+type Vista = "projeto" | "lista" | "quadro";
 
 function Aba({ href, ativa, children }: { href: string; ativa: boolean; children: React.ReactNode }) {
   return (
@@ -45,7 +49,8 @@ export default async function TarefasPage({
   const sessao = await exigirOrgNaPagina("/org/tarefas");
 
   const { vista, quem, tarefa: tarefaId, comite: comiteParam, projeto: projetoParam, pessoa: pessoaParam } = await searchParams;
-  const quadro = vista === "quadro";
+  const atual: Vista = vista === "quadro" || vista === "lista" ? vista : "projeto";
+  const quadro = atual === "quadro";
   const todas = quem === "todas";
 
   const [membros, comites, projetos, formularios, camposPersonalizados, grupos] = await Promise.all([
@@ -63,26 +68,28 @@ export default async function TarefasPage({
   const pessoa = membros.find((m) => m.id === pessoaParam);
 
   // Query que a janela da tarefa conserva ao abrir e ao fechar.
-  const montarQs = (v: boolean, t: boolean, comPessoa = true) =>
+  const montarQs = (v: Vista, t: boolean, comPessoa = true) =>
     new URLSearchParams({
       ...(pessoa && comPessoa ? { pessoa: pessoa.id } : {}),
-      ...(v ? { vista: "quadro" } : {}),
+      ...(v === "projeto" ? {} : { vista: v }),
       ...(t ? { quem: "todas" } : {}),
       ...(comite ? { comite } : {}),
       ...(projeto ? { projeto } : {}),
     }).toString();
-  const qs = montarQs(quadro, todas);
+  const qs = montarQs(atual, todas);
   const base = `/org/tarefas${qs ? `?${qs}` : ""}`;
-  const semFiltrosQs = new URLSearchParams({ ...(quadro ? { vista: "quadro" } : {}), ...(todas ? { quem: "todas" } : {}) }).toString();
+  const semFiltrosQs = new URLSearchParams({ ...(atual === "projeto" ? {} : { vista: atual }), ...(todas ? { quem: "todas" } : {}) }).toString();
   const semFiltros = `/org/tarefas${semFiltrosQs ? `?${semFiltrosQs}` : ""}`;
-  const href = (v: boolean, t: boolean, comPessoa = true) => {
+  const href = (v: Vista, t: boolean, comPessoa = true) => {
     const p = montarQs(v, t, comPessoa);
     return `/org/tarefas${p ? `?${p}` : ""}`;
   };
 
-  const [tarefas, aberta] = await Promise.all([
+  const [tarefas, aberta, resumos] = await Promise.all([
     listarTarefas({ executorId: pessoa?.id ?? (todas ? undefined : sessao.conta.id), comite, projetoId: projeto }),
     tarefaId && UUID.test(tarefaId) ? tarefaPorId(tarefaId) : Promise.resolve(null),
+    // Nome, comitê e progresso de cada projeto; só a visão por projeto usa.
+    atual === "projeto" ? projetosComResumo() : Promise.resolve([]),
   ]);
   if (tarefaId && !aberta) notFound();
   const hoje = hojeSP();
@@ -105,62 +112,86 @@ export default async function TarefasPage({
 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <nav aria-label="Quem" className="flex gap-2">
-          <Aba href={href(quadro, false, false)} ativa={!todas && !pessoa}>
+          <Aba href={href(atual, false, false)} ativa={!todas && !pessoa}>
             Minhas
           </Aba>
-          <Aba href={href(quadro, true, false)} ativa={todas && !pessoa}>
+          <Aba href={href(atual, true, false)} ativa={todas && !pessoa}>
             Todas
           </Aba>
         </nav>
         <nav aria-label="Visualização" className="flex gap-2">
-          <Aba href={href(false, todas)} ativa={!quadro}>
+          <Aba href={href("projeto", todas)} ativa={atual === "projeto"}>
+            Por projeto
+          </Aba>
+          <Aba href={href("lista", todas)} ativa={atual === "lista"}>
             Lista
           </Aba>
-          <Aba href={href(true, todas)} ativa={quadro}>
+          <Aba href={href("quadro", todas)} ativa={quadro}>
             Quadro
           </Aba>
         </nav>
       </div>
 
-      <form method="get" action="/org/tarefas" className="flex flex-wrap items-end gap-3">
-        {quadro && <input type="hidden" name="vista" value="quadro" />}
-        {todas && <input type="hidden" name="quem" value="todas" />}
-        {pessoa && <input type="hidden" name="pessoa" value={pessoa.id} />}
-        <label className="flex flex-col gap-1 text-xs font-bold">
-          Comitê
-          <select name="comite" defaultValue={comite ?? ""} className="min-h-11 w-64 max-w-full rounded-lg border border-borda bg-superficie px-2 text-sm font-medium hover:border-borda-forte">
-            <option value="">Todos os comitês</option>
-            {comites.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {c.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="flex flex-col gap-1 text-xs font-bold">
-          Projeto
-          <select name="projeto" defaultValue={projeto ?? ""} className="min-h-11 w-64 max-w-full rounded-lg border border-borda bg-superficie px-2 text-sm font-medium hover:border-borda-forte">
-            <option value="">Todos os projetos</option>
-            {projetos
-              .filter((p) => p.status === "ativo" || p.id === projeto)
-              .map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome}
+      {atual === "projeto" ? (
+        (comite || projeto) && (
+          <p className="flex flex-wrap items-center gap-x-3 text-sm text-suave">
+            Filtrando por {[comites.find((c) => c.slug === comite)?.nome, projetos.find((p) => p.id === projeto)?.nome].filter(Boolean).join(" · ")}
+            <Link href={semFiltros} className="inline-flex min-h-11 items-center font-bold text-marca-texto underline">
+              Limpar filtros
+            </Link>
+          </p>
+        )
+      ) : (
+        <form method="get" action="/org/tarefas" className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="vista" value={atual} />
+          {todas && <input type="hidden" name="quem" value="todas" />}
+          {pessoa && <input type="hidden" name="pessoa" value={pessoa.id} />}
+          <label className="flex flex-col gap-1 text-xs font-bold">
+            Comitê
+            <select name="comite" defaultValue={comite ?? ""} className="min-h-11 w-64 max-w-full rounded-lg border border-borda bg-superficie px-2 text-sm font-medium hover:border-borda-forte">
+              <option value="">Todos os comitês</option>
+              {comites.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.nome}
                 </option>
               ))}
-          </select>
-        </label>
-        <Botao type="submit" variante="secundario">
-          Filtrar
-        </Botao>
-        {(comite || projeto) && (
-          <Link href={semFiltros} className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-marca-texto underline">
-            Limpar filtros
-          </Link>
-        )}
-      </form>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs font-bold">
+            Projeto
+            <select name="projeto" defaultValue={projeto ?? ""} className="min-h-11 w-64 max-w-full rounded-lg border border-borda bg-superficie px-2 text-sm font-medium hover:border-borda-forte">
+              <option value="">Todos os projetos</option>
+              {projetos
+                .filter((p) => p.status === "ativo" || p.id === projeto)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <Botao type="submit" variante="secundario">
+            Filtrar
+          </Botao>
+          {(comite || projeto) && (
+            <Link href={semFiltros} className="inline-flex min-h-11 items-center px-2 text-sm font-bold text-marca-texto underline">
+              Limpar filtros
+            </Link>
+          )}
+        </form>
+      )}
 
-      {quadro ? (
+      {atual === "projeto" ? (
+        <PorProjeto
+          tarefas={tarefas}
+          projetos={resumos}
+          comites={comites}
+          hoje={hoje}
+          qs={qs}
+          mostrarExecutor={todas || !!pessoa}
+          novaTarefaHref={novaTarefaHref}
+        />
+      ) : quadro ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {STATUS_OPCOES.map(({ valor, rotulo }) => {
             const itens: TarefaDb[] = tarefas.filter((t) => t.status === valor);
