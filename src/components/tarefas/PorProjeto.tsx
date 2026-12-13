@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LinkLocal } from "@/components/LinkLocal";
+import { Avatar } from "@/components/ui/Avatar";
 import { EstadoVazio } from "@/components/ui/EstadoVazio";
 import { formatarPrazo } from "@/lib/datas";
 import type { ComiteBasico, ProjetoResumo } from "@/lib/organizacao";
-import type { TarefaDb } from "@/lib/tarefas";
+import type { Pessoa, TarefaDb } from "@/lib/tarefas";
 import { PRIORIDADE_OPCOES, STATUS_OPCOES } from "@/lib/tarefas-campos";
 import { codigo } from "@/lib/vinculos/tipos";
 import { CelulaOpcao } from "./Celulas";
@@ -16,7 +17,8 @@ type Filtro = "abertas" | "atrasadas" | "a_fazer" | "em_andamento" | "em_revisao
 /** Chave do grupo das tarefas sem projeto (os demais grupos usam o slug do comitê). */
 const AVULSAS = "avulsas";
 
-const BLOCOS: { id: Exclude<Filtro, "abertas">; rotulo: string; cor: string }[] = [
+const BLOCOS: { id: Filtro; rotulo: string; cor: string }[] = [
+  { id: "abertas", rotulo: "Em aberto", cor: "text-texto" },
   { id: "atrasadas", rotulo: "Atrasadas", cor: "text-marca-texto" },
   { id: "a_fazer", rotulo: "A fazer", cor: "text-texto" },
   { id: "em_andamento", rotulo: "Em andamento", cor: "text-texto" },
@@ -38,7 +40,32 @@ const diaMes = (iso: string) =>
 
 const nomeCurto = (nome: string) => nome.replace(/^Comitê de /, "");
 
-type Contexto = { hoje: string; qs: string; mostrarExecutor: boolean; nomesDeComite: Map<string, string> };
+type Contexto = { hoje: string; qs: string; pessoas: Map<string, Pessoa>; nomesDeComite: Map<string, string> };
+
+/** Fotos de quem executa a tarefa (até três); com uma pessoa só, o nome aparece junto em tela larga. */
+function Executores({ t, pessoas }: { t: TarefaDb; pessoas: Map<string, Pessoa> }) {
+  const lista = [t.responsavel_id, ...t.executores_extra]
+    .map((id) => (id ? pessoas.get(id) : undefined))
+    .filter((p): p is Pessoa => !!p);
+  if (!lista.length) return <span className="text-xs text-suave">Sem executor</span>;
+  const nomes = lista.map((p) => p.nome?.trim() || "Membro").join(", ");
+  return (
+    <span className="flex min-w-0 items-center gap-2" title={nomes}>
+      <span className="flex shrink-0 -space-x-2">
+        {lista.slice(0, 3).map((p) => (
+          <Avatar key={p.id} pessoa={p} />
+        ))}
+      </span>
+      {lista.length > 3 && <span aria-hidden="true" className="rotulo text-suave">+{lista.length - 3}</span>}
+      {lista.length === 1 && (
+        <span aria-hidden="true" className="hidden truncate text-[13px] xl:inline">
+          {nomes}
+        </span>
+      )}
+      <span className="sr-only">Executor: {nomes}</span>
+    </span>
+  );
+}
 
 function Linha({ t, ctx }: { t: TarefaDb; ctx: Contexto }) {
   const feita = t.status === "concluida";
@@ -49,17 +76,15 @@ function Linha({ t, ctx }: { t: TarefaDb; ctx: Contexto }) {
       : "Concluída"
     : formatarPrazo(t.prazo, ctx.hoje);
   const prioridade = t.prioridade ? PRIORIDADE_OPCOES.find((o) => o.valor === t.prioridade)?.rotulo : null;
-  const executor = t.responsavel?.nome?.trim();
 
   const detalhes = [
     !feita && t.bloqueios.length ? `Depende de ${t.bloqueios.map(codigo).join(", ")}` : null,
     t.subtarefas.length ? `${feitas}/${t.subtarefas.length} subtarefas` : null,
     !t.projeto_id && t.comite_slug ? ctx.nomesDeComite.get(t.comite_slug) : null,
-    ctx.mostrarExecutor ? (executor ?? "Sem executor") : null,
   ].filter(Boolean);
 
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda px-4 py-3 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_8.5rem_9rem] lg:gap-x-4">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda px-4 py-3 lg:grid lg:grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_5rem_8.5rem_9rem] lg:gap-x-4 xl:grid-cols-[3.5rem_minmax(0,1fr)_4.5rem_11rem_8.5rem_9rem]">
       <span className="rotulo order-3 text-suave lg:order-none">{codigo(t.numero)}</span>
       <div className="order-first min-w-0 basis-full lg:order-none">
         <LinkLocal
@@ -71,6 +96,9 @@ function Linha({ t, ctx }: { t: TarefaDb; ctx: Contexto }) {
         {detalhes.length > 0 && <p className="mt-0.5 text-xs text-suave">{detalhes.join(" · ")}</p>}
       </div>
       <span className="rotulo hidden text-suave lg:block">{prioridade}</span>
+      <div className="order-2 min-w-0 lg:order-none">
+        <Executores t={t} pessoas={ctx.pessoas} />
+      </div>
       <span className={`order-2 text-[13px] lg:order-none ${atrasada(t, ctx.hoje) ? "font-bold text-marca-texto" : "text-suave"}`}>{prazo}</span>
       <div className="order-1 w-36 lg:order-none lg:w-auto">
         <CelulaOpcao id={t.id} chave="status" valor={t.status} opcoes={STATUS_OPCOES} rotulo={`Status de ${t.titulo}`} />
@@ -158,18 +186,17 @@ export function PorProjeto({
   tarefas,
   projetos,
   comites,
+  membros,
   hoje,
   qs,
-  mostrarExecutor,
   novaTarefaHref,
 }: {
   tarefas: TarefaDb[];
   projetos: ProjetoResumo[];
   comites: ComiteBasico[];
+  membros: Pessoa[];
   hoje: string;
   qs: string;
-  /** Em "Todas" (ou vendo outra pessoa), a linha diz quem executa. */
-  mostrarExecutor: boolean;
   novaTarefaHref: string;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("abertas");
@@ -184,7 +211,7 @@ export function PorProjeto({
   }
 
   const porId = new Map(projetos.map((p) => [p.id, p]));
-  const ctx: Contexto = { hoje, qs, mostrarExecutor, nomesDeComite: new Map(comites.map((c) => [c.slug, nomeCurto(c.nome)])) };
+  const ctx: Contexto = { hoje, qs, pessoas: new Map(membros.map((m) => [m.id, m])), nomesDeComite: new Map(comites.map((c) => [c.slug, nomeCurto(c.nome)])) };
   const grupoDe = (t: TarefaDb) => (t.projeto_id ? (porId.get(t.projeto_id)?.comite_slug ?? AVULSAS) : AVULSAS);
 
   // Um filtro rápido para cada grupo que tem alguma tarefa, na ordem dos comitês.
@@ -222,12 +249,13 @@ export function PorProjeto({
 
   return (
     <div className="flex flex-col gap-6">
-      <div role="group" aria-label="Resumo por situação" className="grid grid-cols-3 gap-2 md:grid-cols-5 md:gap-3">
+      <div role="group" aria-label="Resumo por situação" className="grid grid-cols-3 gap-2 md:grid-cols-6 md:gap-3">
         {BLOCOS.map((b) => (
           <button
             key={b.id}
             type="button"
             aria-pressed={filtro === b.id}
+            // Clicar de novo no número escolhido volta ao padrão.
             onClick={() => setFiltro(filtro === b.id ? "abertas" : b.id)}
             className={`flex flex-col gap-1.5 border-2 p-3 text-left md:px-4 ${filtro === b.id ? "border-inverso bg-sutil" : "border-borda bg-superficie hover:border-borda-forte"}`}
           >
@@ -257,7 +285,7 @@ export function PorProjeto({
         <p className="border-2 border-dashed border-borda-forte p-6 text-sm text-suave">
           {filtro === "abertas"
             ? "Nada em aberto. Clique no número de Concluídas para ver o que já foi feito."
-            : "Nada com esse filtro. Clique de novo no número para voltar a ver as abertas."}
+            : "Nada com esse filtro. Clique em Em aberto para voltar."}
         </p>
       )}
 

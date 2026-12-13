@@ -186,9 +186,9 @@ export default async function TarefasPage({
           tarefas={tarefas}
           projetos={resumos}
           comites={comites}
+          membros={membros}
           hoje={hoje}
           qs={qs}
-          mostrarExecutor={todas || !!pessoa}
           novaTarefaHref={novaTarefaHref}
         />
       ) : quadro ? (
