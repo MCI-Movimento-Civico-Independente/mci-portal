@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { buscarContaPorAuth, provedoresDaConta, type Conta } from "./contas";
+import { buscarContaPorAuth, type Conta } from "./contas";
 import { podeAcessarOrg } from "./destino";
 
 export type Sessao = {
@@ -18,7 +18,6 @@ export type Sessao = {
     xpFaltando: number;
     progresso: number;
   };
-  temGoogle: boolean;
   podeOrg: boolean;
   souAdmin: boolean;
 };
@@ -41,14 +40,13 @@ export const getSessao = cache(async (): Promise<Sessao | null> => {
   if (!conta) return null;
 
   const admin = createAdminClient();
-  const [perfil, niveis, provedores] = await Promise.all([
+  const [perfil, niveis] = await Promise.all([
     admin
       .from("perfil_xp")
       .select("nome, total, nivel, nivel_nome")
       .eq("conta_id", conta.id)
       .maybeSingle(),
     admin.from("niveis").select("nivel, nome, xp_min").order("nivel"),
-    provedoresDaConta(conta.id),
   ]);
 
   const nome = (conta.nome ?? (perfil.data?.nome as string | undefined) ?? "Membro").trim();
@@ -76,7 +74,6 @@ export const getSessao = cache(async (): Promise<Sessao | null> => {
       xpFaltando: seguinte ? Math.max(0, seguinte.xp_min - total) : 0,
       progresso,
     },
-    temGoogle: provedores.includes("google"),
     podeOrg: podeAcessarOrg(conta.papel),
     souAdmin: conta.papel === "admin",
   };

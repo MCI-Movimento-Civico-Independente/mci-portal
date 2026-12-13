@@ -109,6 +109,12 @@ export async function criarProjeto(
   if (error) throw error;
 }
 
+export async function atualizarProjeto(id: string, dados: { nome: string; descricao: string | null }): Promise<boolean> {
+  const { data, error } = await createAdminClient().from("projetos").update(dados).eq("id", id).select("id");
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
 export async function mudarStatusProjeto(id: string, status: "ativo" | "arquivado"): Promise<boolean> {
   const { data, error } = await createAdminClient().from("projetos").update({ status }).eq("id", id).select("id");
   if (error) throw error;

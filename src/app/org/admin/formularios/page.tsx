@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbChevronLeft } from "react-icons/tb";
 import Link from "next/link";
 import { FormNovoFormulario } from "@/components/admin/FormFormulario";
@@ -8,6 +9,7 @@ import { comitesBasicos } from "@/lib/organizacao";
 export const metadata = { title: "Formulários · Administração · MCi" };
 
 export default async function FormulariosAdminPage() {
+  await exigirAdminNaPagina();
   const [formularios, comites] = await Promise.all([listarFormularios(), comitesBasicos()]);
   const nomeComite = new Map(comites.map((c) => [c.slug, c.nome]));
 

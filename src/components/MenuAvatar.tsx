@@ -11,15 +11,14 @@ type Props = {
   nome: string;
   podeOrg: boolean;
   souAdmin?: boolean;
-  temGoogle: boolean;
   /** Foto do Telegram, quando há. */
   foto?: string | null;
 };
 
 const item = "flex min-h-11 w-full items-center px-3 text-left text-sm font-medium hover:bg-sutil";
 
-/** Avatar com menu: Organização (só com papel), Administração, Comunidade, tema, Vincular Google, Sair. */
-export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle, foto = null }: Props) {
+/** Avatar com menu: Organização (só com papel), Administração, Comunidade, tema, Sair. */
+export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, foto = null }: Props) {
   const pathname = usePathname();
   // Guarda a rota em que o menu foi aberto: ao navegar, ele fecha sozinho.
   const [abertoEm, setAbertoEm] = useState<string | null>(null);
@@ -109,14 +108,6 @@ export function MenuAvatar({ inicial, nome, podeOrg, souAdmin = false, temGoogle
             <Link role="menuitem" href="/comunidade/perfil" className={item}>
               Meu perfil
             </Link>
-            {!temGoogle && (
-              <form action="/auth/google" method="post">
-                <input type="hidden" name="modo" value="vincular" />
-                <button role="menuitem" type="submit" className={item}>
-                  Vincular Google
-                </button>
-              </form>
-            )}
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-3 border-t border-borda px-3 py-2">
             <span className="rotulo text-suave">Tema</span>

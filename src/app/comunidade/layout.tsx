@@ -43,7 +43,7 @@ async function CascaComunidade({ children }: { children: ReactNode }) {
             )}
             {/* Cada pessoa vê só as próprias notificações; a página de preferências é da organização. */}
             <Sininho className="text-sobre-bloco hover:bg-white/10" verTodas={sessao.podeOrg} />
-            <MenuAvatar inicial={sessao.inicial} nome={sessao.nome} podeOrg={sessao.podeOrg} souAdmin={sessao.souAdmin} temGoogle={sessao.temGoogle} foto={foto} />
+            <MenuAvatar inicial={sessao.inicial} nome={sessao.nome} podeOrg={sessao.podeOrg} souAdmin={sessao.souAdmin} foto={foto} />
           </div>
         </div>
       </header>

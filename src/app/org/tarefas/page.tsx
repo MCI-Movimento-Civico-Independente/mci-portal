@@ -1,13 +1,13 @@
+import { exigirOrgNaPagina } from "@/lib/auth/exigir";
 import { Suspense } from "react";
 import { TbPlus } from "react-icons/tb";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { CartaoTarefa } from "@/components/tarefas/CartaoTarefa";
 import { JanelasTarefa } from "@/components/tarefas/JanelasTarefa";
 import { TabelaTarefas } from "@/components/tarefas/TabelaTarefas";
 import { Botao } from "@/components/ui/Botao";
 import { Card } from "@/components/ui/Card";
-import { getSessao } from "@/lib/auth/sessao";
 import { hojeSP } from "@/lib/datas";
 import { listarCamposPersonalizados } from "@/lib/campos-personalizados";
 import { listarFormularios } from "@/lib/formularios";
@@ -42,8 +42,7 @@ export default async function TarefasPage({
 }: {
   searchParams: Promise<{ vista?: string; quem?: string; tarefa?: string; nova?: string; comite?: string; projeto?: string; pessoa?: string }>;
 }) {
-  const sessao = await getSessao();
-  if (!sessao) redirect("/login?next=/org/tarefas");
+  const sessao = await exigirOrgNaPagina("/org/tarefas");
 
   const { vista, quem, tarefa: tarefaId, comite: comiteParam, projeto: projetoParam, pessoa: pessoaParam } = await searchParams;
   const quadro = vista === "quadro";

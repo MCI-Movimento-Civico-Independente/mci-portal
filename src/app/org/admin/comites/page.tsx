@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbArrowDown, TbArrowUp, TbChevronLeft, TbTrash } from "react-icons/tb";
 import Link from "next/link";
 import { excluirComiteAction, moverComiteAction } from "@/app/org/admin/acoes";
@@ -10,6 +11,7 @@ import { comitesBasicos } from "@/lib/organizacao";
 export const metadata = { title: "Comitês · Administração · MCi" };
 
 export default async function ComitesAdminPage() {
+  await exigirAdminNaPagina();
   const [comites, uso] = await Promise.all([comitesBasicos(), usoDosComites()]);
 
   return (

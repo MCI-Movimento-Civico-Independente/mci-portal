@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbArrowUpRight, TbClipboardList, TbDatabase, TbPlaylistAdd, TbUserCog, TbUsersGroup } from "react-icons/tb";
 import Link from "next/link";
 
@@ -36,7 +37,8 @@ const itens = [
   },
 ];
 
-export default function AdminPage() {
+export default async function AdminPage() {
+  await exigirAdminNaPagina();
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <h1 className="font-titulo font-black uppercase tracking-tight text-3xl md:text-4xl">Administração</h1>

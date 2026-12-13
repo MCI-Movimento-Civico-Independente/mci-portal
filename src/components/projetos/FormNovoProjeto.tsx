@@ -8,12 +8,16 @@ import { Botao } from "@/components/ui/Botao";
 import type { ComiteBasico } from "@/lib/organizacao";
 
 /** Criação de projeto. Com `comiteFixo`, o comitê já vem escolhido e some do formulário. */
-export function FormNovoProjeto({ comites, comiteFixo }: { comites: ComiteBasico[]; comiteFixo?: string }) {
-  const [estado, acao, pendente] = useActionState<EstadoProjeto, FormData>(criarProjetoAction, {});
+export function FormNovoProjeto({ comites, comiteFixo, aoCriar }: { comites: ComiteBasico[]; comiteFixo?: string; aoCriar?: () => void }) {
+  const [estado, acao, pendente] = useActionState<EstadoProjeto, FormData>(async (anterior, form) => {
+    const r = await criarProjetoAction(anterior, form);
+    if (r.ok) aoCriar?.();
+    return r;
+  }, {});
 
   return (
     <form key={estado.n ?? 0} action={acao} className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">Novo projeto</h2>
+      <h2 id="titulo-novo-projeto" className="pr-12 font-titulo text-xl font-extrabold">Novo projeto</h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {comiteFixo ? (
           <input type="hidden" name="comite" value={comiteFixo} />

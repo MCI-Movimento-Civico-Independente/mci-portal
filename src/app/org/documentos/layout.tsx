@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ArvoreDePastas } from "@/components/documentos/ArvoreDePastas";
-import { contextoDe, documentosVisiveis, garantirEstrutura } from "@/lib/documentos/servidor";
+import { contextoAtual, contextoDe, documentosVisiveis, garantirEstrutura } from "@/lib/documentos/servidor";
 import { pastasVisiveis } from "@/lib/documentos/acesso";
 import { sessaoDeDocumentos } from "@/lib/documentos/pagina";
 import { comitesBasicos } from "@/lib/organizacao";
@@ -12,7 +12,7 @@ export default async function DocumentosLayout({ children }: { children: ReactNo
   // Primeira abertura, sem nenhuma pasta: cria a estrutura inicial (só uma vez).
   if (c.pastas.length === 0) {
     await garantirEstrutura(quem);
-    c = await contextoDe(quem);
+    c = await contextoAtual(quem);
   }
   const [comites, docs] = await Promise.all([comitesBasicos(), documentosVisiveis(quem)]);
   const pastas = pastasVisiveis(c.pastas, c.acesso).map(({ id, nome, pai_id, posicao, comite_slug, edicao_admin }) => ({ id, nome, pai_id, posicao, comite_slug, edicao_admin }));

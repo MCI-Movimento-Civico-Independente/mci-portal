@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { CabecalhoMembros } from "@/components/membros/CabecalhoMembros";
 import { Solicitacoes, type SolicitacaoView } from "@/components/membros/Solicitacoes";
 import { getSessao } from "@/lib/auth/sessao";
-import { vinculos as lerVinculos } from "@/lib/comites/membros";
 import { listarPedidos } from "@/lib/comites/pedidos";
 import { quandoRelativo } from "@/lib/comunidade/tipos";
 import { comitesBasicos } from "@/lib/organizacao";
@@ -17,9 +16,8 @@ export default async function SolicitacoesPage({ searchParams }: { searchParams:
   await connection();
 
   const { comite } = await searchParams;
-  const [comites, vinculos] = await Promise.all([comitesBasicos(), lerVinculos()]);
-  const gere = vinculos.filter((v) => v.contaId === sessao.conta.id && v.papel === "coordenador").map((v) => v.comite);
-  const pedidos = await listarPedidos({ contaId: sessao.conta.id, souAdmin: sessao.souAdmin }, gere).catch((erro) => {
+  const comites = await comitesBasicos();
+  const pedidos = await listarPedidos({ contaId: sessao.conta.id, souAdmin: sessao.souAdmin }).catch((erro) => {
     console.error("Falha ao ler os pedidos de comitê:", erro);
     return null;
   });

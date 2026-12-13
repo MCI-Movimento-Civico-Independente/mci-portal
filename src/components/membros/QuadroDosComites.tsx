@@ -6,6 +6,7 @@ import { TbGripVertical, TbMinus, TbPlus, TbSearch, TbUser, TbArrowUp, TbArrowDo
 import { aceitarPedidosAction, adicionarMembroAction, buscarPessoasAction, mudarPapelNoComiteAction, removerMembroAction } from "@/app/org/membros/acoes";
 import { Avatar } from "@/components/ui/Avatar";
 import type { PapelNoComite, PessoaDaLista } from "@/lib/comites/membros";
+import { podeConfigurarPedidos, podeGerirMembros, podeNomearCoordenacao } from "@/lib/comites/regras";
 
 export type ComiteDoQuadro = { slug: string; nome: string; descricao: string | null; aceitando: boolean | null };
 export type Vinculo = { comite: string; contaId: string; papel: PapelNoComite };
@@ -53,8 +54,8 @@ export function QuadroDosComites({
   const comite = comites.find((c) => c.slug === slug) ?? null;
   const pessoaPorId = useMemo(() => new Map(pessoas.map((p) => [p.id, p])), [pessoas]);
   const doComite = (s: string) => vinculos.filter((v) => v.comite === s);
-  const souCoordenador = (s: string) => vinculos.some((v) => v.comite === s && v.contaId === euId && v.papel === "coordenador");
-  const podeGerir = !!comite && (souAdmin || souCoordenador(comite.slug));
+  const papeis = { souAdmin, coordena: vinculos.filter((v) => v.contaId === euId && v.papel === "coordenador").map((v) => v.comite) };
+  const podeGerir = !!comite && podeGerirMembros(comite.slug, papeis);
   const semComite = pessoas.filter((p) => !vinculos.some((v) => v.contaId === p.id)).length;
   const totalPendentes = Object.values(pendentesPorComite).reduce((a, b) => a + b, 0);
 
@@ -112,7 +113,8 @@ export function QuadroDosComites({
               key={comite.slug}
               comite={comite}
               aceitando={aceita[comite.slug] ?? comite.aceitando}
-              souAdmin={souAdmin}
+              podeNomear={podeNomearCoordenacao(papeis)}
+              podeConfigurar={podeConfigurarPedidos(papeis)}
               podeGerir={podeGerir}
               membros={doComite(comite.slug).map((v) => ({ ...v, pessoa: pessoaPorId.get(v.contaId) ?? { id: v.contaId, nome: "Sem nome", acesso: false, telegram: false, desde: null } }))}
               aberto={aberto}
@@ -242,7 +244,8 @@ type MembroDoNo = Vinculo & { pessoa: PessoaDaLista };
 function Organograma({
   comite,
   aceitando,
-  souAdmin,
+  podeNomear,
+  podeConfigurar,
   podeGerir,
   membros,
   aberto,
@@ -258,7 +261,8 @@ function Organograma({
 }: {
   comite: ComiteDoQuadro;
   aceitando: boolean | null;
-  souAdmin: boolean;
+  podeNomear: boolean;
+  podeConfigurar: boolean;
   podeGerir: boolean;
   membros: MembroDoNo[];
   aberto: string | null;
@@ -295,7 +299,7 @@ function Organograma({
     const coordena = m.papel === "coordenador";
     const nome = m.pessoa.nome;
     return (
-      <div key={m.contaId} data-no-do-organograma className="organo-no relative flex w-28 flex-col items-center text-center" style={{ "--i": i } as React.CSSProperties}>
+      <div key={m.contaId} data-no-do-organograma className={`organo-no relative flex w-28 flex-col items-center text-center ${aberto === m.contaId ? "z-30" : ""}`} style={{ "--i": i } as React.CSSProperties}>
         <button
           type="button"
           aria-haspopup="menu"
@@ -321,7 +325,7 @@ function Organograma({
                 {m.pessoa.desde && <p className="rotulo text-[9px] text-suave">Membro desde {mesAno(m.pessoa.desde)}</p>}
               </div>
             </div>
-            {souAdmin && (
+            {podeNomear && (
               <button type="button" role="menuitem" disabled={ocupado} onClick={() => aoMudarPapel(m.contaId, coordena ? "membro" : "coordenador")} className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm font-bold hover:bg-superficie disabled:opacity-50">
                 {coordena ? <TbArrowDown size={16} aria-hidden="true" /> : <TbArrowUp size={16} aria-hidden="true" />}
                 {coordena ? "Remover da coordenação" : "Promover à coordenação"}
@@ -331,7 +335,7 @@ function Organograma({
               <TbUser size={16} aria-hidden="true" />
               Ver perfil e tarefas
             </Link>
-            {podeGerir && (souAdmin || !coordena) && (
+            {podeGerir && (podeNomear || !coordena) && (
               <button type="button" role="menuitem" disabled={ocupado} onClick={() => aoRemover(m.contaId, nome)} className="flex min-h-11 w-full items-center gap-3 border-t border-borda px-3 text-left text-sm font-bold text-marca-texto hover:bg-superficie disabled:opacity-50">
                 <TbMinus size={16} aria-hidden="true" />
                 Remover do comitê
@@ -367,8 +371,8 @@ function Organograma({
           {comite.descricao && <p className="mt-2 max-w-xl text-sm text-suave">{comite.descricao}</p>}
         </div>
         {aceitando !== null && (
-          <label className={`flex min-h-11 items-center gap-3 border border-borda bg-cartao px-3 text-sm font-bold ${souAdmin ? "cursor-pointer" : ""}`}>
-            <input type="checkbox" role="switch" checked={aceitando} disabled={!souAdmin || ocupado} onChange={(e) => aoAceitar(e.target.checked)} className="size-5 accent-[var(--verde)]" />
+          <label className={`flex min-h-11 items-center gap-3 border border-borda bg-cartao px-3 text-sm font-bold ${podeConfigurar ? "cursor-pointer" : ""}`}>
+            <input type="checkbox" role="switch" checked={aceitando} disabled={!podeConfigurar || ocupado} onChange={(e) => aoAceitar(e.target.checked)} className="size-5 accent-[var(--verde)]" />
             Aceitando pedidos
           </label>
         )}
@@ -409,7 +413,7 @@ function Organograma({
             </div>
           ))}
         </div>
-        <p className="rotulo mt-10 text-center text-[10px] text-suave">{podeGerir ? "Clique na foto para promover ou remover · arraste da lista à direita para adicionar" : "Clique na foto para ver as opções"}</p>
+        <p className="rotulo mt-10 text-center text-[10px] text-suave">{podeGerir ? "Clique na foto para promover ou remover · arraste da lista à direita para adicionar" : "Só a coordenação deste comitê ou a coordenação geral adiciona e remove membros"}</p>
       </div>
     </section>
   );

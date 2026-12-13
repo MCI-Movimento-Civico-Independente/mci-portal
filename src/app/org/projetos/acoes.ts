@@ -6,7 +6,7 @@ import { getSessao } from "@/lib/auth/sessao";
 import { definirRestricao, erroAoRestringir } from "@/lib/projetos/acesso";
 import { atualizarGrupo, criarGrupoPadrao, excluirGrupo, moverGrupo } from "@/lib/grupos";
 import { corHexValida } from "@/lib/grupos-tipos";
-import { comitesBasicos, criarProjeto, mudarStatusProjeto } from "@/lib/organizacao";
+import { atualizarProjeto, comitesBasicos, criarProjeto, mudarStatusProjeto, projetoSimples } from "@/lib/organizacao";
 
 export type EstadoProjeto = { erro?: string; ok?: boolean; n?: number };
 
@@ -47,6 +47,25 @@ export async function criarProjetoAction(anterior: EstadoProjeto, form: FormData
   }
   revalidatePath("/org", "layout");
   return { ok: true, n: (anterior.n ?? 0) + 1 };
+}
+
+/** Muda o nome e a descrição. Quem não vê o projeto (restrito a outro comitê) também não muda. */
+export async function editarProjetoAction(id: string, nome: string, descricao: string): Promise<{ erro?: string }> {
+  await exigirOrg();
+  if (!UUID.test(id) || typeof nome !== "string" || typeof descricao !== "string") return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
+  const n = nome.trim();
+  const d = descricao.trim();
+  if (!n) return { erro: "Dê um nome ao projeto." };
+  if (n.length > 120) return { erro: "O nome pode ter no máximo 120 caracteres." };
+  if (d.length > 1000) return { erro: "A descrição pode ter no máximo 1000 caracteres." };
+  try {
+    if (!(await projetoSimples(id)) || !(await atualizarProjeto(id, { nome: n, descricao: d || null }))) return { erro: "Projeto não encontrado." };
+  } catch (erro) {
+    console.error("Falha ao editar o projeto:", erro);
+    return { erro: "Algo deu errado. Tente de novo em alguns minutos." };
+  }
+  revalidatePath("/org", "layout");
+  return {};
 }
 
 /** "Quem pode ver": nulo é a organização inteira; um comitê restringe a ele e aos admins. */

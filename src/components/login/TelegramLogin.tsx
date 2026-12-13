@@ -28,7 +28,7 @@ export function TelegramLogin({ bot, next }: { bot: string; next?: string }) {
     const host = window.location.hostname;
     if (host === "localhost" || host === "127.0.0.1" || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
       el.textContent =
-        "O login pelo Telegram só funciona no domínio do portal (HTTPS) cadastrado no BotFather. Em ambiente local, use o Google.";
+        "O login pelo Telegram só funciona no domínio do portal (HTTPS) cadastrado no BotFather.";
       el.className = "text-sm font-bold text-suave";
       return;
     }

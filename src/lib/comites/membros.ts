@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { podeGerirMembros, podeNomearCoordenacao, type PapeisNosComites } from "./regras";
 
 // Membros dos comitês do portal (tabela comite_membros). Quem chama já conferiu a sessão e o
 // papel na organização; quem pode MEXER numa lista é conferido por `podeGerir`.
@@ -72,8 +73,14 @@ export async function papelNoComite(comite: string, contaId: string): Promise<Pa
   return (data?.papel as PapelNoComite | undefined) ?? null;
 }
 
-/** Admin mexe em qualquer comitê; coordenador, no dele. */
-export const podeGerir = async (comite: string, quem: Quem) => quem.souAdmin || (await papelNoComite(comite, quem.contaId)) === "coordenador";
+/** Os papéis de quem está agindo, lidos do banco (as regras estão em ./regras). */
+export async function papeisDe(quem: Quem): Promise<PapeisNosComites> {
+  const { data, error } = await createAdminClient().from("comite_membros").select("comite_slug").eq("conta_id", quem.contaId).eq("papel", "coordenador");
+  if (error) throw error;
+  return { souAdmin: quem.souAdmin, coordena: (data ?? []).map((l) => l.comite_slug as string) };
+}
+
+export const podeGerir = async (comite: string, quem: Quem) => podeGerirMembros(comite, await papeisDe(quem));
 
 /** Contas pelo nome que ainda não estão no comitê. */
 export async function buscarContas(comite: string, busca: string): Promise<Situacao[]> {
@@ -94,12 +101,13 @@ export async function buscarContas(comite: string, busca: string): Promise<Situa
 }
 
 type Resultado = { erro?: string };
-const SO_ADMIN = "Só um admin mexe em quem coordena o comitê.";
-const SEM_PERMISSAO = "Só a coordenação do comitê ou um admin mexe nesta lista.";
+const SO_CARGO = "Só a coordenação geral ou um admin mexe em quem coordena o comitê.";
+const SEM_PERMISSAO = "Só a coordenação do comitê ou a coordenação geral mexe nesta lista.";
 
 export async function adicionarMembro(quem: Quem, comite: string, contaId: string, papel: PapelNoComite): Promise<Resultado> {
-  if (!(await podeGerir(comite, quem))) return { erro: SEM_PERMISSAO };
-  if (papel === "coordenador" && !quem.souAdmin) return { erro: SO_ADMIN };
+  const papeis = await papeisDe(quem);
+  if (!podeGerirMembros(comite, papeis)) return { erro: SEM_PERMISSAO };
+  if (papel === "coordenador" && !podeNomearCoordenacao(papeis)) return { erro: SO_CARGO };
   if (!(await situacaoDasContas([contaId])).has(contaId)) return { erro: "Conta não encontrada." };
   const { error } = await createAdminClient().from("comite_membros").insert({ comite_slug: comite, conta_id: contaId, papel });
   if (error?.code === "23505") return { erro: "Essa pessoa já está no comitê." };
@@ -109,15 +117,16 @@ export async function adicionarMembro(quem: Quem, comite: string, contaId: strin
 }
 
 export async function removerMembro(quem: Quem, comite: string, contaId: string): Promise<Resultado> {
-  if (!(await podeGerir(comite, quem))) return { erro: SEM_PERMISSAO };
-  if (!quem.souAdmin && (await papelNoComite(comite, contaId)) === "coordenador") return { erro: SO_ADMIN };
+  const papeis = await papeisDe(quem);
+  if (!podeGerirMembros(comite, papeis)) return { erro: SEM_PERMISSAO };
+  if (!podeNomearCoordenacao(papeis) && (await papelNoComite(comite, contaId)) === "coordenador") return { erro: SO_CARGO };
   const { error } = await createAdminClient().from("comite_membros").delete().eq("comite_slug", comite).eq("conta_id", contaId);
   if (error) throw error;
   return {};
 }
 
 export async function mudarPapelNoComite(quem: Quem, comite: string, contaId: string, papel: PapelNoComite): Promise<Resultado> {
-  if (!quem.souAdmin) return { erro: SO_ADMIN };
+  if (!podeNomearCoordenacao(await papeisDe(quem))) return { erro: SO_CARGO };
   const { error } = await createAdminClient().from("comite_membros").update({ papel }).eq("comite_slug", comite).eq("conta_id", contaId);
   if (error) throw error;
   return {};

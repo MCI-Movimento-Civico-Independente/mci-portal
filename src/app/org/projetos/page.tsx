@@ -1,9 +1,10 @@
+import { exigirOrgNaPagina } from "@/lib/auth/exigir";
 import Link from "next/link";
-import { TbFileImport, TbPlus } from "react-icons/tb";
+import { TbFileImport } from "react-icons/tb";
 import { CartaoComite } from "@/components/org/CartaoComite";
 import { CartaoProjeto } from "@/components/projetos/CartaoProjeto";
 import { ANCORA_PROJETOS } from "@/components/projetos/ancora";
-import { FormNovoProjeto } from "@/components/projetos/FormNovoProjeto";
+import { BotaoNovoProjeto } from "@/components/projetos/BotaoNovoProjeto";
 import { SecaoDeProjetos } from "@/components/projetos/SecaoDeProjetos";
 import { Botao } from "@/components/ui/Botao";
 import { comitesComResumo, projetosComResumo } from "@/lib/organizacao";
@@ -12,6 +13,7 @@ import { restritosDe } from "@/lib/projetos/acesso";
 export const metadata = { title: "Projetos · MCI" };
 
 export default async function ProjetosPage({ searchParams }: { searchParams: Promise<{ comite?: string }> }) {
+  await exigirOrgNaPagina("/org/projetos");
   const { comite: comiteParam } = await searchParams;
   const [comites, todos, restritos] = await Promise.all([comitesComResumo(), projetosComResumo(), restritosDe()]);
   const selecionado = comites.find((c) => c.slug === comiteParam);
@@ -38,6 +40,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
             <TbFileImport size={17} aria-hidden="true" />
             Importar projeto
           </Botao>
+          <BotaoNovoProjeto comites={comites} comiteFixo={selecionado?.slug} />
         </div>
       </div>
 
@@ -83,7 +86,7 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         </div>
 
         {projetos.length === 0 ? (
-          <p className="text-[15px] text-suave">Nenhum projeto por aqui ainda. Crie o primeiro abaixo.</p>
+          <p className="text-[15px] text-suave">Nenhum projeto por aqui ainda. Crie o primeiro em “Novo projeto”.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {projetos.map((p) => (
@@ -99,15 +102,6 @@ export default async function ProjetosPage({ searchParams }: { searchParams: Pro
         )}
       </SecaoDeProjetos>
 
-      <details className="group border-2 border-borda bg-superficie">
-        <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-5 py-2 text-sm font-bold hover:bg-sutil">
-          <TbPlus size={17} aria-hidden="true" className="transition-transform group-open:rotate-45" />
-          Novo projeto
-        </summary>
-        <div className="border-t-2 border-borda p-5 md:p-6">
-          <FormNovoProjeto comites={comites} comiteFixo={selecionado?.slug} />
-        </div>
-      </details>
     </div>
   );
 }

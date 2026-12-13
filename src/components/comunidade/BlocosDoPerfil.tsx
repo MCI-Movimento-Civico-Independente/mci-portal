@@ -127,31 +127,16 @@ export function ListaDoHistorico({ p, agora }: { p: PerfilDaComunidade; agora: n
   );
 }
 
-/** Contas ligadas ao acesso: conectada, ou o link para vincular. */
+/** Conta ligada ao acesso: conectada, ou o link para vincular. */
 export function ContasVinculadas({ provedores }: { provedores: string[] }) {
-  const link = "rotulo flex min-h-11 items-center text-[11px] font-bold text-marca-texto underline underline-offset-4";
   return (
-    <ul>
-      {[
-        { k: "telegram", nome: "Telegram" },
-        { k: "google", nome: "Google" },
-      ].map(({ k, nome }) => (
-        <li key={k} className="flex items-center justify-between gap-3 border-t border-borda first:border-t-0">
-          <span className="text-sm font-bold">{nome}</span>
-          {provedores.includes(k) ? (
-            <span className="rotulo text-[11px] font-bold text-verde-texto">Conectado</span>
-          ) : k === "telegram" ? (
-            <BotaoVincularTelegram next="/comunidade/perfil" variante="link" className="contents" />
-          ) : (
-            <form action="/auth/google" method="post">
-              <input type="hidden" name="modo" value="vincular" />
-              <button type="submit" className={link}>
-                Vincular
-              </button>
-            </form>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm font-bold">Telegram</span>
+      {provedores.includes("telegram") ? (
+        <span className="rotulo text-[11px] font-bold text-verde-texto">Conectado</span>
+      ) : (
+        <BotaoVincularTelegram next="/comunidade/perfil" variante="link" className="contents" />
+      )}
+    </div>
   );
 }

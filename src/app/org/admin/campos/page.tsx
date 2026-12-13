@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbArchive, TbArrowBackUp, TbChevronLeft } from "react-icons/tb";
 import Link from "next/link";
 import { arquivarCampoPersonalizadoAction } from "@/app/org/admin/acoes";
@@ -11,6 +12,7 @@ import { listarFormularios } from "@/lib/formularios";
 export const metadata = { title: "Campos personalizados · Administração · MCi" };
 
 export default async function CamposAdminPage() {
+  await exigirAdminNaPagina();
   const [campos, formularios] = await Promise.all([listarCamposPersonalizados(true), listarFormularios()]);
   const ativos = campos.filter((c) => !c.arquivado);
   const arquivados = campos.filter((c) => c.arquivado);

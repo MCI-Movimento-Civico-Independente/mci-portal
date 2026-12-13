@@ -28,9 +28,8 @@ export default async function MembrosPage({ searchParams }: { searchParams: Prom
   const { comite } = await searchParams;
   const [basicos, vinculos, detalhes] = await Promise.all([comitesBasicos(), lerVinculos(), detalhesDosComites()]);
   const pessoas = await pessoasDaLista(vinculos);
-  const gere = vinculos.filter((v) => v.contaId === sessao.conta.id && v.papel === "coordenador").map((v) => v.comite);
   // Se a leitura dos pedidos falhar, a página de membros continua funcionando.
-  const pedidos = await listarPedidos({ contaId: sessao.conta.id, souAdmin: sessao.souAdmin }, gere).catch((erro) => {
+  const pedidos = await listarPedidos({ contaId: sessao.conta.id, souAdmin: sessao.souAdmin }).catch((erro) => {
     console.error("Falha ao ler os pedidos de comitê:", erro);
     return [];
   });

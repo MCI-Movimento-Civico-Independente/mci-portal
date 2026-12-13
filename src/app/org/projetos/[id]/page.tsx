@@ -1,5 +1,6 @@
+import { exigirOrgNaPagina } from "@/lib/auth/exigir";
 import { Suspense } from "react";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { TbFileImport, TbPlus } from "react-icons/tb";
 import { BotaoArquivar } from "@/components/projetos/BotaoArquivar";
 import { DestaqueNoQuadro } from "@/components/projetos/DestaqueNoQuadro";
@@ -8,7 +9,6 @@ import { JanelasTarefa } from "@/components/tarefas/JanelasTarefa";
 import { Botao } from "@/components/ui/Botao";
 import { Card } from "@/components/ui/Card";
 import { listarCamposPersonalizados } from "@/lib/campos-personalizados";
-import { getSessao } from "@/lib/auth/sessao";
 import { hojeSP } from "@/lib/datas";
 import { listarFormularios } from "@/lib/formularios";
 import { listarGrupos } from "@/lib/grupos";
@@ -28,8 +28,7 @@ export default async function ProjetoPage({
 }) {
   const { id } = await params;
   const { tarefa: tarefaId, grupo: grupoParam, status: statusParam, executor: executorParam } = await searchParams;
-  const sessao = await getSessao();
-  if (!sessao) redirect(`/login?next=/org/projetos/${encodeURIComponent(id)}`);
+  const sessao = await exigirOrgNaPagina(`/org/projetos/${id}`);
   if (!UUID.test(id)) notFound();
 
   const [projeto, comites, todosProjetos, todosGrupos, tarefas, membros, formularios, camposPersonalizados, aberta] =

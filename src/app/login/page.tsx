@@ -10,7 +10,6 @@ import { oidcConfigurado } from "@/lib/auth/telegram-oidc";
 export const metadata = { title: "Entrar · MCi" };
 
 const ERROS: Record<string, string> = {
-  google: "Algo deu errado. Tente de novo em alguns minutos.",
   falha: "Algo deu errado. Tente de novo em alguns minutos.",
   telegram: "Algo deu errado. Tente de novo em alguns minutos.",
   config: "O portal está com a configuração do Supabase incompleta. Avise a equipe técnica.",
@@ -58,8 +57,7 @@ async function Formas({
       )}
 
       <Card>
-        <p className="rotulo text-suave">Forma principal</p>
-        <p className="mb-4 mt-2 text-sm">
+        <p className="mb-4 text-sm">
           Use a mesma conta do Telegram que você usa no grupo do MCi.
         </p>
         {oidcConfigurado() ? (
@@ -77,14 +75,6 @@ async function Formas({
           </p>
         )}
       </Card>
-
-      <form action="/auth/google" method="post">
-        <input type="hidden" name="modo" value="login" />
-        {next && <input type="hidden" name="next" value={next} />}
-        <Botao variante="secundario" type="submit" className="w-full">
-          Entrar com Google
-        </Botao>
-      </form>
     </div>
   );
 }

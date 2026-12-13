@@ -15,7 +15,6 @@ export function BarraSuperior({ sessao, foto = null }: { sessao: Sessao; foto?: 
       nome={sessao.nome}
       podeOrg={sessao.podeOrg}
       souAdmin={sessao.souAdmin}
-      temGoogle={sessao.temGoogle}
       foto={foto}
     />
   );

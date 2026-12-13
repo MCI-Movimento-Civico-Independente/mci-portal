@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Documento } from "@/lib/editor/documento";
 import { DOCUMENTOS, PAGINA } from "@/lib/limites";
 import { aoMencionar } from "@/lib/notificacoes/eventos";
@@ -38,10 +39,16 @@ const inicioDaLixeira = () => new Date(Date.now() - PAGINA.diasNaLixeira * 86_40
 const nomeDe = (a: { nome: string | null } | null) => a?.nome?.trim() || "Membro";
 
 type Contexto = { pastas: Awaited<ReturnType<typeof todasAsPastas>>; acesso: Acesso };
-export async function contextoDe(quem: QuemDoc): Promise<Contexto> {
+async function lerContexto(quem: QuemDoc): Promise<Contexto> {
   const [pastas, acesso] = await Promise.all([todasAsPastas(), acessoDe(quem)]);
   return { pastas, acesso };
 }
+// Ao desenhar a tela, o layout, a árvore e cada lista pedem o mesmo contexto: uma leitura por
+// requisição. Fora do desenho (Server Actions e rotas) o cache do React não guarda nada.
+const contextoMemo = cache((contaId: string, souAdmin: boolean) => lerContexto({ contaId, souAdmin }));
+export const contextoDe = (quem: QuemDoc): Promise<Contexto> => contextoMemo(quem.contaId, quem.souAdmin);
+/** Sem cache, para reler depois de mudar as pastas na mesma requisição. */
+export const contextoAtual = lerContexto;
 const ve = (c: Contexto, pastaId: string | null) => podeVerPasta(c.pastas, pastaId, c.acesso);
 /** Pasta de modelos e afins: todos veem, só admins alteram. */
 const edita = (c: Contexto, pastaId: string | null) => podeEditarPasta(c.pastas, pastaId, c.acesso);

@@ -3,7 +3,8 @@ import { depois } from "@/lib/notificacoes/servidor";
 import { avisarNoTelegram, pedirConviteDeComite } from "@/lib/notificacoes/telegram";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { premiarEntradaNoComite } from "@/lib/xp";
-import { podeGerir, type Quem } from "./membros";
+import { papeisDe, podeGerir, type Quem } from "./membros";
+import { COORDENACAO_GERAL, ehCoordenacaoGeral } from "./regras";
 
 // Pedidos para entrar num comitê, feitos pela comunidade (o bot grava em pedidos_comite pelo
 // Telegram da pessoa). Aqui a coordenação decide: aprovar põe a pessoa em comite_membros.
@@ -31,13 +32,17 @@ const SEM_TABELA = new Set(["PGRST205", "42P01"]);
 const SEM_COLUNA = "42703";
 const STATUS = new Set<string>(["pendente", "aprovado", "recusado"]);
 
-/** Pedidos (de qualquer status) dos comitês que `quem` pode gerir (admin: todos), do mais novo ao mais antigo. */
-export async function listarPedidos(quem: Quem, comitesQueGere: string[]): Promise<PedidoDeComite[]> {
-  if (!quem.souAdmin && comitesQueGere.length === 0) return [];
+/** Pedidos (de qualquer status) que `quem` pode decidir, do mais novo ao mais antigo. */
+export async function listarPedidos(quem: Quem): Promise<PedidoDeComite[]> {
+  const papeis = await papeisDe(quem);
+  const todos = ehCoordenacaoGeral(papeis);
+  // O admin que não é da coordenação geral só decide os do próprio Comitê de Coordenação.
+  const comitesQueGere = quem.souAdmin ? [...new Set([...papeis.coordena, COORDENACAO_GERAL])] : [...papeis.coordena];
+  if (!todos && comitesQueGere.length === 0) return [];
   const db = createAdminClient();
   const ler = (colunas: string) => {
     let c = db.from("pedidos_comite").select(colunas).order("id", { ascending: false }).limit(300);
-    if (!quem.souAdmin) c = c.in("comite", comitesQueGere);
+    if (!todos) c = c.in("comite", comitesQueGere);
     return c;
   };
   let resp = await ler("id, telegram_id, comite, habilidades, disponibilidade, status, criado_em");
@@ -106,7 +111,7 @@ export async function decidirPedido(quem: Quem, pedidoId: number, aprovar: boole
   const comite = pedido.comite as string;
   const porque = motivo?.trim().slice(0, 300) ?? "";
   if (!aprovar && porque.length < 3) return { erro: "Escreva o motivo da recusa." };
-  if (!(await podeGerir(comite, quem))) return { erro: "Só a coordenação do comitê ou um admin decide este pedido." };
+  if (!(await podeGerir(comite, quem))) return { erro: "Só a coordenação do comitê ou a coordenação geral decide este pedido." };
 
   const { data: ident, error: e2 } = await db.from("identidades").select("conta_id").eq("provedor", "telegram").eq("externo_id", String(pedido.telegram_id)).maybeSingle();
   if (e2) throw e2;

@@ -125,7 +125,6 @@ const SESSAO: Sessao = {
   inicial: "V",
   xp: 740,
   nivel: { numero: 4, nome: "Fiscal", proximo: "Articulador", xpFaltando: 260, progresso: 0.65 },
-  temGoogle: false,
   podeOrg: true,
   souAdmin: true,
 };

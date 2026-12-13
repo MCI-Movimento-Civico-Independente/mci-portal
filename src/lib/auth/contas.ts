@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Papel } from "./destino";
@@ -52,12 +53,11 @@ export async function criarContaComIdentidade(
   nome: string,
   provedor: string,
   externoId: string,
-  authUserId?: string,
 ): Promise<Conta> {
   const admin = createAdminClient();
   const { data: nova, error } = await admin
     .from("contas")
-    .insert({ nome, ...(authUserId ? { auth_user_id: authUserId } : {}) })
+    .insert({ nome })
     .select(COLUNAS)
     .single();
   if (error) throw error;
@@ -140,7 +140,10 @@ async function garantirUsuarioAuth(conta: Conta, emailNovo: string) {
       if (lista.users.length < 1000) break;
     }
     if (!usuario) throw error ?? new Error("Não foi possível criar o usuário do Auth.");
-    await admin.auth.admin.updateUserById(usuario.id, { app_metadata: appMetadata });
+    // Esse usuário pode ter sido cadastrado por outra pessoa com o mesmo endereço (o Supabase
+    // aceita cadastro por e-mail): uma senha nova e descartada tira o acesso dela.
+    const { error: erroSenha } = await admin.auth.admin.updateUserById(usuario.id, { app_metadata: appMetadata, password: randomBytes(48).toString("base64url") });
+    if (erroSenha) throw erroSenha;
   }
 
   const { error: erroVinculo } = await admin
@@ -174,9 +177,4 @@ export async function criarSessao(conta: Conta, emailNovo: string) {
   });
   if (erroOtp) throw erroOtp;
   return usuario.id;
-}
-
-/** Remove um usuário do Auth que sobrou (ex.: o do Google quando a conta usa outro). */
-export async function descartarUsuarioAuth(authUserId: string) {
-  await createAdminClient().auth.admin.deleteUser(authUserId);
 }

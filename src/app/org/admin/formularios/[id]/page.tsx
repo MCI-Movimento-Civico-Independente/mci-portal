@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbChevronLeft, TbTrash } from "react-icons/tb";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,6 +14,7 @@ import { comitesBasicos } from "@/lib/organizacao";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function FormularioAdminPage({ params }: { params: Promise<{ id: string }> }) {
+  await exigirAdminNaPagina();
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const [formularios, comites, personalizados] = await Promise.all([

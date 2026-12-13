@@ -1,18 +1,19 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { TbChevronLeft } from "react-icons/tb";
 import Link from "next/link";
 import { SeletorPapel } from "@/components/admin/SeletorPapel";
 import { Botao } from "@/components/ui/Botao";
 import { Card } from "@/components/ui/Card";
 import { listarContas } from "@/lib/admin";
-import { getSessao } from "@/lib/auth/sessao";
 
 export const metadata = { title: "Membros e acessos · MCi" };
 
 const ROTULO_PROVEDOR: Record<string, string> = { telegram: "Telegram", google: "Google" };
 
 export default async function MembrosAdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const sessao = await exigirAdminNaPagina("/org/admin/membros");
   const { q } = await searchParams;
-  const [contas, sessao] = await Promise.all([listarContas(q), getSessao()]);
+  const contas = await listarContas(q);
 
   return (
     <div className="flex max-w-4xl flex-col gap-6">

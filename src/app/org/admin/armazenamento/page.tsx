@@ -1,3 +1,4 @@
+import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import Link from "next/link";
 import { connection } from "next/server";
 import { resumoDeArmazenamento } from "@/lib/armazenamento";
@@ -16,6 +17,7 @@ function Barra({ valor, maximo, alerta }: { valor: number; maximo: number; alert
 }
 
 export default async function ArmazenamentoPage() {
+  await exigirAdminNaPagina();
   // Os números mudam a cada envio: nunca entram na página pré-renderizada.
   await connection();
   const r = await resumoDeArmazenamento();

@@ -8,6 +8,7 @@ import {
   buscarContas,
   buscarPessoas,
   mudarPapelNoComite,
+  papeisDe,
   podeGerir,
   removerMembro,
   type PapelNoComite,
@@ -16,6 +17,7 @@ import {
   type Situacao,
 } from "@/lib/comites/membros";
 import { decidirPedido } from "@/lib/comites/pedidos";
+import { podeConfigurarPedidos } from "@/lib/comites/regras";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { comitesBasicos } from "@/lib/organizacao";
 
@@ -87,11 +89,11 @@ export async function decidirPedidoAction(pedidoId: number, aprovar: boolean, mo
   }
 }
 
-/** Liga ou desliga os pedidos da comunidade para um comitê. Só admin. */
+/** Liga ou desliga os pedidos da comunidade para um comitê. */
 export async function aceitarPedidosAction(comite: string, ativo: boolean): Promise<{ erro?: string }> {
   const quem = await exigirOrg();
-  if (!quem.souAdmin) return { erro: "Só um admin liga ou desliga os pedidos." };
   try {
+    if (!podeConfigurarPedidos(await papeisDe(quem))) return { erro: "Só a coordenação geral ou um admin liga ou desliga os pedidos." };
     if (typeof ativo !== "boolean" || !(await comiteExiste(comite))) return { erro: "Não deu para entender o pedido. Atualize a página e tente de novo." };
     const { error } = await createAdminClient().from("comites_org").update({ ativo }).eq("slug", comite);
     if (error) throw error;

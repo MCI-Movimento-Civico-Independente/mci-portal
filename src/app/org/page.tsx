@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import { exigirOrgNaPagina } from "@/lib/auth/exigir";
 import { InicioView } from "@/components/org/InicioView";
-import { getSessao } from "@/lib/auth/sessao";
 import { COTA_ORGANIZACAO } from "@/lib/limites";
 import { usoGeral } from "@/lib/paginas/arquivos";
 import { somarDias } from "@/lib/calendario";
@@ -16,8 +15,7 @@ import { tarefasAbertasDe } from "@/lib/tarefas";
 const NO_QUADRO = 4;
 
 export default async function InicioPage() {
-  const sessao = await getSessao();
-  if (!sessao) redirect("/login?next=/org");
+  const sessao = await exigirOrgNaPagina("/org");
   const hoje = hojeSP();
   const [abertas, comites, reunioes, debates] = await Promise.all([
     tarefasAbertasDe(sessao.conta.id),

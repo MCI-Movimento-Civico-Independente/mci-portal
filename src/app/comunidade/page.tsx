@@ -15,8 +15,6 @@ import { hojeSP } from "@/lib/datas";
 export const metadata = { title: "Comunidade · MCi" };
 
 const AVISOS: Record<string, string> = {
-  google_vinculado: "Google vinculado à sua conta.",
-  google_outra_conta: "Esse Google já está vinculado a outra conta MCI.",
   telegram_vinculado: "Telegram vinculado! Agora você pode votar, enviar e participar.",
   telegram_outra_conta: "Esse Telegram já está vinculado a outra conta MCI.",
 };

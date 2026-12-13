@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { EditarProjeto } from "@/components/projetos/EditarProjeto";
 import { QuemPodeVer } from "@/components/projetos/QuemPodeVer";
 import { AbasProjeto } from "@/components/paginas/AbasProjeto";
 import { getSessao } from "@/lib/auth/sessao";
@@ -38,7 +39,8 @@ export default async function ProjetoLayout({ children, params }: { children: Re
             <span className="rotulo ml-3 border-2 border-borda-forte px-2 py-1 align-middle font-bold normal-case">Arquivado</span>
           )}
         </h1>
-        <div className="mb-2">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <EditarProjeto id={id} nome={projeto.nome} descricao={projeto.descricao} />
           <QuemPodeVer projetoId={id} atual={restrito} comites={comites} />
         </div>
         <AbasProjeto projetoId={id} abas={abas.map((a) => ({ id: a.id, titulo: a.titulo, tipo: a.tipo }))} />
