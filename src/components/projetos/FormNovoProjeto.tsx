@@ -53,7 +53,7 @@ export function FormNovoProjeto({ comites, comiteFixo, aoCriar }: { comites: Com
           <option value="">Toda a organização</option>
           {comites.map((c) => (
             <option key={c.slug} value={c.slug}>
-              Só o comitê: {c.nome} (e admins)
+              Só o comitê: {c.nome} (coordenação e admins também veem)
             </option>
           ))}
         </select>

@@ -1,4 +1,5 @@
 import "server-only";
+import { COORDENACAO_GERAL } from "@/lib/comites/regras";
 import { after } from "next/server";
 import { enviarConvites } from "@/lib/reunioes/envios";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -49,7 +50,7 @@ export function depois(tarefa: () => Promise<unknown>) {
 }
 
 /**
- * Tira os avisos de projetos restritos para quem não é do comitê (nem admin): nem o sininho nem o
+ * Tira os avisos de projetos restritos para quem não é do comitê (nem admin, nem da coordenação): nem o sininho nem o
  * Telegram devem mostrar o título de uma tarefa que a pessoa não vê. Sem a migração, nada muda.
  */
 async function soQuemPodeVer(lista: NovaNotificacao[]): Promise<NovaNotificacao[]> {
@@ -65,7 +66,7 @@ async function soQuemPodeVer(lista: NovaNotificacao[]): Promise<NovaNotificacao[
   if (!restritos.size) return lista;
   const contas = [...new Set(lista.map((n) => n.contaId))];
   const [membros, admins] = await Promise.all([
-    db.from("comite_membros").select("conta_id, comite_slug").in("conta_id", contas).in("comite_slug", [...new Set(restritos.values())]),
+    db.from("comite_membros").select("conta_id, comite_slug").in("conta_id", contas).in("comite_slug", [...new Set([...restritos.values(), COORDENACAO_GERAL])]),
     db.from("contas").select("id").in("id", contas).eq("papel", "admin"),
   ]);
   if (membros.error) throw membros.error;
@@ -74,7 +75,7 @@ async function soQuemPodeVer(lista: NovaNotificacao[]): Promise<NovaNotificacao[
   const souAdmin = new Set((admins.data ?? []).map((a) => a.id as string));
   return lista.filter((n) => {
     const comite = n.projetoId ? restritos.get(n.projetoId) : undefined;
-    return !comite || souAdmin.has(n.contaId) || dentro.has(`${n.contaId}|${comite}`);
+    return !comite || souAdmin.has(n.contaId) || dentro.has(`${n.contaId}|${comite}`) || dentro.has(`${n.contaId}|${COORDENACAO_GERAL}`);
   });
 }
 

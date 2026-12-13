@@ -20,7 +20,7 @@ export function CartaoProjeto({ projeto, nomeComite, restritoA }: { projeto: Pro
       <div className="flex flex-col gap-2 pr-6">
         <p className="rotulo flex items-center gap-1.5 text-suave">
           {nomeComite}
-          {restritoA && <TbLock size={12} aria-label={`Visível só para o comitê ${restritoA} e admins`} />}
+          {restritoA && <TbLock size={12} aria-label={`Visível só para ${restritoA}, a coordenação e admins`} />}
         </p>
         <h3 className="text-lg font-semibold leading-snug">{nome}</h3>
         {descricao && <p className="line-clamp-2 text-sm text-suave">{descricao}</p>}

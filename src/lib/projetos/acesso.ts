@@ -2,15 +2,16 @@ import "server-only";
 import { cache } from "react";
 import type { Quem } from "@/lib/auth/projetos";
 import { getSessao } from "@/lib/auth/sessao";
+import { COORDENACAO_GERAL } from "@/lib/comites/regras";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// Projetos restritos: com `restrito_ao_comite` preenchido, só membros do comitê e admins veem o
-// projeto e tudo dentro dele. Aqui mora a regra; o resto do código pergunta "quais projetos esta
+// Projetos restritos: com `restrito_ao_comite` preenchido, só membros do comitê, admins e quem está
+// no Comitê de Coordenação (que acompanha o trabalho de todos) veem o projeto e tudo dentro dele. Aqui mora a regra; o resto do código pergunta "quais projetos esta
 // pessoa NÃO vê?" (a lista costuma ser vazia ou bem curta) e filtra por ela.
 
 const SEM_COLUNA = "42703";
 
-/** Ids dos projetos que a pessoa não pode ver. Admin não tem nenhum. Sem a migração, ninguém tem. */
+/** Ids dos projetos que a pessoa não pode ver. Admin e Comitê de Coordenação não têm nenhum. Sem a migração, ninguém tem. */
 export const ocultosDe = cache(async (contaId: string, souAdmin: boolean): Promise<ReadonlySet<string>> => {
   if (souAdmin) return new Set();
   const db = createAdminClient();
@@ -24,6 +25,7 @@ export const ocultosDe = cache(async (contaId: string, souAdmin: boolean): Promi
   }
   if (membros.error) throw membros.error;
   const meus = new Set((membros.data ?? []).map((m) => m.comite_slug as string));
+  if (meus.has(COORDENACAO_GERAL)) return new Set();
   return new Set((projetos.data ?? []).filter((p) => !meus.has(p.restrito_ao_comite as string)).map((p) => p.id as string));
 });
 
@@ -103,9 +105,10 @@ export async function erroAoRestringir(comite: string, quem: { contaId: string; 
   if (error) throw error;
   if (!data) return "Comitê não encontrado.";
   if (quem.souAdmin) return null;
-  const m = await db.from("comite_membros").select("conta_id").eq("conta_id", quem.contaId).eq("comite_slug", comite).maybeSingle();
+  // Quem está na coordenação continua vendo tudo, então não tem como se trancar para fora.
+  const m = await db.from("comite_membros").select("comite_slug").eq("conta_id", quem.contaId).in("comite_slug", [comite, COORDENACAO_GERAL]);
   if (m.error) throw m.error;
-  return m.data ? null : "Você só pode restringir a um comitê de que faz parte.";
+  return m.data?.length ? null : "Você só pode restringir a um comitê de que faz parte.";
 }
 
 /** Muda "quem pode ver". Quem vê o projeto pode mudar. */
