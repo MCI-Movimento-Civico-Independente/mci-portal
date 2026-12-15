@@ -989,3 +989,18 @@ a[data-destaque="true"] {
     transform: scale(0);
   }
 }
+
+/* Jogos: a carta vira quando o relator revela a resposta. */
+@keyframes virar-carta {
+  from {
+    transform: perspective(600px) rotateY(90deg);
+  }
+  to {
+    transform: perspective(600px) rotateY(0deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-\[virar-carta_\.35s_ease-out\] {
+    animation: none;
+  }
+}
