@@ -30,11 +30,11 @@ export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: 
 export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; respostas?: (string | null)[] | null; alvo?: boolean; rotulo?: string }) {
   return (
     <div
-      className={`flex h-64 w-48 shrink-0 flex-col justify-between border-2 bg-[#000001] p-4 text-[#ecddd9] sm:h-72 sm:w-56 ${
+      className={`flex h-44 w-32 shrink-0 flex-col justify-between border-2 bg-[#000001] p-3 text-[#ecddd9] sm:h-64 sm:w-48 sm:p-4 ${
         alvo ? "border-marca outline-4 outline-offset-4 outline-marca" : "border-ouro"
       }`}
     >
-      <p className="text-lg font-bold leading-snug sm:text-xl">
+      <p className="text-sm font-bold leading-snug sm:text-lg">
         <TextoDaPauta texto={texto} respostas={respostas} />
       </p>
       <p className="rotulo text-[9px] text-ouro">{rotulo ?? "Plenário do Absurdo"}</p>
