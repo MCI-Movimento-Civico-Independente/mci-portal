@@ -10,6 +10,7 @@ const TODAS = [
   { href: "/comunidade/debates", rotulo: "Debates", icone: TbMessages },
   { href: "/comunidade/comites", rotulo: "Comitês" },
   { href: "/comunidade/eventos", rotulo: "Eventos" },
+  { href: "/comunidade/jogos", rotulo: "Jogos" },
   { href: "/comunidade/enviar", rotulo: "Enviar", icone: TbPencil },
   { href: "/comunidade/perfil", rotulo: "Perfil", icone: TbUser, soNoCelular: true },
 ];
