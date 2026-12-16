@@ -18,6 +18,7 @@ import {
   MAX_TEXTO_CARTA,
   normalizarTexto,
   pacoteAdmin,
+  type Repetida,
 } from "@/lib/jogos/cartas-admin";
 
 // Pacotes e cartas dos jogos. Server Actions são endpoints públicos: cada uma confere que a sessão é de um admin.
@@ -40,6 +41,10 @@ function revalidar(slug?: string) {
   revalidatePath("/org/admin/cartas");
   if (slug) revalidatePath(`/org/admin/cartas/${slug}`);
   revalidatePath("/comunidade/jogos", "layout");
+}
+
+function avisoDeRepetida(r: Repetida) {
+  return `Essa carta já existe no pacote "${r.nomeDoPacote.replace(/\s*\(\+18\)\s*/, "")}"${r.ativa ? "" : " (desativada)"}: "${r.texto}"`;
 }
 
 /** Confere o texto de uma carta e devolve o texto limpo ou o erro. */
@@ -113,7 +118,8 @@ export async function criarCartaAction(pacote: string, anterior: EstadoCartas, f
   if ("erro" in v) return v;
   try {
     if (!(await pacoteAdmin(pacote))) return { erro: "Esse pacote não existe mais." };
-    if ((await criarCarta(pacote, v.tipo, v.texto)) === "repetida") return { erro: "Esse pacote já tem uma carta igual." };
+    const r = await criarCarta(pacote, v.tipo, v.texto);
+    if (r !== "ok") return { erro: avisoDeRepetida(r) };
   } catch (erro) {
     console.error("Falha ao criar carta:", erro);
     return ERRO;
@@ -130,7 +136,8 @@ export async function editarCartaAction(id: number, _anterior: EstadoCartas, for
     if (!carta) return { erro: "Essa carta não existe mais." };
     const v = validarCarta(carta.tipo, texto(form.get("texto")));
     if ("erro" in v) return v;
-    if ((await editarCarta(id, v.texto, carta.tipo)) === "repetida") return { erro: "Esse pacote já tem uma carta igual." };
+    const r = await editarCarta(id, v.texto, carta.tipo);
+    if (r !== "ok") return { erro: avisoDeRepetida(r) };
     revalidar(carta.pacote);
   } catch (erro) {
     console.error("Falha ao editar carta:", erro);

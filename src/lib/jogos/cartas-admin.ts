@@ -85,17 +85,52 @@ export async function definirPacoteAtivo(slug: string, ativo: boolean) {
   if (error) throw error;
 }
 
-/** Cria uma carta. Devolve "repetida" se o pacote já tem uma igual. */
-export async function criarCarta(pacote: string, tipo: "pauta" | "resposta", texto: string): Promise<"ok" | "repetida"> {
+/**
+ * Chave para comparar cartas: sem acento, sem pontuação, sem diferença de maiúscula e espaço.
+ * "Uma ata de 47 páginas." e "uma ata de 47 paginas" viram a mesma chave.
+ */
+export function chaveDaCarta(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/_{3,}/g, " _ ")
+    .replace(/[^a-z0-9_]+/g, " ")
+    .trim();
+}
+
+export type Repetida = { repetida: true; pacote: string; nomeDoPacote: string; texto: string; ativa: boolean };
+
+/** Procura uma carta igual (mesmo tipo, mesma chave) em qualquer pacote do jogo, ativa ou não. */
+async function acharRepetida(tipo: "pauta" | "resposta", texto: string, ignorarId?: number): Promise<Repetida | null> {
+  const chave = chaveDaCarta(texto);
+  const [cartas, pacotes] = await Promise.all([
+    db().from("cartas").select("id, pacote, texto, ativa").eq("tipo", tipo).limit(20000),
+    db().from("cartas_pacotes").select("slug, nome"),
+  ]);
+  if (cartas.error) throw cartas.error;
+  if (pacotes.error) throw pacotes.error;
+  const igual = (cartas.data ?? []).find((c) => c.id !== ignorarId && chaveDaCarta(c.texto) === chave);
+  if (!igual) return null;
+  const nome = (pacotes.data ?? []).find((p) => p.slug === igual.pacote)?.nome ?? igual.pacote;
+  return { repetida: true, pacote: igual.pacote, nomeDoPacote: nome, texto: igual.texto, ativa: igual.ativa };
+}
+
+/** Cria uma carta, se não houver outra igual em nenhum pacote. */
+export async function criarCarta(pacote: string, tipo: "pauta" | "resposta", texto: string): Promise<"ok" | Repetida> {
+  const repetida = await acharRepetida(tipo, texto);
+  if (repetida) return repetida;
   const { error } = await db().from("cartas").insert({ pacote, tipo, texto, lacunas: tipo === "pauta" ? contarLacunas(texto) : 0 });
-  if (error?.code === "23505") return "repetida";
+  if (error?.code === "23505") return { repetida: true, pacote, nomeDoPacote: pacote, texto, ativa: true };
   if (error) throw error;
   return "ok";
 }
 
-export async function editarCarta(id: number, texto: string, tipo: "pauta" | "resposta"): Promise<"ok" | "repetida"> {
+export async function editarCarta(id: number, texto: string, tipo: "pauta" | "resposta"): Promise<"ok" | Repetida> {
+  const repetida = await acharRepetida(tipo, texto, id);
+  if (repetida) return repetida;
   const { error } = await db().from("cartas").update({ texto, lacunas: tipo === "pauta" ? contarLacunas(texto) : 0 }).eq("id", id);
-  if (error?.code === "23505") return "repetida";
+  if (error?.code === "23505") return { repetida: true, pacote: "", nomeDoPacote: "este pacote", texto, ativa: true };
   if (error) throw error;
   return "ok";
 }
