@@ -8,11 +8,14 @@ import type { Pacote } from "@/lib/jogos/servidor";
 
 const campo = "min-h-11 w-full border-2 border-borda-forte bg-cartao px-3 text-sm focus:border-inverso focus:outline-none";
 
+/** Pacotes para maiores de 18 (marcados com "+18" no nome) começam desmarcados: quem cria a sala escolhe. */
+const ehMaisDe18 = (p: Pacote) => p.nome.includes("+18");
+
 /** Formulário de sala nova: nome, pacotes de cartas, pontos, tempo e lotação. */
 export function CriarSala({ jogo, pacotes, nomePadrao }: { jogo: string; pacotes: Pacote[]; nomePadrao: string }) {
   const router = useRouter();
   const [nome, setNome] = useState(nomePadrao);
-  const [marcados, setMarcados] = useState<string[]>(pacotes.map((p) => p.slug));
+  const [marcados, setMarcados] = useState<string[]>(pacotes.filter((p) => !ehMaisDe18(p)).map((p) => p.slug));
   const [pontos, setPontos] = useState(7);
   const [tempo, setTempo] = useState<string>("");
   const [max, setMax] = useState(10);
@@ -51,7 +54,10 @@ export function CriarSala({ jogo, pacotes, nomePadrao }: { jogo: string; pacotes
           <label key={p.slug} className="flex cursor-pointer items-start gap-3 border-2 border-borda p-3 has-checked:border-inverso has-checked:bg-ouro-suave">
             <input type="checkbox" checked={marcados.includes(p.slug)} onChange={() => alternar(p.slug)} className="mt-1 size-4 accent-marca" />
             <span className="min-w-0">
-              <span className="block font-bold">{p.nome}</span>
+              <span className="flex items-center gap-2 font-bold">
+                {p.nome.replace(/\s*\(\+18\)\s*/, "")}
+                {ehMaisDe18(p) && <span className="rotulo bg-marca px-1.5 py-0.5 text-[9px] text-sobre-marca">+18</span>}
+              </span>
               {p.descricao && <span className="block text-xs text-suave">{p.descricao}</span>}
               <span className="rotulo mt-1 block text-[10px] text-suave">
                 {p.pautas} pautas · {p.respostas} respostas
