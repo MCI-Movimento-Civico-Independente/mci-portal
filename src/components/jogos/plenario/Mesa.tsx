@@ -1,47 +1,56 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { TbCheck, TbClock, TbCopy, TbCrown, TbHandGrab, TbLogout, TbMaximize, TbMinimize, TbPlus, TbPointerFilled, TbRobot, TbX } from "react-icons/tb";
+import { TbArrowLeft, TbCheck, TbClock, TbCopy, TbCrown, TbMaximize, TbMinimize, TbPlus, TbRobot, TbUsers, TbVolume, TbVolumeOff, TbX } from "react-icons/tb";
 import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { jogarAction, lerVisaoAction, type Jogada } from "@/app/comunidade/jogos/acoes";
 import { MIN_JOGADORES, type Visao } from "@/lib/jogos/plenario/motor";
 import { useSalaAoVivo } from "../useSalaAoVivo";
+import { Maozinhas, type DonoDaMao } from "../Maozinhas";
+import { PlacaDoLugar, SalaDeJogos, TampoDaMesa } from "../Ambiente";
+import { definirMudo, destravarAudio, estaMudo, tocar } from "../sons";
 import { CartaPauta, CartaResposta, VersoDaCarta } from "./Cartas";
 
-// A mesa do Plenário do Absurdo. Tudo o que muda o jogo vai para o servidor (jogarAction); a mesa
-// só mostra a visão que o servidor devolve. As mãozinhas andam pelo canal ao vivo, sem banco.
+// A mesa do Plenário do Absurdo, em tela cheia: uma sala de jogos com a mesa no meio.
+// Tudo o que muda o jogo vai para o servidor (jogarAction); a mesa só mostra a visão que o
+// servidor devolve. As mãozinhas andam pelo canal ao vivo, sem banco.
+//
+// A mesa fica num "palco" de tamanho fixo (em px do palco) que a tela escala para caber. Assim a
+// posição de uma mãozinha (0 a 1 no palco) aponta para o mesmo lugar da mesa em qualquer tela.
+// Os controles (barra de cima, placar e a mão de cartas) ficam fora do palco, no tamanho da tela.
 
 type Inicial = { visao: Visao; versao: number; fotos: Record<string, string> } | null;
 
-/** Cores das mãozinhas, uma por lugar na mesa. */
-const CORES = ["#d54a24", "#237a3b", "#8660c6", "#1f6690", "#b8860b", "#c9306e", "#0f7c7c", "#6e4429", "#55504e", "#2f4bd1"];
+/** Cores das mãozinhas e dos lugares, uma por jogador. */
+const CORES = ["#d54a24", "#2f8f4e", "#8660c6", "#1f6690", "#b8860b", "#c9306e", "#0f7c7c", "#8a5a3b", "#55504e", "#2f4bd1"];
+
+/** Palco: tamanho de desenho da mesa (deitada) e da tela em pé (celular). */
+const PALCO = {
+  deitado: { w: 1280, h: 800, mesa: { left: 90, top: 30, width: 1100, height: 700 }, inclinacao: 30, perspectiva: 1700 },
+  emPe: { w: 800, h: 1180, mesa: { left: 30, top: 40, width: 740, height: 1080 }, inclinacao: 18, perspectiva: 1600 },
+};
 
 type ItemArrastado = { tipo: "mao"; id: number; texto: string } | { tipo: "resposta"; indice: number; textos: string[] };
-type Arrasto = ItemArrastado & { x: number; y: number };
 
 const LIMIAR_ARRASTO = 6;
+const SEGUNDOS_PARA_PROXIMA = 6;
 
-// A mesa é a exceção da marca: madeira e sombra só no tampo, o resto segue chapado.
-const OCTOGONO = "polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%)";
-const MADEIRA = "radial-gradient(ellipse at 50% 45%, rgba(255,214,160,.18), rgba(0,0,0,.25) 75%), repeating-linear-gradient(93deg, #7a4a2a 0 7px, #84522f 7px 15px, #6f4124 15px 22px, #7d4c2b 22px 31px)";
-const MADEIRA_ESCURA = "repeating-linear-gradient(88deg, #4a2a16 0 6px, #55311b 6px 12px, #41250f 12px 19px)";
-
-function VersoNaMesa() {
-  return <div className="h-12 w-9 -rotate-6 border-2 border-[#000001] bg-marca shadow-[0_6px_10px_rgba(0,0,0,.5)]" aria-label="já respondeu" />;
-}
+/** Pausa antes de um bot agir, para dar tempo de ver (e não parecer máquina). */
+const pausaDosBots = () => 500 + Math.random() * 1100;
+const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const dentroDe = (c: DOMRect | undefined, x: number, y: number, folga = 0) => !!c && x >= c.left - folga && x <= c.right + folga && y >= c.top - folga && y <= c.bottom + folga;
 
 function PilhaDeCartas() {
   return (
-    <div className="relative h-44 w-32 sm:h-56 sm:w-40">
-      {[3, 2, 1, 0].map((n) => (
-        <div key={n} className="absolute inset-0 border-2 border-[#000001] bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 3 ? "0 14px 20px rgba(0,0,0,.5)" : undefined }} />
+    <div className="relative h-[200px] w-[144px]" aria-hidden="true">
+      {[4, 3, 2, 1].map((n) => (
+        <div key={n} className="absolute inset-0 border-2 border-[#000001] bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 4 ? "0 18px 22px rgba(0,0,0,.55)" : undefined }} />
       ))}
       <div className="absolute inset-0 flex flex-col justify-between border-2 border-[#000001] bg-white p-3 text-[#000001]">
-        <span className="font-impacto text-xl uppercase leading-none">Plenário do Absurdo</span>
-        <span className="rotulo text-[8px]">Respostas</span>
+        <span className="font-impacto text-[26px] uppercase leading-none">Plenário do Absurdo</span>
+        <span className="rotulo text-[9px]">Respostas</span>
       </div>
     </div>
   );
@@ -56,12 +65,22 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   const [erroDeEntrada, setErroDeEntrada] = useState<string | null>(null);
   const [ocupado, iniciarTransicao] = useTransition();
   const [selecao, setSelecao] = useState<number[]>([]);
-  const [arrasto, setArrasto] = useState<Arrasto | null>(null);
+  const [arrasto, setArrasto] = useState<(ItemArrastado & { x: number; y: number }) | null>(null);
   const [sobreAPauta, setSobreAPauta] = useState(false);
   const [copiado, setCopiado] = useState(false);
-  const mesaRef = useRef<HTMLDivElement>(null);
+  const [placarAberto, setPlacarAberto] = useState(false);
+  const telaRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const palcoRef = useRef<HTMLDivElement>(null);
   const pautaRef = useRef<HTMLDivElement>(null);
-  const arrastoRef = useRef<Arrasto | null>(null);
+  const cartasDaMaoRef = useRef<HTMLUListElement>(null);
+  const fantasmaRef = useRef<HTMLDivElement>(null);
+  const arrastoRef = useRef<ItemArrastado | null>(null);
+  const lugaresRef = useRef<Record<string, { x: number; y: number }>>({});
+  const visaoRef = useRef(visao);
+  useEffect(() => {
+    visaoRef.current = visao;
+  }, [visao]);
 
   const aplicarResposta = useCallback((r: { visao: Visao; versao: number; fotos: Record<string, string> }) => {
     if (r.versao < versaoRef.current) return;
@@ -105,6 +124,23 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     [salaId, aplicarResposta, atualizar],
   );
 
+  /** Jogada automática (próxima rodada, bots): sem mensagem de erro, porque outra tela pode ter feito antes. */
+  const jogarEmSilencio = useCallback(
+    async (jogada: Jogada) => {
+      const r = await jogarAction(salaId, jogada);
+      if (r.ok) aplicarResposta(r);
+      else void atualizar();
+    },
+    [salaId, aplicarResposta, atualizar],
+  );
+
+  // Some o aviso de erro depois de um tempo.
+  useEffect(() => {
+    if (!erro) return;
+    const t = setTimeout(() => setErro(null), 5000);
+    return () => clearTimeout(t);
+  }, [erro]);
+
   // Entrar na sala ao abrir o link.
   const entrou = useRef(false);
   useEffect(() => {
@@ -116,11 +152,12 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     });
   }, [inicial, salaId, aplicarResposta]);
 
-  const { online, cursores, conectado, moverCursor } = useSalaAoVivo({
+  const temVisao = !!visao;
+  const { online, maos, conectado, moverCursor } = useSalaAoVivo({
     salaId,
     eu,
     nome: meuNome,
-    ligado: !!visao,
+    ligado: temVisao,
     aoMudarEstado: (versao) => {
       if (versao > versaoRef.current) void atualizar();
     },
@@ -128,24 +165,67 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
   // Sem o canal ao vivo (rede ruim), a mesa ainda se atualiza sozinha.
   useEffect(() => {
-    if (!visao) return;
+    if (!temVisao) return;
     const relogio = setInterval(() => document.visibilityState === "visible" && void atualizar(), conectado ? 20_000 : 4_000);
     return () => clearInterval(relogio);
-  }, [visao, conectado, atualizar]);
+  }, [temVisao, conectado, atualizar]);
 
-  // Minha mãozinha: manda a posição relativa à mesa enquanto o ponteiro se mexe.
+  // ---------- Palco: escala para caber na tela ----------
+
+  const [palco, setPalco] = useState({ escala: 0.5, emPe: false });
   useEffect(() => {
-    if (!visao) return;
+    const area = areaRef.current;
+    if (!area) return;
+    const medir = () => {
+      const { width, height } = area.getBoundingClientRect();
+      const emPe = width < height * 0.85;
+      const p = emPe ? PALCO.emPe : PALCO.deitado;
+      setPalco({ escala: Math.max(0.2, Math.min(width / p.w, height / p.h)), emPe });
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(area);
+    return () => ro.disconnect();
+  }, [temVisao]);
+  const desenho = palco.emPe ? PALCO.emPe : PALCO.deitado;
+
+  /** Centro de um retângulo da tela em coordenadas do palco (0 a 1). */
+  const noPalco = useCallback((c: DOMRect | undefined) => {
+    const p = palcoRef.current?.getBoundingClientRect();
+    if (!c || !p) return null;
+    return { x: (c.left + c.width / 2 - p.left) / p.width, y: (c.top + c.height / 2 - p.top) / p.height };
+  }, []);
+
+  // Onde fica cada lugar (para as mãos de quem mexe nas próprias cartas e para os bots).
+  useEffect(() => {
+    const p = palcoRef.current;
+    if (!p) return;
+    const t = setTimeout(() => {
+      const lugares: Record<string, { x: number; y: number }> = {};
+      p.querySelectorAll<HTMLElement>("[data-lugar]").forEach((el) => {
+        const pos = noPalco(el.getBoundingClientRect());
+        if (pos) lugares[el.dataset.lugar!] = pos;
+      });
+      lugaresRef.current = lugares;
+    }, 50);
+    return () => clearTimeout(t);
+  }, [visao, palco, noPalco]);
+
+  // Minha mãozinha: manda a posição no palco enquanto o ponteiro se mexe.
+  useEffect(() => {
+    if (!temVisao) return;
     const mover = (ev: PointerEvent) => {
-      const caixa = mesaRef.current?.getBoundingClientRect();
-      if (!caixa) return;
-      const x = (ev.clientX - caixa.left) / caixa.width;
-      const y = (ev.clientY - caixa.top) / caixa.height;
-      if (x < 0 || x > 1 || y < 0 || y > 1) moverCursor(null);
-      else moverCursor({ x, y, segurando: !!arrastoRef.current });
+      const c = palcoRef.current?.getBoundingClientRect();
+      if (!c) return;
+      const x = (ev.clientX - c.left) / c.width;
+      const y = (ev.clientY - c.top) / c.height;
+      const segurando = !!arrastoRef.current;
+      const naMao = !segurando && dentroDe(cartasDaMaoRef.current?.getBoundingClientRect(), ev.clientX, ev.clientY);
+      if (!naMao && (x < -0.03 || x > 1.03 || y < -0.03 || y > 1.06)) moverCursor(null);
+      else moverCursor({ x, y, segurando, naMao });
     };
     const sair = () => moverCursor(null);
-    window.addEventListener("pointermove", mover);
+    window.addEventListener("pointermove", mover, { passive: true });
     document.addEventListener("pointerleave", sair);
     window.addEventListener("blur", sair);
     return () => {
@@ -153,9 +233,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
       document.removeEventListener("pointerleave", sair);
       window.removeEventListener("blur", sair);
     };
-  }, [visao, moverCursor]);
+  }, [temVisao, moverCursor]);
 
-  // Relógio da rodada.
+  // ---------- Relógios ----------
+
   // Relógio só no navegador (no servidor a hora mudaria entre renderizações).
   const [agora, setAgora] = useState<number | null>(null);
   const prazo = visao?.rodada?.prazo ?? null;
@@ -178,8 +259,9 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   const lacunas = rodada?.pauta.lacunas ?? 1;
   const possoResponder = fase === "respondendo" && !souRelator && !visao?.minhaJogada;
   const numero = rodada?.numero ?? 0;
+  const vencedora = rodada?.respostas.find((r) => r.vencedora);
 
-  // Limpa a seleção quando a rodada muda ou quando a jogada foi aceita.
+  // Limpa a seleção quando a rodada muda.
   const [rodadaDaSelecao, setRodadaDaSelecao] = useState(numero);
   if (rodadaDaSelecao !== numero) {
     setRodadaDaSelecao(numero);
@@ -191,20 +273,65 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   useEffect(() => {
     if (fase === "respondendo" && souRelator && restante === 0 && avancouNa.current !== numero) {
       avancouNa.current = numero;
-      jogar({ tipo: "avancar" });
+      void jogarEmSilencio({ tipo: "avancar" });
     }
-  }, [fase, souRelator, restante, numero, jogar]);
+  }, [fase, souRelator, restante, numero, jogarEmSilencio]);
 
-  // Resultado: depois de alguns segundos, quem criou a sala puxa a próxima rodada.
-  const proximaNa = useRef(0);
+  // Resultado: a próxima rodada começa sozinha. Quem criou a sala puxa; se essa tela sumiu,
+  // qualquer outra pessoa puxa um pouco depois (o servidor aceita só a primeira).
+  const [contagem, setContagem] = useState<number | null>(null);
   useEffect(() => {
-    if (fase !== "resultado" || !souAnfitriao || proximaNa.current === numero) return;
-    const t = setTimeout(() => {
-      proximaNa.current = numero;
-      jogar({ tipo: "proxima" });
-    }, 8000);
+    if (fase !== "resultado") return;
+    const inicio = Date.now();
+    const tique = () => setContagem(Math.max(0, Math.ceil((inicio + SEGUNDOS_PARA_PROXIMA * 1000 - Date.now()) / 1000)));
+    const primeiro = setTimeout(tique, 0);
+    const relogio = setInterval(tique, 250);
+    const proxima = setTimeout(() => void jogarEmSilencio({ tipo: "proxima" }), (souAnfitriao ? SEGUNDOS_PARA_PROXIMA : SEGUNDOS_PARA_PROXIMA * 2 + Math.random() * 3) * 1000);
+    return () => {
+      clearTimeout(primeiro);
+      clearInterval(relogio);
+      clearTimeout(proxima);
+      setContagem(null);
+    };
+  }, [fase, numero, souAnfitriao, jogarEmSilencio]);
+
+  // ---------- Sons ----------
+
+  const [mudo, setMudo] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setMudo(estaMudo()), 0);
     return () => clearTimeout(t);
-  }, [fase, souAnfitriao, numero, jogar]);
+  }, []);
+  const alternarSom = () => {
+    destravarAudio();
+    definirMudo(!mudo);
+    setMudo(!mudo);
+    if (mudo) tocar("virar");
+  };
+
+  const anterior = useRef<Visao | null>(null);
+  useEffect(() => {
+    const a = anterior.current;
+    anterior.current = visao;
+    if (!a || !visao) return;
+    const jogaram = (v: Visao) => v.jogadores.filter((j) => j.jogou).length;
+    const viradas = (v: Visao) => v.rodada?.respostas.filter((r) => r.textos).length ?? 0;
+    const pessoas = (v: Visao) => v.jogadores.filter((j) => j.ativo).length;
+    if (visao.fase === "fim" && a.fase !== "fim") tocar("fanfarra");
+    else if (visao.fase === "resultado" && a.fase !== "resultado") tocar(visao.rodada?.respostas.find((r) => r.vencedora)?.autor === eu ? "minhaVitoria" : "ponto");
+    else if (visao.fase === "respondendo" && visao.rodada?.numero !== a.rodada?.numero) tocar("embaralhar");
+    else if (visao.fase === "respondendo" && jogaram(visao) > jogaram(a)) tocar("carta");
+    else if (visao.fase === "julgando" && a.fase === "respondendo") tocar("embaralhar", 0.6);
+    else if (visao.fase === "julgando" && viradas(visao) > viradas(a)) tocar("virar");
+    else if (pessoas(visao) > pessoas(a)) tocar("entrou");
+  }, [visao, eu]);
+
+  const jaJoguei = !!visao?.minhaJogada;
+  useEffect(() => {
+    if (fase === "respondendo" && restante !== null && restante > 0 && restante <= 5 && !souRelator && !jaJoguei) tocar("tique");
+  }, [fase, restante, souRelator, jaJoguei]);
+
+  // ---------- Jogar ----------
 
   const enviarSelecao = useCallback(
     (cartas: number[]) => {
@@ -226,45 +353,43 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   );
 
   // ---------- Arrastar (mouse e dedo) ----------
-
-  const sobre = (x: number, y: number) => {
-    const c = pautaRef.current?.getBoundingClientRect();
-    return !!c && x >= c.left - 24 && x <= c.right + 24 && y >= c.top - 24 && y <= c.bottom + 24;
-  };
+  // A carta arrastada anda mexendo direto no transform (sem redesenhar a mesa a cada movimento).
 
   const comecarArrasto = (ev: React.PointerEvent, item: ItemArrastado) => {
     if (ev.button !== 0) return;
+    destravarAudio();
     const inicio = { x: ev.clientX, y: ev.clientY };
     let ativo = false;
+    let sobreAntes = false;
     const mover = (e: PointerEvent) => {
-      if (!ativo && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < LIMIAR_ARRASTO) return;
-      ativo = true;
-      const a: Arrasto = { ...item, x: e.clientX, y: e.clientY };
-      arrastoRef.current = a;
-      setArrasto(a);
-      setSobreAPauta(sobre(e.clientX, e.clientY));
+      if (!ativo) {
+        if (Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < LIMIAR_ARRASTO) return;
+        ativo = true;
+        arrastoRef.current = item;
+        setArrasto({ ...item, x: e.clientX, y: e.clientY });
+      }
+      if (fantasmaRef.current) fantasmaRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      const sobre = dentroDe(pautaRef.current?.getBoundingClientRect(), e.clientX, e.clientY, 30);
+      if (sobre !== sobreAntes) {
+        sobreAntes = sobre;
+        setSobreAPauta(sobre);
+      }
     };
-    const soltar = (e: PointerEvent) => {
-      window.removeEventListener("pointermove", mover);
-      window.removeEventListener("pointerup", soltar);
-      window.removeEventListener("pointercancel", cancelar);
-      const a = arrastoRef.current;
-      arrastoRef.current = null;
-      setArrasto(null);
-      setSobreAPauta(false);
-      if (!ativo || !a || !sobre(e.clientX, e.clientY)) return;
-      if (a.tipo === "mao") colocarNaPauta(a.id, true);
-      else jogar({ tipo: "escolher", indice: a.indice });
-    };
-    const cancelar = () => {
+    const terminar = (e: PointerEvent | null) => {
       window.removeEventListener("pointermove", mover);
       window.removeEventListener("pointerup", soltar);
       window.removeEventListener("pointercancel", cancelar);
       arrastoRef.current = null;
       setArrasto(null);
       setSobreAPauta(false);
+      if (!e || !ativo || !dentroDe(pautaRef.current?.getBoundingClientRect(), e.clientX, e.clientY, 30)) return;
+      tocar("carta", 0.7);
+      if (item.tipo === "mao") colocarNaPauta(item.id, true);
+      else jogar({ tipo: "escolher", indice: item.indice });
     };
-    window.addEventListener("pointermove", mover);
+    const soltar = (e: PointerEvent) => terminar(e);
+    const cancelar = () => terminar(null);
+    window.addEventListener("pointermove", mover, { passive: true });
     window.addEventListener("pointerup", soltar);
     window.addEventListener("pointercancel", cancelar);
   };
@@ -290,7 +415,6 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   };
 
   // Tela cheia do navegador (precisa de um toque: o navegador não deixa abrir sozinho).
-  const telaRef = useRef<HTMLDivElement>(null);
   const [telaCheia, setTelaCheia] = useState(false);
   const [podeTelaCheia, setPodeTelaCheia] = useState(false);
   useEffect(() => {
@@ -307,21 +431,84 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     else void telaRef.current?.requestFullscreen().catch(() => undefined);
   };
 
-  // Bots: a tela de quem criou a sala faz os bots jogarem, um passo por vez, com uma pausa para dar tempo de ver.
+  // ---------- Bots ----------
+  // A tela de quem criou a sala faz os bots jogarem, um passo por vez, e mexe as mãozinhas deles
+  // (os outros veem pelo canal ao vivo, como a mão de qualquer pessoa).
+
+  const idsDosBots = useMemo(() => (visao?.jogadores ?? []).filter((j) => j.ativo && j.bot).map((j) => j.id), [visao?.jogadores]);
+  const chaveDosBots = souAnfitriao ? idsDosBots.join(",") : "";
+  const botsOcupados = useRef(new Set<string>());
+
+  // Mãos dos bots paradas perto do lugar de cada um, mexendo de leve.
+  useEffect(() => {
+    if (!chaveDosBots) return;
+    const ids = chaveDosBots.split(",");
+    const relogio = setInterval(() => {
+      for (const id of ids) {
+        if (botsOcupados.current.has(id) || Math.random() < 0.35) continue;
+        const lugar = lugaresRef.current[id];
+        if (!lugar) continue;
+        const x = lugar.x + (0.5 - lugar.x) * 0.3 + (Math.random() - 0.5) * 0.06;
+        const y = lugar.y + (0.5 - lugar.y) * 0.3 + (Math.random() - 0.5) * 0.06;
+        moverCursor({ x, y, segurando: false }, id);
+      }
+    }, 900);
+    return () => {
+      clearInterval(relogio);
+      for (const id of ids) moverCursor(null, id);
+    };
+  }, [chaveDosBots, moverCursor]);
+
   const vezDosBots = !!visao?.vezDosBots && souAnfitriao;
-  const versaoDosBots = visao ? `${visao.fase}:${visao.rodada?.numero ?? 0}:${visao.rodada?.respostas.length ?? 0}:${visao.rodada?.respostas.filter((r) => r.textos).length ?? 0}:${visao.jogadores.filter((j) => j.jogou).length}` : "";
+  const versaoDosBots = visao ? `${visao.fase}:${numero}:${rodada?.respostas.length ?? 0}:${rodada?.respostas.filter((r) => r.textos).length ?? 0}:${visao.jogadores.filter((j) => j.jogou).length}` : "";
   useEffect(() => {
     if (!vezDosBots) return;
+    let vivo = true;
+    const pausa = pausaDosBots();
     const t = setTimeout(
-      () => {
-        jogarAction(salaId, { tipo: "bots" }).then((r) => {
-          if (r.ok) aplicarResposta(r);
-        });
+      async () => {
+        const v = visaoRef.current;
+        const r = v?.rodada;
+        if (!v || !r) return;
+        // Quem age agora (a mesma regra do servidor) e para onde a mão dele vai.
+        let alvo: { id: string; x: number; y: number; segurando: boolean } | null = null;
+        const pauta = noPalco(pautaRef.current?.getBoundingClientRect());
+        if (v.fase === "respondendo") {
+          const bot = v.jogadores.find((j) => j.ativo && j.bot && j.id !== r.relator && !j.jogou);
+          if (bot && pauta) alvo = { id: bot.id, ...pauta, segurando: true };
+        } else if (v.fase === "julgando") {
+          const falta = r.respostas.find((x) => !x.textos);
+          const pos = falta ? noPalco(palcoRef.current?.querySelector(`[data-resposta="${falta.indice}"]`)?.getBoundingClientRect()) : pauta;
+          if (pos) alvo = { id: r.relator, ...pos, segurando: !falta };
+        }
+        if (alvo) {
+          botsOcupados.current.add(alvo.id);
+          moverCursor({ x: alvo.x, y: alvo.y, segurando: alvo.segurando }, alvo.id);
+          await esperar(750);
+        }
+        if (vivo) await jogarEmSilencio({ tipo: "bots" });
+        if (alvo) {
+          moverCursor({ x: alvo.x, y: alvo.y, segurando: false }, alvo.id);
+          botsOcupados.current.delete(alvo.id);
+        }
       },
-      900 + Math.random() * 1300,
+      pausa,
     );
-    return () => clearTimeout(t);
-  }, [vezDosBots, versaoDosBots, salaId, aplicarResposta]);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [vezDosBots, versaoDosBots, noPalco, moverCursor, jogarEmSilencio]);
+
+  // Quem é cada mãozinha (os outros jogadores ativos).
+  const listaDeJogadores = visao?.jogadores;
+  const donos = useMemo(() => {
+    const d: Record<string, DonoDaMao> = {};
+    (listaDeJogadores ?? []).forEach((j, i) => {
+      if (j.ativo && j.id !== eu) d[j.id] = { nome: j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0], cor: CORES[i % CORES.length] };
+    });
+    return d;
+  }, [listaDeJogadores, eu]);
 
   // ---------- Telas ----------
 
@@ -347,20 +534,27 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   const corDe = (id: string) => CORES[Math.max(0, visao.jogadores.findIndex((j) => j.id === id)) % CORES.length];
   const nomeDe = (id: string | null) => visao.jogadores.find((j) => j.id === id)?.nome ?? "Alguém";
   const textoDaCarta = (id: number) => visao.mao.find((c) => c.id === id)?.texto ?? visao.minhaJogada?.find((c) => c.id === id)?.texto ?? "";
-  const vencedora = rodada?.respostas.find((r) => r.vencedora);
   const todasViradas = !!rodada && rodada.respostas.length > 0 && rodada.respostas.every((r) => r.textos);
+  const respostasNaMesa = !!rodada && (fase === "julgando" || fase === "resultado" || fase === "fim");
 
   // Lugares em volta da mesa: eu embaixo, os outros seguindo a ordem de entrada.
   const minhaPosicao = Math.max(0, ativos.findIndex((j) => j.id === eu));
   const lugares = ativos.map((j, i) => {
     const angulo = Math.PI / 2 + (2 * Math.PI * (i - minhaPosicao)) / Math.max(ativos.length, 1);
-    return { j, x: 50 + 42 * Math.cos(angulo), y: 50 + 41 * Math.sin(angulo) };
+    return {
+      j,
+      x: 50 + (palco.emPe ? 38 : 45) * Math.cos(angulo),
+      y: 50 + 45.5 * Math.sin(angulo),
+      // Onde a carta jogada fica: na frente do lugar, a caminho do centro.
+      cx: 50 + 35 * Math.cos(angulo),
+      cy: 50 + 33 * Math.sin(angulo),
+      giro: (angulo * 180) / Math.PI - 90,
+    };
   });
 
   // O que aparece nas lacunas da pauta.
   const naPauta: (string | null)[] | null =
-    vencedora?.textos ??
-    (visao.minhaJogada ? visao.minhaJogada.map((c) => c.texto) : selecao.length ? selecao.map(textoDaCarta) : null);
+    vencedora?.textos ?? (visao.minhaJogada ? visao.minhaJogada.map((c) => c.texto) : selecao.length ? selecao.map(textoDaCarta) : null);
 
   let aviso: string;
   if (fase === "saguao") aviso = ativos.length < MIN_JOGADORES ? `Esperando gente: precisa de pelo menos ${MIN_JOGADORES} pessoas.` : souAnfitriao ? "Todo mundo pronto? Comece a partida." : `Esperando ${nomeDe(visao.anfitriao)} começar.`;
@@ -372,282 +566,322 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         : lacunas > 1
           ? `Arraste ${lacunas} cartas até a pauta, na ordem das lacunas.`
           : "Arraste uma carta da sua mão até a pauta.";
-  else if (fase === "julgando") aviso = souRelator ? (todasViradas ? "Arraste a melhor resposta até a pauta (ou toque em Aprovar)." : "Toque nas cartas para virar as respostas.") : `${nomeDe(rodada?.relator ?? null)} está lendo as respostas.`;
-  else if (fase === "resultado") aviso = `${nomeDe(vencedora?.autor ?? null)} levou a rodada!`;
+  else if (fase === "julgando") aviso = souRelator ? (todasViradas ? "Arraste a melhor resposta até a pauta." : "Toque nas cartas para virar as respostas.") : `${nomeDe(rodada?.relator ?? null)} está lendo as respostas.`;
+  else if (fase === "resultado") aviso = `${vencedora?.autor === eu ? "Você" : nomeDe(vencedora?.autor ?? null)} levou a rodada!`;
   else aviso = visao.campeao ? `${nomeDe(visao.campeao)} venceu o plenário!` : "Partida encerrada.";
+
+  const mostrarMao = visao.mao.length > 0 && fase !== "saguao" && fase !== "fim";
+
+  const placar = (
+    <ul className="flex flex-col gap-1" aria-label="Jogadores">
+      {[...ativos]
+        .sort((a, b) => b.pontos - a.pontos)
+        .map((j) => {
+          const estaOnline = online.has(j.id) || j.id === eu || j.bot;
+          return (
+            <li key={j.id} className={`flex min-h-10 items-center gap-2 bg-black/55 py-1 pl-1 pr-2 text-white ${estaOnline ? "" : "opacity-50"}`} style={{ boxShadow: `inset 4px 0 0 ${corDe(j.id)}` }}>
+              <span className="ml-1.5">
+                <Avatar pessoa={{ id: j.id, nome: j.nome }} tamanho="md" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm font-bold">
+                {j.nome}
+                {j.id === eu && <span className="font-normal text-white/60"> (você)</span>}
+              </span>
+              {j.relator && <span className="rotulo bg-ouro px-1.5 py-0.5 text-[9px] text-[#000001]">Relator</span>}
+              {j.jogou && <TbCheck className="text-[#7ee29a]" aria-label="já respondeu" />}
+              {j.id === visao.anfitriao && <TbCrown className="text-ouro" aria-label="criou a sala" />}
+              {j.bot && <TbRobot className="text-white/70" aria-label="bot" />}
+              <span className="font-impacto text-xl leading-none" aria-label={`${j.pontos} pontos`}>
+                {j.pontos}
+              </span>
+              {j.bot && souAnfitriao && (
+                <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "removerBot", id: j.id })} aria-label={`Tirar ${j.nome}`} className="-mr-1 flex size-8 items-center justify-center text-white/60 hover:text-white">
+                  <TbX aria-hidden="true" />
+                </button>
+              )}
+            </li>
+          );
+        })}
+      {souAnfitriao && ativos.length < visao.config.maxJogadores && (
+        <li>
+          <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "adicionarBot" })} className="rotulo flex min-h-10 w-full items-center justify-center gap-1 border-2 border-dashed border-white/40 text-[11px] font-bold text-white hover:border-white">
+            <TbPlus aria-hidden="true" /> Bot
+          </button>
+        </li>
+      )}
+    </ul>
+  );
+
+  const botaoDaBarra = "flex min-h-10 min-w-10 items-center justify-center gap-1 px-2 text-[11px] font-bold hover:bg-white/15";
 
   return (
     <FotosDeAvatar value={fotos}>
       {/* A partida ocupa a tela inteira, por cima do menu do portal. */}
-      <div ref={telaRef} className="fixed inset-0 z-50 overflow-y-auto bg-fundo">
-      <div ref={mesaRef} className="relative mx-auto flex min-h-full max-w-6xl select-none flex-col gap-3 px-3 pt-3 sm:px-6 sm:pt-4">
-        {/* Cabeçalho da sala */}
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-impacto text-2xl uppercase leading-none sm:text-3xl">{nomeDaSala}</h1>
-          <button type="button" onClick={copiarLink} className="rotulo flex min-h-11 items-center gap-1 border-2 border-borda-forte px-3 text-[11px] font-bold hover:border-inverso">
-            <TbCopy aria-hidden="true" /> {copiado ? "Link copiado!" : `Código ${codigo}`}
+      <div ref={telaRef} onPointerDownCapture={destravarAudio} className="fixed inset-0 z-50 select-none overflow-hidden bg-[#1a0f09] text-white [touch-action:manipulation]">
+        <SalaDeJogos />
+
+        {/* Barra de cima */}
+        <header className="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 bg-black/60 px-2 backdrop-blur-sm sm:gap-2 sm:px-3">
+          <button type="button" onClick={() => jogar({ tipo: "sair" }, () => router.push("/comunidade/jogos"))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
+            <TbArrowLeft size={18} aria-hidden="true" /> <span className="hidden sm:inline">Sair</span>
+          </button>
+          <h1 className="min-w-0 truncate font-impacto text-lg uppercase leading-none sm:text-2xl">{nomeDaSala}</h1>
+          <button type="button" onClick={copiarLink} className={`rotulo border border-white/30 ${botaoDaBarra}`}>
+            <TbCopy aria-hidden="true" /> {copiado ? "Copiado!" : codigo}
           </button>
           {restante !== null && fase === "respondendo" && (
-            <span className={`rotulo flex min-h-11 items-center gap-1 px-3 text-[11px] font-bold ${restante <= 10 ? "bg-marca text-sobre-marca" : "bg-ouro text-sobre-ouro"}`} aria-live="off">
+            <span className={`rotulo flex min-h-10 items-center gap-1 px-2 text-[12px] font-bold ${restante <= 10 ? "bg-marca text-[#000001]" : "bg-ouro text-[#000001]"}`} aria-live="off">
               <TbClock aria-hidden="true" /> {restante}s
             </span>
           )}
-          <span className="rotulo ml-auto text-[10px] text-suave">
-            Meta: {visao.config.pontosParaVencer} pontos{rodada ? ` · Rodada ${rodada.numero}` : ""}
+          <span className="rotulo ml-auto hidden text-[10px] text-white/70 md:inline">
+            Meta {visao.config.pontosParaVencer} pts{rodada ? ` · Rodada ${rodada.numero}` : ""}
           </span>
+          <button type="button" onClick={() => setPlacarAberto((a) => !a)} className={`rotulo ml-auto md:ml-0 lg:hidden ${botaoDaBarra}`} aria-expanded={placarAberto} aria-label="Jogadores">
+            <TbUsers size={18} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={alternarSom} className={botaoDaBarra} aria-pressed={!mudo} aria-label={mudo ? "Ligar o som" : "Desligar o som"}>
+            {mudo ? <TbVolumeOff size={18} aria-hidden="true" /> : <TbVolume size={18} aria-hidden="true" />}
+          </button>
           {podeTelaCheia && (
-            <button type="button" onClick={alternarTelaCheia} className="rotulo flex min-h-11 items-center gap-1 px-2 text-[11px] font-bold hover:underline" aria-pressed={telaCheia}>
-              {telaCheia ? <TbMinimize aria-hidden="true" /> : <TbMaximize aria-hidden="true" />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
+            <button type="button" onClick={alternarTelaCheia} className={botaoDaBarra} aria-pressed={telaCheia} aria-label={telaCheia ? "Sair da tela cheia" : "Tela cheia"}>
+              {telaCheia ? <TbMinimize size={18} aria-hidden="true" /> : <TbMaximize size={18} aria-hidden="true" />}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => jogar({ tipo: "sair" }, () => router.push("/comunidade/jogos"))}
-            className="rotulo flex min-h-11 items-center gap-1 px-2 text-[11px] font-bold text-marca-texto hover:underline"
-          >
-            <TbLogout aria-hidden="true" /> Sair
-          </button>
+        </header>
+
+        {/* Aviso da vez e erros */}
+        <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex flex-col items-center gap-2 px-3">
+          <p role="status" className={`max-w-xl px-4 py-2 text-center text-sm font-bold shadow-[0_6px_16px_rgba(0,0,0,.4)] ${fase === "resultado" ? "bg-ouro text-[#000001]" : "bg-[#000001]/80 text-white"}`}>
+            {fase === "resultado" && "★ "}
+            {aviso}
+            {fase === "resultado" && contagem !== null && <span className="font-normal"> Próxima rodada em {contagem}s.</span>}
+          </p>
+          {(fase === "respondendo" || fase === "julgando") && souAnfitriao && (
+            <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "avancar" })} className="rotulo pointer-events-auto -mt-1 min-h-8 px-2 text-[10px] text-white/70 underline hover:text-white">
+              {fase === "respondendo" ? "Não esperar mais" : "Relator sumiu? Pular rodada"}
+            </button>
+          )}
+          {erro && (
+            <p role="alert" className="pointer-events-auto max-w-xl border-2 border-[#000001] bg-marca px-4 py-2 text-sm font-bold text-[#000001]">
+              {erro}
+            </p>
+          )}
         </div>
 
-        {/* Jogadores */}
-        <ul className="flex flex-wrap gap-2" aria-label="Jogadores">
-          {ativos.map((j) => {
-            const estaOnline = online.has(j.id) || j.id === eu || j.bot;
-            return (
-              <li key={j.id} className={`flex min-h-11 items-center gap-2 border-2 bg-cartao py-1 pl-1 pr-3 ${j.relator ? "border-inverso" : "border-borda"} ${estaOnline ? "" : "opacity-50"}`}>
-                <span className="relative">
-                  <Avatar pessoa={{ id: j.id, nome: j.nome }} tamanho="md" />
-                  <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border border-cartao" style={{ background: corDe(j.id) }} aria-hidden="true" />
-                </span>
-                <span className="text-sm font-bold">
-                  {j.nome}
-                  {j.id === eu && <span className="font-normal text-suave"> (você)</span>}
-                </span>
-                <span className="font-impacto text-lg leading-none" aria-label={`${j.pontos} pontos`}>
-                  {j.pontos}
-                </span>
-                {j.relator && <span className="rotulo bg-inverso px-1.5 py-0.5 text-[9px] text-sobre-inverso">Relator</span>}
-                {j.jogou && <TbCheck className="text-verde-texto" aria-label="já respondeu" />}
-                {j.id === visao.anfitriao && <TbCrown className="text-suave" aria-label="criou a sala" />}
-                {j.bot && <TbRobot className="text-suave" aria-label="bot" />}
-                {j.bot && souAnfitriao && (
-                  <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "removerBot", id: j.id })} aria-label={`Tirar ${j.nome}`} className="-mr-2 flex size-8 items-center justify-center text-suave hover:text-marca-texto">
-                    <TbX aria-hidden="true" />
-                  </button>
-                )}
-              </li>
-            );
-          })}
-          {souAnfitriao && ativos.length < visao.config.maxJogadores && (
-            <li>
-              <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "adicionarBot" })} className="rotulo flex min-h-11 items-center gap-1 border-2 border-dashed border-borda-forte px-3 text-[11px] font-bold hover:border-inverso">
-                <TbPlus aria-hidden="true" /> Bot
-              </button>
-            </li>
-          )}
-        </ul>
+        {/* Placar (sempre à direita na tela grande; no celular, no botão de jogadores) */}
+        <aside className={`absolute right-2 top-16 z-30 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto lg:block ${placarAberto ? "block" : "hidden"}`}>{placar}</aside>
 
-        <p role="status" className="border-l-4 border-marca pl-3 text-sm font-bold">
-          {aviso}
-        </p>
-        {erro && (
-          <p role="alert" className="border-2 border-marca bg-marca-suave p-3 text-sm font-bold">
-            {erro}
-          </p>
-        )}
-
-        {/* A mesa, em perspectiva: o tampo de madeira deitado, com as cartas e os lugares em volta */}
-        <div className="relative overflow-hidden bg-[#1b1513] px-2 pb-6 pt-4 [perspective:1100px] sm:px-6 sm:[perspective:1400px]">
+        {/* A área da mesa: o palco escala para caber */}
+        <div ref={areaRef} className={`absolute inset-x-0 top-14 ${mostrarMao ? "bottom-[150px] sm:bottom-6" : "bottom-0"}`}>
           <div
-            className="relative mx-auto -my-[4%] aspect-[4/5] w-full max-w-[52rem] sm:-my-[4%] sm:w-[min(100%,calc((100dvh-21rem)*1.75))] [transform-style:preserve-3d] [transform:rotateX(22deg)] sm:aspect-[16/10] sm:[transform:rotateX(34deg)]"
-            style={{ transformOrigin: "50% 60%" }}
+            ref={palcoRef}
+            className="absolute left-1/2 top-1/2"
+            style={{ width: desenho.w, height: desenho.h, transform: `translate(-50%, -50%) scale(${palco.escala})`, perspective: desenho.perspectiva }}
           >
-            {/* Borda e tampo */}
-            <div className="absolute inset-0 shadow-[0_40px_60px_rgba(0,0,0,.6)]" style={{ clipPath: OCTOGONO, background: MADEIRA_ESCURA }} aria-hidden="true" />
-            <div className="absolute inset-[3.5%]" style={{ clipPath: OCTOGONO, background: MADEIRA }} aria-hidden="true" />
-            <div className="absolute inset-[11%] opacity-40" style={{ clipPath: OCTOGONO, boxShadow: "inset 0 0 0 2px #2a170b" }} aria-hidden="true" />
+            <div className="absolute [transform-style:preserve-3d]" style={{ ...desenho.mesa, transform: `rotateX(${desenho.inclinacao}deg)` }}>
+              <TampoDaMesa rotulo="Plenário do Absurdo">
+                {/* Cartas jogadas, viradas para baixo, na frente de cada lugar */}
+                {fase === "respondendo" &&
+                  lugares
+                    .filter(({ j }) => j.jogou)
+                    .map(({ j, cx, cy, giro }) => (
+                      <div key={`c-${j.id}`} className="absolute animate-[cair-na-mesa_.3s_ease-out]" style={{ left: `${cx}%`, top: `${cy}%`, transform: `translate(-50%, -50%) rotate(${giro + (j.id.length % 2 ? 6 : -5)}deg)` }}>
+                        <div className="shadow-[0_10px_14px_rgba(0,0,0,.5)]">
+                          {j.id === eu && visao.minhaJogada ? <CartaResposta texto={visao.minhaJogada[0].texto} tamanho="mesa" /> : <VersoDaCarta quantidade={lacunas} />}
+                        </div>
+                      </div>
+                    ))}
 
-            {/* Lugares em volta da mesa (eu sempre embaixo) */}
-            {lugares.map(({ j, x, y }) => (
-              <div key={j.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
-                <div className="flex flex-col items-center gap-1">
-                  {j.jogou && (j.id === eu && visao.minhaJogada ? <CartaResposta texto={visao.minhaJogada[0].texto} pequena /> : <VersoNaMesa />)}
-                  <span className="flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_4px_rgba(0,0,0,.5)]" style={{ background: corDe(j.id) }}>
-                    {j.bot && <TbRobot aria-label="bot" />}
-                    {j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0]}
-                    {j.relator && <span className="rotulo bg-black/40 px-1 text-[8px]">Relator</span>}
-                  </span>
-                </div>
-              </div>
-            ))}
-
-            {/* Centro: o baralho e a pauta */}
-            <div className="absolute inset-x-[12%] top-[14%] flex flex-col items-center gap-4 sm:top-[12%]">
-              <div className="flex items-end gap-4 sm:gap-8">
-                <div className="hidden sm:block" aria-hidden="true">
-                  <PilhaDeCartas />
-                </div>
-                <div ref={pautaRef} className="shadow-[0_14px_22px_rgba(0,0,0,.55)]">
-                  {rodada ? (
-                    <CartaPauta texto={rodada.pauta.texto} respostas={naPauta} alvo={sobreAPauta} rotulo={lacunas > 1 ? `Escolha ${lacunas}` : undefined} />
-                  ) : (
-                    <div className="flex h-44 w-32 flex-col items-center justify-center gap-2 border-2 border-ouro bg-[#000001] p-3 text-center text-[#ecddd9] sm:h-64 sm:w-48">
-                      <span className="font-impacto text-2xl uppercase leading-none sm:text-3xl">Plenário do Absurdo</span>
-                      <span className="text-[11px] text-ouro">
-                        {ativos.length} de {visao.config.maxJogadores} pessoas
+                {/* Lugares na borda */}
+                {lugares.map(({ j, x, y }) => (
+                  <div key={j.id} data-lugar={j.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
+                    <PlacaDoLugar cor={corDe(j.id)}>
+                      <Avatar pessoa={{ id: j.id, nome: j.nome }} tamanho="lg" />
+                      {j.bot && <TbRobot aria-label="bot" />}
+                      <span>{j.id === eu ? "Você" : j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0]}</span>
+                      <span className="font-impacto text-2xl leading-none" aria-label={`${j.pontos} pontos`}>
+                        {j.pontos}
                       </span>
-                    </div>
+                      {j.relator && <span className="rotulo bg-black/45 px-1.5 py-0.5 text-[10px]">Relator</span>}
+                    </PlacaDoLugar>
+                  </div>
+                ))}
+
+                {/* Centro: o baralho, a pauta e as respostas */}
+                <div className={`absolute inset-[15%] flex items-center justify-center gap-10 ${palco.emPe ? "flex-col" : ""}`}>
+                  {!respostasNaMesa && <PilhaDeCartas />}
+                  <div ref={pautaRef} className="shrink-0 shadow-[0_18px_26px_rgba(0,0,0,.55)]">
+                    {rodada ? (
+                      <CartaPauta texto={rodada.pauta.texto} respostas={naPauta} alvo={sobreAPauta} rotulo={lacunas > 1 ? `Escolha ${lacunas}` : undefined} />
+                    ) : (
+                      <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 border-[3px] border-ouro bg-[#000001] p-4 text-center text-[#ecddd9]">
+                        <span className="font-impacto text-4xl uppercase leading-none">Plenário do Absurdo</span>
+                        <span className="text-[14px] text-ouro">
+                          {ativos.length} de {visao.config.maxJogadores} pessoas
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {respostasNaMesa && (
+                    <ul className="flex max-w-[640px] flex-wrap content-center justify-center gap-x-4 gap-y-3" aria-label="Respostas na mesa">
+                      {rodada.respostas.map((r) => {
+                        const podeVirar = fase === "julgando" && souRelator && !r.textos;
+                        const podeEscolher = fase === "julgando" && souRelator && todasViradas && !!r.textos;
+                        return (
+                          <li key={r.indice} data-resposta={r.indice} className="flex flex-col items-center gap-1.5">
+                            {r.textos ? (
+                              <div
+                                onPointerDown={podeEscolher ? (ev) => comecarArrasto(ev, { tipo: "resposta", indice: r.indice, textos: r.textos! }) : undefined}
+                                className={`flex animate-[virar-carta_.35s_ease-out] gap-1 shadow-[0_10px_16px_rgba(0,0,0,.5)] ${podeEscolher ? "cursor-grab touch-none hover:-translate-y-1" : ""} ${arrasto?.tipo === "resposta" && arrasto.indice === r.indice ? "opacity-30" : ""}`}
+                              >
+                                {r.textos.map((t, i) => (
+                                  <CartaResposta key={i} texto={t} destaque={r.vencedora} tamanho="mesa" />
+                                ))}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!podeVirar || ocupado}
+                                onClick={() => jogar({ tipo: "revelar", indice: r.indice })}
+                                aria-label={podeVirar ? "Virar esta resposta" : "Resposta virada para baixo"}
+                                className={`shadow-[0_10px_16px_rgba(0,0,0,.5)] transition-transform ${podeVirar ? "cursor-pointer hover:-translate-y-1.5" : "cursor-default"}`}
+                              >
+                                <VersoDaCarta quantidade={lacunas} />
+                              </button>
+                            )}
+                            {r.autor && (
+                              <span className={`px-2 py-0.5 text-[13px] font-bold ${r.vencedora ? "bg-ouro text-[#000001]" : "bg-black/55 text-white"}`}>
+                                {r.vencedora ? "★ " : ""}
+                                {nomeDe(r.autor)}
+                              </span>
+                            )}
+                            {podeEscolher && (
+                              <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "escolher", indice: r.indice })} className="rotulo min-h-9 bg-ouro px-3 text-[12px] font-bold text-[#000001]">
+                                Aprovar
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
                 </div>
-              </div>
-
-              {/* Respostas na hora de julgar e no resultado */}
-              {rodada && (fase === "julgando" || fase === "resultado" || fase === "fim") && (
-                <ul className="flex flex-wrap justify-center gap-2 sm:gap-3" aria-label="Respostas na mesa">
-                  {rodada.respostas.map((r) => {
-                    const podeVirar = fase === "julgando" && souRelator && !r.textos;
-                    const podeEscolher = fase === "julgando" && souRelator && todasViradas && !!r.textos;
-                    return (
-                      <li key={r.indice} className="flex flex-col items-center gap-1">
-                        {r.textos ? (
-                          <div
-                            onPointerDown={podeEscolher ? (ev) => comecarArrasto(ev, { tipo: "resposta", indice: r.indice, textos: r.textos! }) : undefined}
-                            className={`flex animate-[virar-carta_.35s_ease-out] gap-1 shadow-[0_8px_14px_rgba(0,0,0,.5)] ${podeEscolher ? "cursor-grab touch-none" : ""} ${arrasto?.tipo === "resposta" && arrasto.indice === r.indice ? "opacity-30" : ""}`}
-                          >
-                            {r.textos.map((t, i) => (
-                              <CartaResposta key={i} texto={t} destaque={r.vencedora} pequena />
-                            ))}
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={!podeVirar || ocupado}
-                            onClick={() => jogar({ tipo: "revelar", indice: r.indice })}
-                            aria-label={podeVirar ? "Virar esta resposta" : "Resposta virada para baixo"}
-                            className={`shadow-[0_8px_14px_rgba(0,0,0,.5)] ${podeVirar ? "cursor-pointer hover:-translate-y-1" : "cursor-default"}`}
-                          >
-                            <VersoDaCarta pequena quantidade={lacunas} />
-                          </button>
-                        )}
-                        {r.autor && (
-                          <span className={`px-1.5 text-[10px] font-bold text-white ${r.vencedora ? "bg-marca text-[#000001]" : "bg-black/50"}`}>
-                            {r.vencedora ? "★ " : ""}
-                            {nomeDe(r.autor)}
-                          </span>
-                        )}
-                        {podeEscolher && (
-                          <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "escolher", indice: r.indice })} className="rotulo min-h-9 bg-ouro px-2 text-[10px] font-bold text-[#000001]">
-                            Aprovar
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
+              </TampoDaMesa>
             </div>
+
+            {/* Mãozinhas dos outros jogadores, por cima da mesa */}
+            <Maozinhas maos={maos} donos={donos} lugaresRef={lugaresRef} />
           </div>
         </div>
 
-        {/* Controles da rodada (fora da mesa, para tocar fácil) */}
-        <div className="flex flex-col gap-3">
-          {possoResponder && selecao.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {selecao.length === lacunas && (
-                <Botao variante="destaque" disabled={ocupado} onClick={() => enviarSelecao(selecao)}>
-                  Enviar resposta
-                </Botao>
-              )}
-              <Botao variante="secundario" onClick={() => setSelecao([])}>
-                Limpar
-              </Botao>
-            </div>
-          )}
-          {fase === "respondendo" && visao.minhaJogada && (
-            <Botao variante="secundario" className="self-start" disabled={ocupado} onClick={() => jogar({ tipo: "recolher" })}>
-              Recolher minha carta
-            </Botao>
-          )}
-          {fase === "saguao" && (
-            <div className="flex flex-col items-start gap-3 text-sm">
-              <p>
-                Chame a turma: mande o link da sala ou o código <strong>{codigo}</strong>.
-                {souAnfitriao && " Para testar sozinho, ponha bots na mesa no botão + Bot."}
-              </p>
-              <p className="text-suave">
-                Pacotes: {visao.config.pacotes.length} · Tempo: {visao.config.segundosPorRodada ? `${visao.config.segundosPorRodada}s por rodada` : "sem limite"}
-              </p>
-              {souAnfitriao && (
-                <Botao variante="destaque" disabled={ocupado || ativos.length < MIN_JOGADORES} onClick={() => jogar({ tipo: "iniciar" })}>
-                  Começar partida
-                </Botao>
-              )}
-            </div>
-          )}
-          {fase === "resultado" && (
-            <div className="flex flex-wrap items-center gap-3">
-              <Botao variante="primario" disabled={ocupado} onClick={() => jogar({ tipo: "proxima" })}>
-                Próxima rodada
-              </Botao>
-              <span className="text-xs text-suave">A próxima rodada começa sozinha em instantes.</span>
-            </div>
-          )}
-          {fase === "fim" && (
-            <div className="flex flex-col items-start gap-3 border-2 border-inverso bg-ouro-suave p-4">
-              <p className="font-impacto text-2xl uppercase">{visao.campeao ? `${nomeDe(visao.campeao)} venceu!` : "Fim de jogo"}</p>
-              <ol className="text-sm">
-                {[...ativos]
-                  .sort((a, b) => b.pontos - a.pontos)
-                  .map((j) => (
-                    <li key={j.id}>
-                      {j.nome}: {j.pontos} {j.pontos === 1 ? "ponto" : "pontos"}
-                    </li>
-                  ))}
-              </ol>
-              {souAnfitriao ? (
-                <Botao variante="destaque" disabled={ocupado || ativos.length < MIN_JOGADORES} onClick={() => jogar({ tipo: "iniciar" })}>
-                  Jogar de novo
-                </Botao>
-              ) : (
-                <p className="text-xs text-suave">Esperando {nomeDe(visao.anfitriao)} começar outra.</p>
-              )}
-            </div>
-          )}
-          {(fase === "respondendo" || fase === "julgando") && souAnfitriao && (
-            <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "avancar" })} className="rotulo self-start text-[10px] text-suave underline">
-              {fase === "respondendo" ? "Não esperar mais e ir para o julgamento" : "Relator sumiu? Pular para a próxima rodada"}
-            </button>
-          )}
-        </div>
+        {/* Saguão e fim de jogo: um quadro por cima da mesa */}
+        {(fase === "saguao" || fase === "fim") && (
+          <div className="absolute inset-x-0 top-1/2 z-30 mx-auto flex w-[min(92vw,26rem)] -translate-y-1/2 flex-col items-start gap-3 border-2 border-[#000001] bg-[#ecddd9] p-5 text-[#000001] shadow-[0_24px_60px_rgba(0,0,0,.6)]">
+            {fase === "saguao" ? (
+              <>
+                <p className="font-impacto text-3xl uppercase leading-none">{ativos.length < MIN_JOGADORES ? "Chame a turma" : "Mesa pronta"}</p>
+                <p className="text-sm">
+                  Mande o link da sala ou o código <strong>{codigo}</strong>. {ativos.length} de {visao.config.maxJogadores} lugares ocupados.
+                  {souAnfitriao && " Para testar sozinho, ponha bots na mesa."}
+                </p>
+                <p className="text-xs text-[#5e5452]">
+                  Pacotes: {visao.config.pacotes.length} · Tempo: {visao.config.segundosPorRodada ? `${visao.config.segundosPorRodada}s por rodada` : "sem limite"} · Meta: {visao.config.pontosParaVencer} pontos
+                </p>
+                {souAnfitriao && (
+                  <div className="flex flex-wrap gap-2">
+                    <Botao variante="destaque" disabled={ocupado || ativos.length < MIN_JOGADORES} onClick={() => jogar({ tipo: "iniciar" })}>
+                      Começar partida
+                    </Botao>
+                    {ativos.length < visao.config.maxJogadores && (
+                      <Botao variante="secundario" disabled={ocupado} onClick={() => jogar({ tipo: "adicionarBot" })}>
+                        <TbRobot aria-hidden="true" /> Pôr um bot
+                      </Botao>
+                    )}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="font-impacto text-3xl uppercase leading-none">{visao.campeao ? `${visao.campeao === eu ? "Você" : nomeDe(visao.campeao)} venceu!` : "Fim de jogo"}</p>
+                <ol className="w-full text-sm">
+                  {[...ativos]
+                    .sort((a, b) => b.pontos - a.pontos)
+                    .map((j, i) => (
+                      <li key={j.id} className="flex justify-between border-b border-[#000001]/15 py-1">
+                        <span>
+                          {i + 1}. {j.nome}
+                        </span>
+                        <strong>
+                          {j.pontos} {j.pontos === 1 ? "ponto" : "pontos"}
+                        </strong>
+                      </li>
+                    ))}
+                </ol>
+                {souAnfitriao ? (
+                  <Botao variante="destaque" disabled={ocupado || ativos.length < MIN_JOGADORES} onClick={() => jogar({ tipo: "iniciar" })}>
+                    Jogar de novo
+                  </Botao>
+                ) : (
+                  <p className="text-xs text-[#5e5452]">Esperando {nomeDe(visao.anfitriao)} começar outra.</p>
+                )}
+              </>
+            )}
+          </div>
+        )}
 
-        {/* Minha mão */}
-        {visao.mao.length > 0 && fase !== "saguao" && (
-          <section aria-label="Sua mão" className="flex flex-col gap-2 sm:sticky sm:bottom-0 sm:z-20 sm:-mx-2 sm:bg-fundo/95 sm:px-2 sm:pb-3 sm:pt-2">
-            <h2 className="rotulo text-[11px] text-suave">Sua mão{souRelator && fase === "respondendo" ? " · nesta rodada você julga" : ""}</h2>
-            <ul className="flex flex-wrap justify-center gap-y-2 sm:flex-nowrap sm:[&>li+li]:-ml-3">
+        {/* Minha mão de cartas e os botões da rodada */}
+        {mostrarMao && (
+          <section aria-label="Sua mão" className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex flex-col items-center gap-2">
+            <div className="pointer-events-auto flex flex-wrap justify-center gap-2 px-2">
+              {possoResponder && selecao.length > 0 && (
+                <>
+                  {selecao.length === lacunas && (
+                    <Botao variante="destaque" disabled={ocupado} onClick={() => enviarSelecao(selecao)}>
+                      Enviar resposta
+                    </Botao>
+                  )}
+                  <Botao variante="secundario" className="border-[#000001]! bg-[#ecddd9]! text-[#000001]!" onClick={() => setSelecao([])}>
+                    Limpar
+                  </Botao>
+                </>
+              )}
+              {fase === "respondendo" && visao.minhaJogada && (
+                <Botao variante="secundario" className="border-[#000001]! bg-[#ecddd9]! text-[#000001]!" disabled={ocupado} onClick={() => jogar({ tipo: "recolher" })}>
+                  Recolher minha carta
+                </Botao>
+              )}
+            </div>
+            <ul
+              ref={cartasDaMaoRef}
+              className="pointer-events-auto flex w-full gap-2 overflow-x-auto bg-black/55 px-3 pb-3 pt-2 sm:w-auto sm:justify-center sm:gap-0 sm:overflow-visible sm:bg-transparent sm:p-0 sm:[&>li+li]:-ml-5"
+            >
               {visao.mao.map((c, i) => {
                 const marcada = selecao.indexOf(c.id);
                 const podeMexer = possoResponder && !ocupado;
+                const meio = (visao.mao.length - 1) / 2;
                 return (
-                  <li key={c.id} className="hover:z-10" style={{ transform: `rotate(${(i - (visao.mao.length - 1) / 2) * 1.6}deg) translateY(${Math.abs(i - (visao.mao.length - 1) / 2) * 3}px)` }}>
+                  <li key={c.id} className="shrink-0 hover:z-10 sm:[transform:rotate(var(--giro))_translateY(var(--desce))]" style={{ "--giro": `${(i - meio) * 2.2}deg`, "--desce": `${Math.abs(i - meio) * 5}px` } as React.CSSProperties}>
                     <button
                       type="button"
                       disabled={!podeMexer}
                       onPointerDown={podeMexer ? (ev) => comecarArrasto(ev, { tipo: "mao", id: c.id, texto: c.texto }) : undefined}
                       onClick={() => {
                         if (ignorarClique.current || !podeMexer) return;
+                        tocar("carta", 0.4);
                         colocarNaPauta(c.id, false);
                       }}
                       aria-pressed={marcada >= 0}
                       aria-label={`${c.texto}${marcada >= 0 ? ` (escolhida, lacuna ${marcada + 1})` : ""}`}
-                      className={`relative block transition-transform disabled:cursor-default ${podeMexer ? "cursor-grab touch-none hover:-translate-y-2" : ""} ${marcada >= 0 ? "-translate-y-3" : ""} ${
-                        arrasto?.tipo === "mao" && arrasto.id === c.id ? "opacity-30" : ""
-                      }`}
+                      className={`relative block transition-transform duration-150 disabled:cursor-default sm:translate-y-[38%] sm:[@media(max-height:560px)]:translate-y-[62%] ${podeMexer ? "cursor-grab touch-pan-x sm:touch-none sm:hover:translate-y-0" : "sm:hover:translate-y-[20%]"} ${
+                        marcada >= 0 ? "-translate-y-2 sm:translate-y-[5%]" : ""
+                      } ${arrasto?.tipo === "mao" && arrasto.id === c.id ? "opacity-30" : ""}`}
                     >
-                      <span className="block shadow-[0_6px_12px_rgba(0,0,0,.3)]">
+                      <span className="block shadow-[0_10px_18px_rgba(0,0,0,.55)]">
                         <CartaResposta texto={c.texto} destaque={marcada >= 0} />
                       </span>
-                      {marcada >= 0 && lacunas > 1 && <span className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-marca text-xs font-bold text-sobre-marca">{marcada + 1}</span>}
+                      {marcada >= 0 && lacunas > 1 && <span className="absolute -right-2 -top-2 flex size-6 items-center justify-center rounded-full bg-marca text-xs font-bold text-[#000001]">{marcada + 1}</span>}
                     </button>
                   </li>
                 );
@@ -656,49 +890,24 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
           </section>
         )}
 
-        {/* Mãozinhas dos outros jogadores */}
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          {Object.entries(cursores).map(([id, c]) => {
-            const j = visao.jogadores.find((p) => p.id === id && p.ativo);
-            if (!j) return null;
-            const cor = corDe(id);
-            return (
-              <div key={id} className="absolute left-0 top-0 transition-[left,top] duration-75 ease-linear" style={{ left: `${c.x * 100}%`, top: `${c.y * 100}%` }}>
-                {c.segurando ? (
-                  <div className="relative -translate-x-1/2 -translate-y-1/2">
-                    <div className="h-16 w-12 -rotate-6 border-2 border-[#000001] bg-marca" />
-                    <TbHandGrab size={26} className="absolute -bottom-2 -right-3" style={{ color: cor }} />
-                  </div>
-                ) : (
-                  <TbPointerFilled size={22} style={{ color: cor }} className="drop-shadow-[0_0_1px_#fff]" />
-                )}
-                <span className="ml-4 block whitespace-nowrap px-1.5 py-0.5 text-[10px] font-bold text-white" style={{ background: cor }}>
-                  {j.nome.split(" ")[0]}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
         {/* A carta que estou arrastando */}
         {arrasto && (
-          <div className="pointer-events-none fixed left-0 top-0 z-50 -translate-x-1/2 -translate-y-1/2 rotate-3" style={{ left: arrasto.x, top: arrasto.y }}>
-            {arrasto.tipo === "mao" ? (
-              <CartaResposta texto={arrasto.texto} destaque />
-            ) : (
-              <div className="flex gap-1">
-                {arrasto.textos.map((t, i) => (
-                  <CartaResposta key={i} texto={t} destaque pequena />
-                ))}
-              </div>
-            )}
+          <div ref={fantasmaRef} className="pointer-events-none fixed left-0 top-0 z-50 will-change-transform" style={{ transform: `translate3d(${arrasto.x}px, ${arrasto.y}px, 0)` }}>
+            <div className="-translate-x-1/2 -translate-y-1/2 rotate-3 drop-shadow-[0_18px_18px_rgba(0,0,0,.5)]">
+              {arrasto.tipo === "mao" ? (
+                <CartaResposta texto={arrasto.texto} destaque />
+              ) : (
+                <div className="flex gap-1">
+                  {arrasto.textos.map((t, i) => (
+                    <CartaResposta key={i} texto={t} destaque />
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        <p className="rotulo text-[10px] text-suave">
-          {conectado ? "Ao vivo" : "Reconectando…"} · <Link href="/comunidade/jogos" className="underline">Outras salas</Link>
-        </p>
-      </div>
+        <p className={`rotulo pointer-events-none absolute left-3 z-30 text-[10px] text-white/60 ${mostrarMao ? "bottom-[156px] sm:bottom-2" : "bottom-2"}`}>{conectado ? "● Ao vivo" : "○ Reconectando…"}</p>
       </div>
     </FotosDeAvatar>
   );
