@@ -72,7 +72,10 @@ export type Jogada =
   | { tipo: "revelar"; indice: number }
   | { tipo: "escolher"; indice: number }
   | { tipo: "proxima" }
-  | { tipo: "avancar" };
+  | { tipo: "avancar" }
+  | { tipo: "adicionarBot" }
+  | { tipo: "removerBot"; id: string }
+  | { tipo: "bots" };
 
 /** Faz uma jogada e devolve a visão nova de quem jogou. */
 export async function jogarAction(salaId: string, jogada: Jogada): Promise<RespostaDaAcao<{ visao: Motor.Visao; versao: number; fotos: Record<string, string> }>> {
@@ -104,6 +107,14 @@ export async function jogarAction(salaId: string, jogada: Jogada): Promise<Respo
         return Motor.proximaRodada(e, eu);
       case "avancar":
         return Motor.avancar(e, eu);
+      case "adicionarBot":
+        return Motor.adicionarBot(e, eu);
+      case "removerBot":
+        return Motor.removerBot(e, eu, typeof jogada.id === "string" ? jogada.id.slice(0, 20) : "");
+      case "bots":
+        // Só a tela de quem criou a sala move os bots, para não andarem em dobro.
+        if (e.anfitriao !== eu) throw new Motor.ErroDoJogo("Só quem criou a sala move os bots.");
+        return Motor.passoDosBots(e);
       default:
         throw new Motor.ErroDoJogo("Jogada desconhecida.");
     }

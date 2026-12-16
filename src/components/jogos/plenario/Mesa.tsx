@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { TbCheck, TbClock, TbCopy, TbCrown, TbHandGrab, TbLogout, TbPointerFilled } from "react-icons/tb";
+import { TbCheck, TbClock, TbCopy, TbCrown, TbHandGrab, TbLogout, TbMaximize, TbMinimize, TbPlus, TbPointerFilled, TbRobot, TbX } from "react-icons/tb";
 import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { jogarAction, lerVisaoAction, type Jogada } from "@/app/comunidade/jogos/acoes";
@@ -289,6 +289,40 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     }
   };
 
+  // Tela cheia do navegador (precisa de um toque: o navegador não deixa abrir sozinho).
+  const telaRef = useRef<HTMLDivElement>(null);
+  const [telaCheia, setTelaCheia] = useState(false);
+  const [podeTelaCheia, setPodeTelaCheia] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setPodeTelaCheia(!!document.documentElement.requestFullscreen), 0);
+    const mudou = () => setTelaCheia(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", mudou);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("fullscreenchange", mudou);
+    };
+  }, []);
+  const alternarTelaCheia = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void telaRef.current?.requestFullscreen().catch(() => undefined);
+  };
+
+  // Bots: a tela de quem criou a sala faz os bots jogarem, um passo por vez, com uma pausa para dar tempo de ver.
+  const vezDosBots = !!visao?.vezDosBots && souAnfitriao;
+  const versaoDosBots = visao ? `${visao.fase}:${visao.rodada?.numero ?? 0}:${visao.rodada?.respostas.length ?? 0}:${visao.rodada?.respostas.filter((r) => r.textos).length ?? 0}:${visao.jogadores.filter((j) => j.jogou).length}` : "";
+  useEffect(() => {
+    if (!vezDosBots) return;
+    const t = setTimeout(
+      () => {
+        jogarAction(salaId, { tipo: "bots" }).then((r) => {
+          if (r.ok) aplicarResposta(r);
+        });
+      },
+      900 + Math.random() * 1300,
+    );
+    return () => clearTimeout(t);
+  }, [vezDosBots, versaoDosBots, salaId, aplicarResposta]);
+
   // ---------- Telas ----------
 
   if (erroDeEntrada) {
@@ -344,10 +378,12 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
   return (
     <FotosDeAvatar value={fotos}>
-      <div ref={mesaRef} className="relative flex select-none flex-col gap-4">
+      {/* A partida ocupa a tela inteira, por cima do menu do portal. */}
+      <div ref={telaRef} className="fixed inset-0 z-50 overflow-y-auto bg-fundo">
+      <div ref={mesaRef} className="relative mx-auto flex min-h-full max-w-6xl select-none flex-col gap-3 px-3 pt-3 sm:px-6 sm:pt-4">
         {/* Cabeçalho da sala */}
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-impacto text-3xl uppercase leading-none">{nomeDaSala}</h1>
+          <h1 className="font-impacto text-2xl uppercase leading-none sm:text-3xl">{nomeDaSala}</h1>
           <button type="button" onClick={copiarLink} className="rotulo flex min-h-11 items-center gap-1 border-2 border-borda-forte px-3 text-[11px] font-bold hover:border-inverso">
             <TbCopy aria-hidden="true" /> {copiado ? "Link copiado!" : `Código ${codigo}`}
           </button>
@@ -359,6 +395,11 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
           <span className="rotulo ml-auto text-[10px] text-suave">
             Meta: {visao.config.pontosParaVencer} pontos{rodada ? ` · Rodada ${rodada.numero}` : ""}
           </span>
+          {podeTelaCheia && (
+            <button type="button" onClick={alternarTelaCheia} className="rotulo flex min-h-11 items-center gap-1 px-2 text-[11px] font-bold hover:underline" aria-pressed={telaCheia}>
+              {telaCheia ? <TbMinimize aria-hidden="true" /> : <TbMaximize aria-hidden="true" />} {telaCheia ? "Sair da tela cheia" : "Tela cheia"}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => jogar({ tipo: "sair" }, () => router.push("/comunidade/jogos"))}
@@ -371,7 +412,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         {/* Jogadores */}
         <ul className="flex flex-wrap gap-2" aria-label="Jogadores">
           {ativos.map((j) => {
-            const estaOnline = online.has(j.id) || j.id === eu;
+            const estaOnline = online.has(j.id) || j.id === eu || j.bot;
             return (
               <li key={j.id} className={`flex min-h-11 items-center gap-2 border-2 bg-cartao py-1 pl-1 pr-3 ${j.relator ? "border-inverso" : "border-borda"} ${estaOnline ? "" : "opacity-50"}`}>
                 <span className="relative">
@@ -388,9 +429,22 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                 {j.relator && <span className="rotulo bg-inverso px-1.5 py-0.5 text-[9px] text-sobre-inverso">Relator</span>}
                 {j.jogou && <TbCheck className="text-verde-texto" aria-label="já respondeu" />}
                 {j.id === visao.anfitriao && <TbCrown className="text-suave" aria-label="criou a sala" />}
+                {j.bot && <TbRobot className="text-suave" aria-label="bot" />}
+                {j.bot && souAnfitriao && (
+                  <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "removerBot", id: j.id })} aria-label={`Tirar ${j.nome}`} className="-mr-2 flex size-8 items-center justify-center text-suave hover:text-marca-texto">
+                    <TbX aria-hidden="true" />
+                  </button>
+                )}
               </li>
             );
           })}
+          {souAnfitriao && ativos.length < visao.config.maxJogadores && (
+            <li>
+              <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "adicionarBot" })} className="rotulo flex min-h-11 items-center gap-1 border-2 border-dashed border-borda-forte px-3 text-[11px] font-bold hover:border-inverso">
+                <TbPlus aria-hidden="true" /> Bot
+              </button>
+            </li>
+          )}
         </ul>
 
         <p role="status" className="border-l-4 border-marca pl-3 text-sm font-bold">
@@ -405,7 +459,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         {/* A mesa, em perspectiva: o tampo de madeira deitado, com as cartas e os lugares em volta */}
         <div className="relative overflow-hidden bg-[#1b1513] px-2 pb-6 pt-4 [perspective:1100px] sm:px-6 sm:[perspective:1400px]">
           <div
-            className="relative mx-auto -my-[4%] aspect-[4/5] w-full max-w-[52rem] sm:-my-[4%] [transform-style:preserve-3d] [transform:rotateX(22deg)] sm:aspect-[16/10] sm:[transform:rotateX(34deg)]"
+            className="relative mx-auto -my-[4%] aspect-[4/5] w-full max-w-[52rem] sm:-my-[4%] sm:w-[min(100%,calc((100dvh-21rem)*1.75))] [transform-style:preserve-3d] [transform:rotateX(22deg)] sm:aspect-[16/10] sm:[transform:rotateX(34deg)]"
             style={{ transformOrigin: "50% 60%" }}
           >
             {/* Borda e tampo */}
@@ -419,7 +473,8 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                 <div className="flex flex-col items-center gap-1">
                   {j.jogou && (j.id === eu && visao.minhaJogada ? <CartaResposta texto={visao.minhaJogada[0].texto} pequena /> : <VersoNaMesa />)}
                   <span className="flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[11px] font-bold text-white shadow-[0_2px_4px_rgba(0,0,0,.5)]" style={{ background: corDe(j.id) }}>
-                    {j.nome.split(" ")[0]}
+                    {j.bot && <TbRobot aria-label="bot" />}
+                    {j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0]}
                     {j.relator && <span className="rotulo bg-black/40 px-1 text-[8px]">Relator</span>}
                   </span>
                 </div>
@@ -517,6 +572,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
             <div className="flex flex-col items-start gap-3 text-sm">
               <p>
                 Chame a turma: mande o link da sala ou o código <strong>{codigo}</strong>.
+                {souAnfitriao && " Para testar sozinho, ponha bots na mesa no botão + Bot."}
               </p>
               <p className="text-suave">
                 Pacotes: {visao.config.pacotes.length} · Tempo: {visao.config.segundosPorRodada ? `${visao.config.segundosPorRodada}s por rodada` : "sem limite"}
@@ -642,6 +698,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         <p className="rotulo text-[10px] text-suave">
           {conectado ? "Ao vivo" : "Reconectando…"} · <Link href="/comunidade/jogos" className="underline">Outras salas</Link>
         </p>
+      </div>
       </div>
     </FotosDeAvatar>
   );

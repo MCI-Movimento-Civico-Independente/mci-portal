@@ -213,12 +213,15 @@ export function sair(estado: Estado, id: string, rng: Rng = Math.random, agora =
   e.descarteRespostas.push(...(e.maos[id] ?? []));
   e.maos[id] = [];
 
-  const restantes = ativos(e);
-  if (!restantes.length) {
+  // Sem gente de verdade, a sala acaba (bots não jogam sozinhos).
+  const pessoas = ativos(e).filter((p) => !ehBot(p.id));
+  if (!pessoas.length) {
+    for (const b of e.jogadores) b.ativo = false;
     e.fase = "fim";
     return e;
   }
-  if (e.anfitriao === id) e.anfitriao = restantes[0].id;
+  const restantes = ativos(e);
+  if (e.anfitriao === id) e.anfitriao = pessoas[0].id;
 
   const r = e.rodada;
   if (e.fase === "respondendo" || e.fase === "julgando") {
@@ -353,7 +356,9 @@ export type Visao = {
   eu: string;
   anfitriao: string;
   config: Config;
-  jogadores: (Jogador & { jogou: boolean; relator: boolean })[];
+  jogadores: (Jogador & { jogou: boolean; relator: boolean; bot: boolean })[];
+  /** Os bots têm algo a fazer agora (a tela de quem criou a sala os faz jogar). */
+  vezDosBots: boolean;
   rodada: null | {
     numero: number;
     relator: string;
@@ -387,7 +392,8 @@ export function visaoDe(e: Estado, eu: string): Visao {
     eu,
     anfitriao: e.anfitriao,
     config: e.config,
-    jogadores: e.jogadores.map((j) => ({ ...j, jogou: !!(r && e.fase === "respondendo" && r.jogadas[j.id]), relator: !!(mostraRodada && r.relator === j.id) })),
+    vezDosBots: botsTemVez(e),
+    jogadores: e.jogadores.map((j) => ({ ...j, bot: ehBot(j.id), jogou: !!(r && e.fase === "respondendo" && r.jogadas[j.id]), relator: !!(mostraRodada && r.relator === j.id) })),
     rodada: mostraRodada
       ? { numero: r.numero, relator: r.relator, pauta: { texto: e.textos[r.pauta] ?? "", lacunas: e.lacunas[r.pauta] ?? 1 }, prazo: r.prazo, respostas }
       : null,
@@ -395,4 +401,54 @@ export function visaoDe(e: Estado, eu: string): Visao {
     minhaJogada: r && e.fase === "respondendo" && r.jogadas[eu] ? r.jogadas[eu].map(carta) : null,
     campeao: e.campeao,
   };
+}
+
+// ---------- Bots (para testar e completar a mesa) ----------
+
+const PREFIXO_BOT = "bot-";
+const NOMES_DE_BOT = ["Bot Carcará", "Bot Capivara", "Bot Tucano", "Bot Jabuti", "Bot Quero-quero", "Bot Tatu", "Bot Sabiá", "Bot Mico", "Bot Lobo-guará"];
+
+export const ehBot = (id: string) => id.startsWith(PREFIXO_BOT);
+
+/** Quem criou a sala põe um bot na mesa. Ele entra como qualquer jogador (com mão, se a partida já começou). */
+export function adicionarBot(estado: Estado, por: string, rng: Rng = Math.random): Estado {
+  if (estado.anfitriao !== por) throw new ErroDoJogo("Só quem criou a sala pode chamar bots.");
+  const n = NOMES_DE_BOT.findIndex((_, i) => !estado.jogadores.some((j) => j.id === `${PREFIXO_BOT}${i + 1}` && j.ativo));
+  if (n < 0) throw new ErroDoJogo("Não há mais bots disponíveis.");
+  return entrar(estado, { id: `${PREFIXO_BOT}${n + 1}`, nome: NOMES_DE_BOT[n] }, rng);
+}
+
+export function removerBot(estado: Estado, por: string, botId: string, rng: Rng = Math.random, agora = Date.now()): Estado {
+  if (estado.anfitriao !== por) throw new ErroDoJogo("Só quem criou a sala pode tirar bots.");
+  if (!ehBot(botId)) throw new ErroDoJogo("Esse jogador não é um bot.");
+  return sair(estado, botId, rng, agora);
+}
+
+/** Há algo para os bots fazerem agora? */
+export function botsTemVez(e: Estado): boolean {
+  const r = e.rodada;
+  if (!r) return false;
+  if (e.fase === "respondendo") return e.jogadores.some((j) => j.ativo && ehBot(j.id) && j.id !== r.relator && !r.jogadas[j.id]);
+  if (e.fase === "julgando") return ehBot(r.relator);
+  return false;
+}
+
+/**
+ * Um passo dos bots, chamado com intervalo pela tela de quem criou a sala (para dar tempo de ver):
+ * um bot responde, ou o bot relator vira a próxima carta, ou escolhe a vencedora (ao acaso).
+ */
+export function passoDosBots(estado: Estado, rng: Rng = Math.random, agora = Date.now()): Estado {
+  const r = estado.rodada;
+  if (!r || !botsTemVez(estado)) return estado;
+  if (estado.fase === "respondendo") {
+    const bot = estado.jogadores.find((j) => j.ativo && ehBot(j.id) && j.id !== r.relator && !r.jogadas[j.id])!;
+    const mao = embaralhar(estado.maos[bot.id] ?? [], rng);
+    const precisa = estado.lacunas[r.pauta] ?? 1;
+    if (mao.length < precisa) return estado;
+    return jogar(estado, bot.id, mao.slice(0, precisa), rng, agora);
+  }
+  const ordem = r.ordem ?? [];
+  const falta = ordem.findIndex((_, i) => !r.reveladas.includes(i));
+  if (falta >= 0) return revelar(estado, r.relator, falta);
+  return escolher(estado, r.relator, Math.floor(rng() * ordem.length));
 }
