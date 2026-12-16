@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { urlDoAvatar } from "@/lib/avatares";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CANAL_SALAS, canalDaSala, jogoPorSlug } from "./catalogo";
-import { ErroDoJogo, type CartaDoBanco, type Estado } from "./plenario/motor";
+import { ehBot, ErroDoJogo, type CartaDoBanco, type Estado } from "./plenario/motor";
 
 // Leituras e escritas dos jogos, só no servidor. Quem chama passa a conta da SESSÃO.
 
@@ -149,8 +149,10 @@ export async function criarSala(dados: { jogo: string; nome: string; publica: bo
 /** Mantém a tabela de jogadores (usada pelas policies do Realtime) igual ao estado. */
 async function sincronizarJogadores(salaId: string, e: Estado) {
   const agora = new Date().toISOString();
-  const ativos = e.jogadores.filter((j) => j.ativo).map((j) => j.id);
-  const saidos = e.jogadores.filter((j) => !j.ativo).map((j) => j.id);
+  // Bots não têm conta: ficam só no estado da partida.
+  const pessoas = e.jogadores.filter((j) => !ehBot(j.id));
+  const ativos = pessoas.filter((j) => j.ativo).map((j) => j.id);
+  const saidos = pessoas.filter((j) => !j.ativo).map((j) => j.id);
   if (ativos.length) {
     const { error } = await db()
       .from("jogo_sala_jogadores")
@@ -216,8 +218,9 @@ export const avisarLista = () => transmitir(CANAL_SALAS, "salas", { em: Date.now
 
 /** Fotos de perfil dos jogadores (id → endereço). Falhou: ninguém tem foto, a mesa mostra as iniciais. */
 export async function fotosDosJogadores(ids: string[]): Promise<Record<string, string>> {
-  if (!ids.length) return {};
-  const { data, error } = await db().from("contas").select("id, avatar_caminho").in("id", ids.slice(0, 20));
+  const contas = ids.filter((id) => !ehBot(id));
+  if (!contas.length) return {};
+  const { data, error } = await db().from("contas").select("id, avatar_caminho").in("id", contas.slice(0, 20));
   if (error) {
     if (error.code !== "42703") console.error("Jogos: falha ao ler as fotos:", error);
     return {};
