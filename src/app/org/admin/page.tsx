@@ -1,5 +1,5 @@
 import { exigirAdminNaPagina } from "@/lib/auth/exigir";
-import { TbArrowUpRight, TbClipboardList, TbDatabase, TbPlaylistAdd, TbUserCog, TbUsersGroup } from "react-icons/tb";
+import { TbArrowUpRight, TbCards, TbClipboardList, TbDatabase, TbPlaylistAdd, TbUserCog, TbUsersGroup } from "react-icons/tb";
 import Link from "next/link";
 
 export const metadata = { title: "Administração · MCi" };
@@ -34,6 +34,12 @@ const itens = [
     titulo: "Comitês",
     texto: "Crie, renomeie, reordene e exclua comitês.",
     icone: TbUsersGroup,
+  },
+  {
+    href: "/org/admin/cartas",
+    titulo: "Cartas dos jogos",
+    texto: "Crie pacotes e cartas do Plenário do Absurdo, edite textos e desative o que não serve.",
+    icone: TbCards,
   },
 ];
 

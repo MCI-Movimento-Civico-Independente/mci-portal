@@ -53,6 +53,11 @@ export default async function JogoPage({ params }: { params: Promise<{ jogo: str
           <Suspense fallback={<Carregando linhas={2} />}>
             <Formulario jogo={jogo.slug} nomePadrao={`Sala de ${sessao.primeiroNome}`} />
           </Suspense>
+          {sessao.souAdmin && jogo.slug === "plenario" && (
+            <Link href="/org/admin/cartas" className="rotulo inline-flex min-h-11 w-fit items-center text-marca-texto hover:underline">
+              Gerenciar pacotes e cartas (admin)
+            </Link>
+          )}
         </section>
       </div>
     </div>
