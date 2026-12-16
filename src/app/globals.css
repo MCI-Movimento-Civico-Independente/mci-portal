@@ -999,8 +999,20 @@ a[data-destaque="true"] {
     transform: perspective(600px) rotateY(0deg);
   }
 }
+/* Carta caindo na mesa (usa scale, para não brigar com o transform de posição). */
+@keyframes cair-na-mesa {
+  from {
+    scale: 1.3;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .animate-\[virar-carta_\.35s_ease-out\] {
+  .animate-\[virar-carta_\.35s_ease-out\],
+  .animate-\[cair-na-mesa_\.3s_ease-out\] {
     animation: none;
   }
 }

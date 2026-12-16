@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 // As cartas do Plenário do Absurdo. Cores fixas (não mudam com o tema), como cartas de verdade:
 // pauta preta com borda amarela, resposta branca com borda preta, verso laranja.
+// Tamanhos: "mao" (na mão de cartas, acompanha a tela) e "mesa" (no palco da mesa, em px do palco).
 
 const LACUNA = "____";
 
@@ -15,11 +16,11 @@ export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: 
       const r = respostas?.[i];
       saida.push(
         r ? (
-          <span key={`r${i}`} className="bg-ouro px-1 text-[#000001]">
+          <span key={`r${i}`} className="bg-ouro px-1 text-[#000001] [box-decoration-break:clone]">
             {r.replace(/\.$/, "")}
           </span>
         ) : (
-          <span key={`l${i}`} className="inline-block w-16 border-b-2 border-current align-baseline" aria-label="lacuna" />
+          <span key={`l${i}`} className="inline-block w-[3.2em] border-b-2 border-current align-baseline" aria-label="lacuna" />
         ),
       );
     }
@@ -27,27 +28,34 @@ export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: 
   return <>{saida}</>;
 }
 
+/** A pauta, sempre no palco da mesa. */
 export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; respostas?: (string | null)[] | null; alvo?: boolean; rotulo?: string }) {
+  const longo = texto.length + (respostas?.join("").length ?? 0) > 110;
   return (
     <div
-      className={`flex h-44 w-32 shrink-0 flex-col justify-between border-2 bg-[#000001] p-3 text-[#ecddd9] sm:h-64 sm:w-48 sm:p-4 ${
-        alvo ? "border-marca outline-4 outline-offset-4 outline-marca" : "border-ouro"
+      className={`flex h-[280px] w-[200px] shrink-0 flex-col justify-between border-[3px] bg-[#000001] p-4 text-[#ecddd9] transition-[outline-color] ${
+        alvo ? "border-marca outline-[6px] outline-offset-4 outline-ouro" : "border-ouro outline-0 outline-transparent"
       }`}
     >
-      <p className="text-sm font-bold leading-snug sm:text-lg">
+      <p className={`font-bold leading-snug ${longo ? "text-[17px]" : "text-[21px]"}`}>
         <TextoDaPauta texto={texto} respostas={respostas} />
       </p>
-      <p className="rotulo text-[9px] text-ouro">{rotulo ?? "Plenário do Absurdo"}</p>
+      <p className="rotulo text-[10px] text-ouro">{rotulo ?? "Plenário do Absurdo"}</p>
     </div>
   );
 }
 
-export function CartaResposta({ texto, destaque, pequena }: { texto: string; destaque?: boolean; pequena?: boolean }) {
+const TAMANHO_RESPOSTA = {
+  mao: "h-32 w-[5.5rem] p-2.5 text-[12px] md:h-40 md:w-[6.5rem] md:text-[13px]",
+  mesa: "h-[150px] w-[108px] p-2.5 text-[13.5px]",
+};
+
+export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: string; destaque?: boolean; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
     <div
-      className={`flex shrink-0 flex-col justify-between border-2 bg-white p-2.5 text-left font-bold leading-tight text-[#000001] ${
-        pequena ? "h-32 w-24 text-[12px]" : "h-32 w-[5.5rem] text-[12px] md:h-40 md:w-[6.25rem] md:text-[13px]"
-      } ${destaque ? "border-marca outline-4 outline-ouro" : "border-[#000001]"}`}
+      className={`flex shrink-0 flex-col justify-between border-2 bg-white text-left font-bold leading-tight text-[#000001] ${TAMANHO_RESPOSTA[tamanho]} ${
+        destaque ? "border-marca outline-4 outline-ouro" : "border-[#000001]"
+      }`}
     >
       <span>{texto}</span>
       <span className="rotulo text-[8px] text-[#5e5452]">Plenário do Absurdo</span>
@@ -55,14 +63,10 @@ export function CartaResposta({ texto, destaque, pequena }: { texto: string; des
   );
 }
 
-export function VersoDaCarta({ pequena, quantidade }: { pequena?: boolean; quantidade?: number }) {
+export function VersoDaCarta({ quantidade, tamanho = "mesa" }: { quantidade?: number; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
-    <div
-      className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-[#000001] bg-marca text-[#000001] ${
-        pequena ? "h-32 w-24" : "h-32 w-[5.5rem] md:h-40 md:w-[6.25rem]"
-      }`}
-    >
-      <span className="font-impacto text-2xl uppercase leading-none">P/A</span>
+    <div className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-[#000001] bg-marca text-[#000001] ${TAMANHO_RESPOSTA[tamanho]}`}>
+      <span className="font-impacto text-3xl uppercase leading-none">P/A</span>
       {quantidade && quantidade > 1 ? <span className="rotulo text-[9px] font-bold">{quantidade} cartas</span> : null}
     </div>
   );
