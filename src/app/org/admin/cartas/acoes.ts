@@ -12,6 +12,7 @@ import {
   definirCartaAtiva,
   definirPacoteAtivo,
   editarCarta,
+  excluirCarta,
   editarPacote,
   MAX_LACUNAS,
   MAX_TEXTO_CARTA,
@@ -148,5 +149,19 @@ export async function alternarCartaAction(id: number, ativa: boolean): Promise<v
     revalidar(carta.pacote);
   } catch (erro) {
     console.error("Falha ao mudar carta:", erro);
+  }
+}
+
+export async function excluirCartaAction(id: number): Promise<void> {
+  const sessao = await exigirAdmin();
+  if (!Number.isInteger(id) || id <= 0) return;
+  try {
+    const carta = await cartaPorId(id);
+    if (!carta) return;
+    await excluirCarta(id);
+    await auditar(sessao.conta.id, "carta_excluida", String(id), { pacote: carta.pacote, tipo: carta.tipo });
+    revalidar(carta.pacote);
+  } catch (erro) {
+    console.error("Falha ao excluir carta:", erro);
   }
 }
