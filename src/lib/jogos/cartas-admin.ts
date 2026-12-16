@@ -110,3 +110,9 @@ export async function definirCartaAtiva(id: number, ativa: boolean) {
   const { error } = await db().from("cartas").update({ ativa }).eq("id", id);
   if (error) throw error;
 }
+
+/** Apaga a carta de vez. Salas em andamento não quebram: o estado da sala guarda o texto das cartas. */
+export async function excluirCarta(id: number) {
+  const { error } = await db().from("cartas").delete().eq("id", id);
+  if (error) throw error;
+}

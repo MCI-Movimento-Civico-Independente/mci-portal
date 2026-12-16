@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { TbChevronLeft, TbEye, TbEyeOff } from "react-icons/tb";
+import { TbChevronLeft, TbEye, TbEyeOff, TbTrash } from "react-icons/tb";
 import { FormEditarPacote, FormNovaCarta, TextoEditavelDaCarta } from "@/components/admin/FormCartas";
 import { BotaoAcao } from "@/components/ui/BotaoAcao";
 import { Card } from "@/components/ui/Card";
 import { exigirAdminNaPagina } from "@/lib/auth/exigir";
 import { cartasDoPacoteAdmin, pacoteAdmin, type CartaAdmin } from "@/lib/jogos/cartas-admin";
-import { alternarCartaAction, alternarPacoteAction } from "../acoes";
+import { alternarCartaAction, alternarPacoteAction, excluirCartaAction } from "../acoes";
 
 export const metadata = { title: "Pacote de cartas · Administração · MCi" };
 
@@ -24,6 +24,9 @@ function ListaDeCartas({ titulo, cartas }: { titulo: string; cartas: CartaAdmin[
             <TextoEditavelDaCarta id={c.id} texto={c.texto} />
             <BotaoAcao acao={alternarCartaAction.bind(null, c.id, !c.ativa)} rotulo={c.ativa ? "Desativar carta" : "Ativar carta"} titulo={c.ativa ? "Desativar carta" : "Ativar carta"}>
               {c.ativa ? <TbEye size={16} aria-hidden="true" /> : <TbEyeOff size={16} aria-hidden="true" />}
+            </BotaoAcao>
+            <BotaoAcao acao={excluirCartaAction.bind(null, c.id)} aviso={`Excluir a carta "${c.texto.slice(0, 60)}"? Não dá para desfazer.`} perigo rotulo="Excluir carta" titulo="Excluir carta">
+              <TbTrash size={16} aria-hidden="true" />
             </BotaoAcao>
           </li>
         ))}
