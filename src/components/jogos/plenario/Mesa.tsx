@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { TbArrowLeft, TbCheck, TbClock, TbCopy, TbCrown, TbMaximize, TbMinimize, TbPlus, TbRobot, TbUsers, TbVolume, TbVolumeOff, TbX } from "react-icons/tb";
 import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
@@ -36,6 +36,24 @@ const PALCO = {
 type ItemArrastado = { tipo: "mao"; id: number; texto: string } | { tipo: "resposta"; indice: number; textos: string[] };
 
 const LIMIAR_ARRASTO = 6;
+
+/** Celular: a tela tem menos de 1024px no lado menor (a partida abre como "site para computador"). */
+const ehCelular = () => Math.min(window.screen.width, window.screen.height) < 1024;
+const semAssinatura = () => () => {};
+
+/** No celular, cabeçalho, placar e mão ficam maiores para dar para ler. */
+const AUMENTO = { cabecalho: 1.6, placar: 1.45, mao: 1.6 };
+
+/**
+ * Tamanho da carta arrastada conforme chega perto da pauta (p: 0 = onde começou, 1 = em cima da pauta).
+ * Cresce até um pico no caminho e depois encolhe até "assentar" na pauta.
+ */
+function escalaDoArrasto(p: number) {
+  const PICO = 0.55;
+  if (p <= PICO) return 1 + 0.4 * Math.sin((p / PICO) * (Math.PI / 2));
+  const t = (p - PICO) / (1 - PICO);
+  return 1.4 - 0.75 * t * t * (3 - 2 * t);
+}
 const SEGUNDOS_PARA_PROXIMA = 6;
 
 /** Pausa antes de um bot agir, para dar tempo de ver (e não parecer máquina). */
@@ -195,7 +213,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   // e o navegador encolhe tudo para caber. Fica igual à tela grande e pesa bem menos para desenhar
   // (a mesa em 3D com textura, numa tela de alta densidade, travava o celular). Ao sair, volta ao normal.
   useEffect(() => {
-    if (Math.min(window.screen.width, window.screen.height) >= 1024) return;
+    if (!ehCelular()) return;
     let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
     const criada = !meta;
     if (!meta) {
@@ -211,6 +229,11 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
       else m.content = antes;
     };
   }, []);
+
+  const celular = useSyncExternalStore(semAssinatura, ehCelular, () => false);
+  const topo = celular ? Math.round(56 * AUMENTO.cabecalho) : 56;
+  // Altura da mão no celular: carta de 160px aumentada, mais as margens.
+  const alturaDaMao = Math.round((160 + 20) * AUMENTO.mao);
 
   // ---------- Palco: escala para caber na tela ----------
 
@@ -403,6 +426,9 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     const inicio = { x: ev.clientX, y: ev.clientY };
     let ativo = false;
     let sobreAntes = false;
+    const pauta = pautaRef.current?.getBoundingClientRect();
+    const alvo = pauta ? { x: pauta.left + pauta.width / 2, y: pauta.top + pauta.height / 2 } : null;
+    const distanciaInicial = alvo ? Math.max(1, Math.hypot(inicio.x - alvo.x, inicio.y - alvo.y)) : 1;
     const mover = (e: PointerEvent) => {
       if (!ativo) {
         if (Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < LIMIAR_ARRASTO) return;
@@ -410,7 +436,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         arrastoRef.current = item;
         setArrasto({ ...item, x: e.clientX, y: e.clientY });
       }
-      if (fantasmaRef.current) fantasmaRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      if (fantasmaRef.current) {
+        const p = alvo ? Math.min(1, Math.max(0, 1 - Math.hypot(e.clientX - alvo.x, e.clientY - alvo.y) / distanciaInicial)) : 0;
+        fantasmaRef.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) scale(${escalaDoArrasto(p).toFixed(3)})`;
+      }
       const sobre = dentroDe(pautaRef.current?.getBoundingClientRect(), e.clientX, e.clientY, 30);
       if (sobre !== sobreAntes) {
         sobreAntes = sobre;
@@ -663,7 +692,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         <SalaDeJogos />
 
         {/* Barra de cima */}
-        <header className="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 bg-black/60 px-2 backdrop-blur-sm sm:gap-2 sm:px-3">
+        <header style={celular ? { zoom: AUMENTO.cabecalho } : undefined} className="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 bg-black/60 px-2 backdrop-blur-sm sm:gap-2 sm:px-3">
           <button type="button" onClick={() => jogar({ tipo: "sair" }, () => router.push("/comunidade/jogos"))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
             <TbArrowLeft size={18} aria-hidden="true" /> <span className="hidden sm:inline">Sair</span>
           </button>
@@ -693,7 +722,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         </header>
 
         {/* Aviso da vez e erros */}
-        <div className="pointer-events-none absolute inset-x-0 top-16 z-30 flex flex-col items-center gap-2 px-3">
+        <div style={{ top: topo + 8 }} className="pointer-events-none absolute inset-x-0 z-30 flex flex-col items-center gap-2 px-3">
           <p role="status" className={`max-w-xl px-4 py-2 text-center text-sm font-bold shadow-[0_6px_16px_rgba(0,0,0,.4)] ${fase === "resultado" ? "bg-ouro text-[#000001]" : "bg-[#000001]/80 text-white"}`}>
             {fase === "resultado" && "★ "}
             {aviso}
@@ -712,10 +741,19 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
         </div>
 
         {/* Placar (sempre à direita na tela grande; no celular, no botão de jogadores) */}
-        <aside className={`absolute right-2 top-16 z-30 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto lg:block ${placarAberto ? "block" : "hidden"}`}>{placar}</aside>
+        <aside
+          style={celular ? { top: topo + 8, zoom: AUMENTO.placar, maxHeight: `calc((100dvh - ${topo + 24}px) / ${AUMENTO.placar})` } : { top: topo + 8 }}
+          className={`absolute right-2 z-30 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto lg:block ${placarAberto ? "block" : "hidden"}`}
+        >
+          {placar}
+        </aside>
 
         {/* A área da mesa: o palco escala para caber */}
-        <div ref={areaRef} className={`absolute inset-x-0 top-14 ${mostrarMao ? "bottom-[150px] sm:bottom-6" : "bottom-0"}`}>
+        <div
+          ref={areaRef}
+          style={{ top: topo, ...(celular && mostrarMao ? { bottom: alturaDaMao } : {}) }}
+          className={`absolute inset-x-0 ${mostrarMao ? "bottom-[150px] sm:bottom-6" : "bottom-0"}`}
+        >
           <div
             ref={palcoRef}
             className="absolute left-1/2 top-1/2"
@@ -898,14 +936,15 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
             </div>
             <ul
               ref={cartasDaMaoRef}
-              className="pointer-events-auto flex w-full gap-2 overflow-x-auto bg-black/55 px-3 pb-3 pt-2 sm:w-auto sm:justify-center sm:gap-0 sm:overflow-visible sm:bg-transparent sm:p-0 sm:[&>li+li]:-ml-5"
+              style={celular ? { zoom: AUMENTO.mao } : undefined}
+              className={`pointer-events-auto flex gap-2 overflow-x-auto bg-black/55 px-3 pb-3 pt-2 ${celular ? "w-full max-w-full" : "w-full sm:w-auto sm:justify-center sm:gap-0 sm:overflow-visible sm:bg-transparent sm:p-0 sm:[&>li+li]:-ml-5"}`}
             >
               {visao.mao.map((c, i) => {
                 const marcada = selecao.indexOf(c.id);
                 const podeMexer = possoResponder && !ocupado;
                 const meio = (visao.mao.length - 1) / 2;
                 return (
-                  <li key={c.id} className="shrink-0 hover:z-10 sm:[transform:rotate(var(--giro))_translateY(var(--desce))]" style={{ "--giro": `${(i - meio) * 2.2}deg`, "--desce": `${Math.abs(i - meio) * 5}px` } as React.CSSProperties}>
+                  <li key={c.id} className={`shrink-0 hover:z-10 ${celular ? "" : "sm:[transform:rotate(var(--giro))_translateY(var(--desce))]"}`} style={{ "--giro": `${(i - meio) * 2.2}deg`, "--desce": `${Math.abs(i - meio) * 5}px` } as React.CSSProperties}>
                     <button
                       type="button"
                       disabled={!podeMexer}
@@ -917,8 +956,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                       }}
                       aria-pressed={marcada >= 0}
                       aria-label={`${c.texto}${marcada >= 0 ? ` (escolhida, lacuna ${marcada + 1})` : ""}`}
-                      className={`relative block transition-transform duration-150 disabled:cursor-default sm:translate-y-[38%] sm:[@media(max-height:560px)]:translate-y-[62%] ${podeMexer ? "cursor-grab touch-pan-x sm:touch-none sm:hover:translate-y-0" : "sm:hover:translate-y-[20%]"} ${
-                        marcada >= 0 ? "-translate-y-2 sm:translate-y-[5%]" : ""
+                      className={`relative block transition-transform duration-150 disabled:cursor-default ${
+                        celular
+                          ? `${podeMexer ? "cursor-grab touch-pan-x" : ""} ${marcada >= 0 ? "-translate-y-2" : ""}`
+                          : `sm:translate-y-[38%] sm:[@media(max-height:560px)]:translate-y-[62%] ${podeMexer ? "cursor-grab touch-pan-x sm:touch-none sm:hover:translate-y-0" : "sm:hover:translate-y-[20%]"} ${marcada >= 0 ? "-translate-y-2 sm:translate-y-[5%]" : ""}`
                       } ${arrasto?.tipo === "mao" && arrasto.id === c.id ? "opacity-30" : ""}`}
                     >
                       <span className="block shadow-[0_10px_18px_rgba(0,0,0,.55)]">
@@ -956,8 +997,8 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
         {/* A carta que estou arrastando */}
         {arrasto && (
-          <div ref={fantasmaRef} className="pointer-events-none fixed left-0 top-0 z-50 will-change-transform" style={{ transform: `translate3d(${arrasto.x}px, ${arrasto.y}px, 0)` }}>
-            <div className="-translate-x-1/2 -translate-y-1/2 rotate-3 drop-shadow-[0_18px_18px_rgba(0,0,0,.5)]">
+          <div ref={fantasmaRef} className="pointer-events-none fixed left-0 top-0 z-50 origin-top-left will-change-transform" style={{ transform: `translate3d(${arrasto.x}px, ${arrasto.y}px, 0)` }}>
+            <div style={celular ? { zoom: AUMENTO.mao } : undefined} className="-translate-x-1/2 -translate-y-1/2 rotate-3 drop-shadow-[0_18px_18px_rgba(0,0,0,.5)]">
               {arrasto.tipo === "mao" ? (
                 <CartaResposta texto={arrasto.texto} destaque />
               ) : (
@@ -971,7 +1012,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
           </div>
         )}
 
-        <p className={`rotulo pointer-events-none absolute left-3 z-30 text-[10px] text-white/60 ${mostrarMao ? "bottom-[156px] sm:bottom-2" : "bottom-2"}`}>{conectado ? "● Ao vivo" : "○ Reconectando…"}</p>
+        <p className={`rotulo pointer-events-none absolute left-3 z-30 text-[10px] text-white/60 ${mostrarMao ? "bottom-[156px] sm:bottom-2" : "bottom-2"}`} style={celular && mostrarMao ? { bottom: alturaDaMao + 6 } : undefined}>{conectado ? "● Ao vivo" : "○ Reconectando…"}</p>
       </div>
     </FotosDeAvatar>
   );
