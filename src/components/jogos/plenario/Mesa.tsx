@@ -766,9 +766,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
           <div
             ref={palcoRef}
             className="absolute left-1/2 top-1/2"
-            style={{ width: desenho.w, height: desenho.h, transform: `translate(-50%, -50%) scale(${palco.escala})`, perspective: desenho.perspectiva }}
+            style={{ width: desenho.w, height: desenho.h, transform: `translate(-50%, -50%) scale(${palco.escala})`, perspective: celular ? undefined : desenho.perspectiva }}
           >
-            <div className="absolute [transform-style:preserve-3d]" style={{ ...desenho.mesa, transform: `rotateX(${desenho.inclinacao}deg)` }}>
+            {/* No celular a mesa é plana (vista de cima): o 3D estourava a memória de vídeo e a tela ficava sem desenhar. */}
+            <div className={`absolute ${celular ? "" : "[transform-style:preserve-3d]"}`} style={{ ...desenho.mesa, transform: celular ? undefined : `rotateX(${desenho.inclinacao}deg)` }}>
               <TampoDaMesa rotulo="Plenário do Absurdo" leve={celular}>
                 {/* Cartas jogadas, viradas para baixo, na frente de cada lugar */}
                 {fase === "respondendo" &&

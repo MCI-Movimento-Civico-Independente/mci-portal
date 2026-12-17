@@ -68,15 +68,14 @@ export function TampoDaMesa({ children, rotulo, leve = false }: { children: Reac
     <>
       {/* Sombra no tapete */}
       {!leve && <div className="absolute inset-[2%] bg-black/70 blur-2xl" style={{ clipPath: OCTOGONO, transform: "translateZ(-90px)" }} aria-hidden="true" />}
-      {/* Espessura: a lateral da madeira aparece por baixo da borda (no celular, uma camada só) */}
-      {(leve ? [30] : [44, 36, 28, 20, 12, 6]).map((z) => (
-        <div
-          key={z}
-          className="absolute inset-0"
-          style={{ clipPath: OCTOGONO, background: leve ? MADEIRA_LATERAL_LEVE : MADEIRA_LATERAL, transform: `translateZ(-${z}px)`, filter: leve ? undefined : `brightness(${1 - z / 90})` }}
-          aria-hidden="true"
-        />
-      ))}
+      {/* Espessura: a lateral da madeira aparece por baixo da borda. No celular, plano e sem 3D: uma faixa deslocada para baixo. */}
+      {leve ? (
+        <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_LATERAL_LEVE, transform: "translateY(14px)" }} aria-hidden="true" />
+      ) : (
+        [44, 36, 28, 20, 12, 6].map((z) => (
+          <div key={z} className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_LATERAL, transform: `translateZ(-${z}px)`, filter: `brightness(${1 - z / 90})` }} aria-hidden="true" />
+        ))
+      )}
       {/* Borda (corrimão) com chanfro */}
       <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: leve ? MADEIRA_CLARA_LEVE : MADEIRA_CLARA, backgroundSize: leve ? undefined : "700px 420px, auto" }} aria-hidden="true" />
       <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: "linear-gradient(160deg, rgba(255,226,180,.35), transparent 35%, transparent 65%, rgba(0,0,0,.35))" }} aria-hidden="true" />
