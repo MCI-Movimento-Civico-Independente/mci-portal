@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -9,6 +10,13 @@ import { visaoDe } from "@/lib/jogos/plenario/motor";
 import { fotosDosJogadores, salaPorCodigo } from "@/lib/jogos/servidor";
 
 export const metadata = { title: "Sala · Jogos · Comunidade MCi" };
+
+// A partida é desenhada para tela de computador. No celular a página já chega com 1024px de largura
+// (igual ao "site para computador" do navegador), e o navegador encolhe tudo para caber.
+// Precisa vir do servidor: trocar a tag depois que a página abriu não funciona em todo navegador.
+// Por isso os links para a sala (e o "Sair") fazem carregamento completo, não navegação do Next.
+// Sem initial-scale (o Next põe 1 por padrão, o que deixaria a página ampliada no celular).
+export const viewport: Viewport = { width: 1024, initialScale: undefined };
 
 const CODIGO = /^[A-Z0-9]{5}$/;
 

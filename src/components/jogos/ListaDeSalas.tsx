@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { TbLock, TbUsers } from "react-icons/tb";
 import { Vazio } from "@/components/comunidade/Falhas";
 import { jogoPorSlug } from "@/lib/jogos/catalogo";
@@ -13,7 +12,8 @@ export function ListaDeSalas({ salas, mostrarJogo = true }: { salas: SalaResumo[
         const cheia = s.jogadores >= s.maxJogadores && !s.souJogador;
         return (
           <li key={s.id}>
-            <Link
+            {/* <a> e não <Link>: a sala precisa de carregamento completo para o celular abrir com 1024px de largura. */}
+            <a
               href={`/comunidade/jogos/sala/${s.codigo}`}
               aria-disabled={cheia || undefined}
               className="flex min-h-11 items-center gap-3 border-2 border-borda bg-cartao p-4 hover:border-inverso aria-disabled:pointer-events-none aria-disabled:opacity-60"
@@ -36,7 +36,7 @@ export function ListaDeSalas({ salas, mostrarJogo = true }: { salas: SalaResumo[
               <span className="rotulo shrink-0 text-[11px] font-bold text-marca-texto">
                 {cheia ? <><TbLock aria-hidden="true" className="inline" /> Cheia</> : s.souJogador ? "Voltar" : "Entrar"}
               </span>
-            </Link>
+            </a>
           </li>
         );
       })}

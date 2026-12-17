@@ -23,25 +23,33 @@ const GRAO = svg(
 const MADEIRA_CLARA = `${VEIOS}, linear-gradient(180deg, #9a6136, #7d4a26)`;
 const MADEIRA_LATERAL = `${VEIOS}, linear-gradient(180deg, #5b3318, #3d210e)`;
 
+// Versão leve (celular): sem ruído gerado nem desfoque. A placa de vídeo do celular não dá conta
+// de textura SVG com filtro, em tela grande e em 3D, e a mesa ficava pela metade.
+const MADEIRA_CLARA_LEVE = "linear-gradient(180deg, #9a6136, #7d4a26)";
+const MADEIRA_LATERAL_LEVE = "linear-gradient(180deg, #5b3318, #3d210e)";
+
 export const OCTOGONO = "polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%)";
 
 /** A sala: assoalho de tábuas, um tapete sob a mesa e uma luz quente sobre ela. Ocupa a tela toda. */
-export function SalaDeJogos() {
+export function SalaDeJogos({ leve = false }: { leve?: boolean }) {
+  const grao = leve ? "" : `${GRAO}, `;
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#1a0f09]" aria-hidden="true">
       {/* Assoalho */}
       <div
         className="absolute inset-0 opacity-90"
         style={{
-          backgroundImage: `repeating-linear-gradient(90deg, transparent 0 158px, rgba(0,0,0,.55) 158px 160px), ${VEIOS}, linear-gradient(180deg, #4a2b17, #2c190c)`,
-          backgroundSize: "auto, 700px 420px, auto",
+          backgroundImage: leve
+            ? "repeating-linear-gradient(90deg, transparent 0 158px, rgba(0,0,0,.55) 158px 160px), linear-gradient(180deg, #4a2b17, #2c190c)"
+            : `repeating-linear-gradient(90deg, transparent 0 158px, rgba(0,0,0,.55) 158px 160px), ${VEIOS}, linear-gradient(180deg, #4a2b17, #2c190c)`,
+          backgroundSize: leve ? "auto, auto" : "auto, 700px 420px, auto",
         }}
       />
       {/* Tapete */}
       <div className="absolute left-1/2 top-[54%] h-[82%] w-[88%] -translate-x-1/2 -translate-y-1/2 p-[1.4%]" style={{ background: "#3d0f0b", boxShadow: "0 30px 80px rgba(0,0,0,.6)" }}>
-        <div className="size-full p-[1.2%]" style={{ background: `${GRAO}, repeating-linear-gradient(45deg, rgba(200,150,60,.55) 0 3px, transparent 3px 14px), repeating-linear-gradient(-45deg, rgba(200,150,60,.55) 0 3px, transparent 3px 14px), #5a160f` }}>
-          <div className="size-full border-[6px] border-[#2a0a07] p-[2%]" style={{ background: `${GRAO}, #7c2116` }}>
-            <div className="size-full border-2 border-[#b8862e]/50" style={{ background: `${GRAO}, radial-gradient(ellipse at center, #8e2a1b, #5f170f 75%)` }} />
+        <div className="size-full p-[1.2%]" style={{ background: `${grao}repeating-linear-gradient(45deg, rgba(200,150,60,.55) 0 3px, transparent 3px 14px), repeating-linear-gradient(-45deg, rgba(200,150,60,.55) 0 3px, transparent 3px 14px), #5a160f` }}>
+          <div className="size-full border-[6px] border-[#2a0a07] p-[2%]" style={{ background: `${grao}#7c2116` }}>
+            <div className="size-full border-2 border-[#b8862e]/50" style={{ background: `${grao}radial-gradient(ellipse at center, #8e2a1b, #5f170f 75%)` }} />
           </div>
         </div>
       </div>
@@ -55,17 +63,21 @@ export function SalaDeJogos() {
  * Tampo da mesa: borda de madeira com chanfro, espessura (camadas para baixo) e feltro verde.
  * Os filhos ficam sobre o feltro, no mesmo plano (deitados em perspectiva).
  */
-export function TampoDaMesa({ children, rotulo }: { children: ReactNode; rotulo?: string }) {
+export function TampoDaMesa({ children, rotulo, leve = false }: { children: ReactNode; rotulo?: string; leve?: boolean }) {
   return (
     <>
       {/* Sombra no tapete */}
-      <div className="absolute inset-[2%] bg-black/70 blur-2xl" style={{ clipPath: OCTOGONO, transform: "translateZ(-90px)" }} aria-hidden="true" />
-      {/* Espessura: a lateral da madeira aparece por baixo da borda */}
-      {[44, 36, 28, 20, 12, 6].map((z) => (
-        <div key={z} className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_LATERAL, transform: `translateZ(-${z}px)`, filter: `brightness(${1 - z / 90})` }} aria-hidden="true" />
-      ))}
+      {!leve && <div className="absolute inset-[2%] bg-black/70 blur-2xl" style={{ clipPath: OCTOGONO, transform: "translateZ(-90px)" }} aria-hidden="true" />}
+      {/* Espessura: a lateral da madeira aparece por baixo da borda. No celular, plano e sem 3D: uma faixa deslocada para baixo. */}
+      {leve ? (
+        <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_LATERAL_LEVE, transform: "translateY(14px)" }} aria-hidden="true" />
+      ) : (
+        [44, 36, 28, 20, 12, 6].map((z) => (
+          <div key={z} className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_LATERAL, transform: `translateZ(-${z}px)`, filter: `brightness(${1 - z / 90})` }} aria-hidden="true" />
+        ))
+      )}
       {/* Borda (corrimão) com chanfro */}
-      <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: MADEIRA_CLARA, backgroundSize: "700px 420px, auto" }} aria-hidden="true" />
+      <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: leve ? MADEIRA_CLARA_LEVE : MADEIRA_CLARA, backgroundSize: leve ? undefined : "700px 420px, auto" }} aria-hidden="true" />
       <div className="absolute inset-0" style={{ clipPath: OCTOGONO, background: "linear-gradient(160deg, rgba(255,226,180,.35), transparent 35%, transparent 65%, rgba(0,0,0,.35))" }} aria-hidden="true" />
       <div className="absolute inset-[3.2%]" style={{ clipPath: OCTOGONO, background: "linear-gradient(160deg, rgba(0,0,0,.55), rgba(0,0,0,.25))" }} aria-hidden="true" />
       {/* Feltro */}
@@ -73,7 +85,7 @@ export function TampoDaMesa({ children, rotulo }: { children: ReactNode; rotulo?
         className="absolute inset-[3.8%]"
         style={{
           clipPath: OCTOGONO,
-          background: `${GRAO}, radial-gradient(ellipse at 50% 42%, #2f7a52 0%, #1d5a3b 55%, #123d27 100%)`,
+          background: `${leve ? "" : `${GRAO}, `}radial-gradient(ellipse at 50% 42%, #2f7a52 0%, #1d5a3b 55%, #123d27 100%)`,
           boxShadow: "inset 0 0 40px rgba(0,0,0,.6)",
         }}
         aria-hidden="true"
