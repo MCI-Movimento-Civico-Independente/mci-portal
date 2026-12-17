@@ -1,0 +1,30 @@
+import { Carcara, Estrela } from "./Carcara";
+
+// Arte do card do Plenário do Absurdo no catálogo: uma pauta (carta preta) e uma resposta (carta branca),
+// inclinadas e saindo para fora do card. Ao passar o mouse, as cartas abrem um pouco mais.
+
+export function ArteDoPlenario() {
+  return (
+    <div className="pointer-events-none absolute -left-3 -top-7 h-[210px] w-[170px] sm:-left-5 sm:-top-9 sm:h-[260px] sm:w-[220px]" aria-hidden="true">
+      {/* Carta branca (resposta), atrás */}
+      <div className="absolute left-[44%] top-[16%] flex h-[150px] w-[108px] origin-bottom-left rotate-[14deg] flex-col justify-between border-2 border-[#2A2A22]/15 bg-white p-2.5 text-[#2A2A22] shadow-[0_14px_24px_rgba(0,0,0,.35)] transition-transform duration-300 group-hover:translate-x-2 group-hover:rotate-[20deg] sm:h-[190px] sm:w-[136px] sm:p-3">
+        <p className="text-[12px] font-bold leading-tight sm:text-[15px]">Uma pochete com o brasão da República.</p>
+        <span className="flex items-center gap-1">
+          <Carcara className="size-5 sm:size-6" estrela={false} />
+          <span className="font-mono text-[7px] uppercase leading-tight tracking-wider text-[#2A2A22]/60 sm:text-[8px]">Plenário do absurdo</span>
+        </span>
+      </div>
+      {/* Carta preta (pauta), na frente */}
+      <div className="absolute left-[6%] top-[8%] flex h-[160px] w-[116px] origin-bottom-right -rotate-[8deg] flex-col justify-between bg-[#2A2A22] p-3 text-[#ECEEF3] shadow-[0_18px_30px_rgba(0,0,0,.45)] transition-transform duration-300 group-hover:-translate-x-1 group-hover:-rotate-[12deg] sm:h-[205px] sm:w-[148px] sm:p-3.5">
+        <Estrela className="absolute right-2.5 top-2.5 size-3 sm:size-3.5" />
+        <p className="pr-3 text-[13px] font-bold leading-tight sm:text-[16px]">
+          A lei aprovada de madrugada proíbe <span className="inline-block w-[2.2em] border-b-2 border-[#C7AC00] align-baseline" />.
+        </p>
+        <span className="flex items-center gap-1">
+          <Carcara className="size-5 sm:size-6" estrela={false} />
+          <span className="font-mono text-[7px] uppercase leading-tight tracking-wider text-[#ECEEF3]/60 sm:text-[8px]">Plenário do absurdo</span>
+        </span>
+      </div>
+    </div>
+  );
+}
