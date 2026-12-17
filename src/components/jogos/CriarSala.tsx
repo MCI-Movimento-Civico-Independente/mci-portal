@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import { Botao } from "@/components/ui/Botao";
 import { criarSalaAction } from "@/app/comunidade/jogos/acoes";
 import type { Pacote } from "@/lib/jogos/servidor";
@@ -13,7 +12,6 @@ const ehMaisDe18 = (p: Pacote) => p.nome.includes("+18");
 
 /** Formulário de sala nova: nome, pacotes de cartas, pontos, tempo e lotação. */
 export function CriarSala({ jogo, pacotes, nomePadrao }: { jogo: string; pacotes: Pacote[]; nomePadrao: string }) {
-  const router = useRouter();
   const [nome, setNome] = useState(nomePadrao);
   const [marcados, setMarcados] = useState<string[]>(pacotes.filter((p) => !ehMaisDe18(p)).map((p) => p.slug));
   const [pontos, setPontos] = useState(7);
@@ -35,7 +33,8 @@ export function CriarSala({ jogo, pacotes, nomePadrao }: { jogo: string; pacotes
     iniciar(async () => {
       const r = await criarSalaAction({ jogo, nome, pacotes: marcados, pontosParaVencer: pontos, segundosPorRodada: tempo ? Number(tempo) : null, maxJogadores: max, publica });
       if (!r.ok) setErro(r.erro);
-      else router.push(`/comunidade/jogos/sala/${r.codigo}`);
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- carregamento completo, de propósito (largura da página no celular)
+      else window.location.assign(`/comunidade/jogos/sala/${r.codigo}`);
     });
   };
 

@@ -37,6 +37,11 @@ type ItemArrastado = { tipo: "mao"; id: number; texto: string } | { tipo: "respo
 
 const LIMIAR_ARRASTO = 6;
 
+/** Sai da sala com carregamento completo, para a página voltar à largura normal do celular. */
+function sairPara(url: string) {
+  window.location.assign(url);
+}
+
 /** Celular: tela de toque com menos de 1024px no lado menor (notebook pequeno com mouse não conta). */
 const ehCelular = () => window.matchMedia("(pointer: coarse)").matches && Math.min(window.screen.width, window.screen.height) < 1024;
 const semAssinatura = () => () => {};
@@ -697,7 +702,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
         {/* Barra de cima */}
         <header style={celular ? { zoom: AUMENTO.cabecalho } : undefined} className="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 bg-black/60 px-2 @min-[640px]:gap-2 @min-[640px]:px-3">
-          <button type="button" onClick={() => jogar({ tipo: "sair" }, () => router.push("/comunidade/jogos"))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
+          <button type="button" onClick={() => jogar({ tipo: "sair" }, () => sairPara("/comunidade/jogos"))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
             <TbArrowLeft size={18} aria-hidden="true" /> <span className="hidden @min-[640px]:inline">Sair</span>
           </button>
           <h1 className="min-w-0 truncate font-impacto text-lg uppercase leading-none @min-[640px]:text-2xl">{nomeDaSala}</h1>
