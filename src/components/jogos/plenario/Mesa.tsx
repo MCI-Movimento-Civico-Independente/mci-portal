@@ -12,6 +12,7 @@ import { Maozinhas, type DonoDaMao } from "../Maozinhas";
 import { PlacaDoLugar, SalaDeJogos, TampoDaMesa } from "../Ambiente";
 import { definirMudo, destravarAudio, estaMudo, tocar } from "../sons";
 import { CartaPauta, CartaResposta, VersoDaCarta } from "./Cartas";
+import { Carcara } from "../Carcara";
 
 // A mesa do Plenário do Absurdo, em tela cheia: uma sala de jogos com a mesa no meio.
 // Tudo o que muda o jogo vai para o servidor (jogarAction); a mesa só mostra a visão que o
@@ -44,13 +45,12 @@ const dentroDe = (c: DOMRect | undefined, x: number, y: number, folga = 0) => !!
 
 function PilhaDeCartas() {
   return (
-    <div className="relative h-[200px] w-[144px]" aria-hidden="true">
+    <div className="relative h-[150px] w-[108px]" aria-hidden="true">
       {[4, 3, 2, 1].map((n) => (
-        <div key={n} className="absolute inset-0 border-2 border-[#000001] bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 4 ? "0 18px 22px rgba(0,0,0,.55)" : undefined }} />
+        <div key={n} className="absolute inset-0 border-2 border-[#2A2A22]/15 bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 4 ? "0 18px 22px rgba(0,0,0,.55)" : undefined }} />
       ))}
-      <div className="absolute inset-0 flex flex-col justify-between border-2 border-[#000001] bg-white p-3 text-[#000001]">
-        <span className="font-impacto text-[26px] uppercase leading-none">Plenário do Absurdo</span>
-        <span className="rotulo text-[9px]">Respostas</span>
+      <div className="absolute inset-0">
+        <VersoDaCarta />
       </div>
     </div>
   );
@@ -736,9 +736,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                     {rodada ? (
                       <CartaPauta texto={rodada.pauta.texto} respostas={naPauta} alvo={sobreAPauta} rotulo={lacunas > 1 ? `Escolha ${lacunas}` : undefined} />
                     ) : (
-                      <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 border-[3px] border-ouro bg-[#000001] p-4 text-center text-[#ecddd9]">
-                        <span className="font-impacto text-4xl uppercase leading-none">Plenário do Absurdo</span>
-                        <span className="text-[14px] text-ouro">
+                      <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 bg-[#2A2A22] p-4 text-center text-[#ECEEF3]">
+                        <Carcara className="w-24" />
+                        <span className="font-impacto text-3xl uppercase leading-none">Plenário do Absurdo</span>
+                        <span className="text-[14px] text-[#C7AC00]">
                           {ativos.length} de {visao.config.maxJogadores} pessoas
                         </span>
                       </div>
