@@ -264,6 +264,15 @@ export function iniciar(estado: Estado, por: string, rng: Rng = Math.random, ago
   if (e.fase === "fim") {
     for (const j of e.jogadores) j.pontos = 0;
     e.campeao = null;
+    // Partida nova: todas as cartas voltam ao baralho, que é embaralhado de novo, e cada um recebe mão nova.
+    const respostas = [...e.pilhaRespostas, ...e.descarteRespostas, ...Object.values(e.maos).flat(), ...Object.values(e.rodada?.jogadas ?? {}).flat()];
+    const pautas = [...e.pilhaPautas, ...e.descartePautas, ...(e.rodada ? [e.rodada.pauta] : [])];
+    e.pilhaRespostas = embaralhar([...new Set(respostas)], rng);
+    e.pilhaPautas = embaralhar([...new Set(pautas)], rng);
+    e.descarteRespostas = [];
+    e.descartePautas = [];
+    e.maos = {};
+    e.rodada = null;
   }
   novaRodada(e, rng, agora);
   return e;

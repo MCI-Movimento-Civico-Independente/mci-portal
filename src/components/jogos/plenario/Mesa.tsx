@@ -7,11 +7,12 @@ import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { jogarAction, lerVisaoAction, type Jogada } from "@/app/comunidade/jogos/acoes";
 import { MIN_JOGADORES, type Visao } from "@/lib/jogos/plenario/motor";
-import { useSalaAoVivo } from "../useSalaAoVivo";
+import { REACOES, useSalaAoVivo } from "../useSalaAoVivo";
 import { Maozinhas, type DonoDaMao } from "../Maozinhas";
 import { PlacaDoLugar, SalaDeJogos, TampoDaMesa } from "../Ambiente";
 import { definirMudo, destravarAudio, estaMudo, tocar } from "../sons";
 import { CartaPauta, CartaResposta, VersoDaCarta } from "./Cartas";
+import { Carcara } from "../Carcara";
 
 // A mesa do Plenário do Absurdo, em tela cheia: uma sala de jogos com a mesa no meio.
 // Tudo o que muda o jogo vai para o servidor (jogarAction); a mesa só mostra a visão que o
@@ -44,13 +45,12 @@ const dentroDe = (c: DOMRect | undefined, x: number, y: number, folga = 0) => !!
 
 function PilhaDeCartas() {
   return (
-    <div className="relative h-[200px] w-[144px]" aria-hidden="true">
+    <div className="relative h-[150px] w-[108px]" aria-hidden="true">
       {[4, 3, 2, 1].map((n) => (
-        <div key={n} className="absolute inset-0 border-2 border-[#000001] bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 4 ? "0 18px 22px rgba(0,0,0,.55)" : undefined }} />
+        <div key={n} className="absolute inset-0 border-2 border-[#2A2A22]/15 bg-white" style={{ transform: `translate(${n * 2}px, ${-n * 3}px)`, boxShadow: n === 4 ? "0 18px 22px rgba(0,0,0,.55)" : undefined }} />
       ))}
-      <div className="absolute inset-0 flex flex-col justify-between border-2 border-[#000001] bg-white p-3 text-[#000001]">
-        <span className="font-impacto text-[26px] uppercase leading-none">Plenário do Absurdo</span>
-        <span className="rotulo text-[9px]">Respostas</span>
+      <div className="absolute inset-0">
+        <VersoDaCarta />
       </div>
     </div>
   );
@@ -153,7 +153,24 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   }, [inicial, salaId, aplicarResposta]);
 
   const temVisao = !!visao;
-  const { online, maos, conectado, moverCursor } = useSalaAoVivo({
+  // Reações (emojis que aparecem num canto qualquer da tela e somem em poucos segundos).
+  const [reacoes, setReacoes] = useState<{ chave: number; emoji: string; nome: string; cor: string; x: number; y: number }[]>([]);
+  const proximaReacao = useRef(0);
+  const mostrarReacao = useCallback(
+    (id: string, emoji: string) => {
+      const v = visaoRef.current;
+      const i = Math.max(0, v?.jogadores.findIndex((j) => j.id === id) ?? 0);
+      const j = v?.jogadores[i];
+      const nome = id === eu ? "Você" : j ? (j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0]) : "Alguém";
+      const chave = ++proximaReacao.current;
+      const nova = { chave, emoji, nome, cor: CORES[i % CORES.length], x: 8 + Math.random() * 78, y: 18 + Math.random() * 52 };
+      setReacoes((r) => [...r.slice(-11), nova]);
+      setTimeout(() => setReacoes((r) => r.filter((x) => x.chave !== chave)), 3200);
+    },
+    [eu],
+  );
+
+  const { online, maos, conectado, moverCursor, reagir } = useSalaAoVivo({
     salaId,
     eu,
     nome: meuNome,
@@ -161,7 +178,11 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     aoMudarEstado: (versao) => {
       if (versao > versaoRef.current) void atualizar();
     },
+    aoReagir: mostrarReacao,
   });
+  const enviarReacao = (emoji: string) => {
+    if (reagir(emoji)) mostrarReacao(eu, emoji);
+  };
 
   // Sem o canal ao vivo (rede ruim), a mesa ainda se atualiza sozinha.
   useEffect(() => {
@@ -169,6 +190,27 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     const relogio = setInterval(() => document.visibilityState === "visible" && void atualizar(), conectado ? 20_000 : 4_000);
     return () => clearInterval(relogio);
   }, [temVisao, conectado, atualizar]);
+
+  // No celular, a partida abre como "site para computador": a página passa a ter 1024px de largura
+  // e o navegador encolhe tudo para caber. Fica igual à tela grande e pesa bem menos para desenhar
+  // (a mesa em 3D com textura, numa tela de alta densidade, travava o celular). Ao sair, volta ao normal.
+  useEffect(() => {
+    if (Math.min(window.screen.width, window.screen.height) >= 1024) return;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const criada = !meta;
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "viewport";
+      document.head.appendChild(meta);
+    }
+    const antes = meta.content;
+    meta.content = "width=1024, viewport-fit=cover";
+    const m = meta;
+    return () => {
+      if (criada) m.remove();
+      else m.content = antes;
+    };
+  }, []);
 
   // ---------- Palco: escala para caber na tela ----------
 
@@ -715,9 +757,10 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                     {rodada ? (
                       <CartaPauta texto={rodada.pauta.texto} respostas={naPauta} alvo={sobreAPauta} rotulo={lacunas > 1 ? `Escolha ${lacunas}` : undefined} />
                     ) : (
-                      <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 border-[3px] border-ouro bg-[#000001] p-4 text-center text-[#ecddd9]">
-                        <span className="font-impacto text-4xl uppercase leading-none">Plenário do Absurdo</span>
-                        <span className="text-[14px] text-ouro">
+                      <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 bg-[#2A2A22] p-4 text-center text-[#ECEEF3]">
+                        <Carcara className="w-24" />
+                        <span className="font-impacto text-3xl uppercase leading-none">Plenário do Absurdo</span>
+                        <span className="text-[14px] text-[#C7AC00]">
                           {ativos.length} de {visao.config.maxJogadores} pessoas
                         </span>
                       </div>
@@ -889,6 +932,27 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
             </ul>
           </section>
         )}
+
+        {/* Barra de reações */}
+        <div className="absolute left-2 top-1/2 z-40 flex -translate-y-1/2 flex-col gap-1 bg-black/55 p-1 backdrop-blur-sm" role="group" aria-label="Reagir">
+          {REACOES.map((emoji) => (
+            <button key={emoji} type="button" onClick={() => enviarReacao(emoji)} className="flex size-11 items-center justify-center text-2xl transition-transform hover:scale-125 active:scale-90" aria-label={`Reagir com ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+
+        {/* Reações de todo mundo */}
+        <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden" aria-live="polite">
+          {reacoes.map((r) => (
+            <div key={r.chave} className="absolute flex animate-[reacao-sobe_3.2s_ease-out_forwards] flex-col items-center" style={{ left: `${r.x}%`, top: `${r.y}%` }}>
+              <span className="text-6xl drop-shadow-[0_6px_8px_rgba(0,0,0,.45)]">{r.emoji}</span>
+              <span className="mt-1 px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ background: r.cor }}>
+                {r.nome}
+              </span>
+            </div>
+          ))}
+        </div>
 
         {/* A carta que estou arrastando */}
         {arrasto && (

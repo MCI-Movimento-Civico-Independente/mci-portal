@@ -24,15 +24,34 @@ export type QuadroDeMaos = {
 const INTERVALO_CURSOR_MS = 50; // até 20 posições por segundo
 const CURSOR_SOME_MS = 6000;
 
-export function useSalaAoVivo({ salaId, eu, nome, ligado, aoMudarEstado }: { salaId: string; eu: string; nome: string; ligado: boolean; aoMudarEstado: (versao: number) => void }) {
+/** Reações que dá para mandar na mesa. Quem recebe só aceita estas. */
+export const REACOES = ["😂", "😱", "🤨", "🤔", "🫢", "👀", "👍", "👎"] as const;
+
+export function useSalaAoVivo({
+  salaId,
+  eu,
+  nome,
+  ligado,
+  aoMudarEstado,
+  aoReagir,
+}: {
+  salaId: string;
+  eu: string;
+  nome: string;
+  ligado: boolean;
+  aoMudarEstado: (versao: number) => void;
+  aoReagir?: (id: string, emoji: string) => void;
+}) {
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [conectado, setConectado] = useState(false);
   const canalRef = useRef<RealtimeChannel | null>(null);
   const envios = useRef(new Map<string, { ultimo: number; pendente: ReturnType<typeof setTimeout> | null }>());
   const aoMudar = useRef(aoMudarEstado);
+  const aoReagirRef = useRef(aoReagir);
   useEffect(() => {
     aoMudar.current = aoMudarEstado;
-  }, [aoMudarEstado]);
+    aoReagirRef.current = aoReagir;
+  }, [aoMudarEstado, aoReagir]);
 
   const [quadro] = useState<QuadroDeMaos & { avisar: () => void }>(() => {
     const ouvintes = new Set<() => void>();
@@ -80,6 +99,12 @@ export function useSalaAoVivo({ salaId, eu, nome, ligado, aoMudarEstado }: { sal
         const y = Number(payload.y);
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         registrar(id, { x, y, segurando: !!payload.s, naMao: !!payload.m });
+      })
+      .on("broadcast", { event: "reacao" }, ({ payload }) => {
+        const id = String(payload?.id ?? "");
+        const emoji = String(payload?.e ?? "");
+        if (!id || id === eu || !(REACOES as readonly string[]).includes(emoji)) return;
+        aoReagirRef.current?.(id, emoji);
       })
       .on("presence", { event: "sync" }, () => setOnline(new Set(Object.keys(canal.presenceState()))));
 
@@ -149,5 +174,19 @@ export function useSalaAoVivo({ salaId, eu, nome, ligado, aoMudarEstado }: { sal
     [eu, registrar],
   );
 
-  return { online, maos: quadro as QuadroDeMaos, conectado, moverCursor };
+  /** Manda uma reação para a mesa (no máximo uma a cada 600 ms). */
+  const ultimaReacao = useRef(0);
+  const reagir = useCallback(
+    (emoji: string) => {
+      const agora = Date.now();
+      if (agora - ultimaReacao.current < 600 || !(REACOES as readonly string[]).includes(emoji)) return false;
+      ultimaReacao.current = agora;
+      const canal = canalRef.current;
+      if (canal && canal.state === "joined") canal.send({ type: "broadcast", event: "reacao", payload: { id: eu, e: emoji } });
+      return true;
+    },
+    [eu],
+  );
+
+  return { online, maos: quadro as QuadroDeMaos, conectado, moverCursor, reagir };
 }

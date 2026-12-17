@@ -1010,7 +1010,31 @@ a[data-destaque="true"] {
     opacity: 1;
   }
 }
+/* Reação subindo e sumindo. */
+@keyframes reacao-sobe {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.5);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  22% {
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-70px) scale(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .animate-\[reacao-sobe_3\.2s_ease-out_forwards\] {
+    animation: none;
+  }
   .animate-\[virar-carta_\.35s_ease-out\],
   .animate-\[cair-na-mesa_\.3s_ease-out\] {
     animation: none;

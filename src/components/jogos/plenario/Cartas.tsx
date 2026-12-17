@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { Carcara, Estrela } from "../Carcara";
 
 // As cartas do Plenário do Absurdo. Cores fixas (não mudam com o tema), como cartas de verdade:
-// pauta preta com borda amarela, resposta branca com borda preta, verso laranja.
+// identidade do MCI, minimalista: pauta grafite, resposta branca, verso branco com o carcará.
 // Tamanhos: "mao" (na mão de cartas, acompanha a tela) e "mesa" (no palco da mesa, em px do palco).
 
 const LACUNA = "____";
@@ -16,7 +17,7 @@ export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: 
       const r = respostas?.[i];
       saida.push(
         r ? (
-          <span key={`r${i}`} className="bg-ouro px-1 text-[#000001] [box-decoration-break:clone]">
+          <span key={`r${i}`} className="bg-[#C7AC00] px-1 text-[#2A2A22] [box-decoration-break:clone]">
             {r.replace(/\.$/, "")}
           </span>
         ) : (
@@ -28,19 +29,30 @@ export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: 
   return <>{saida}</>;
 }
 
+/** Rodapé das cartas: o carcará pequeno e o nome do jogo. */
+function Assinatura({ escura }: { escura?: boolean }) {
+  return (
+    <span className={`flex items-center gap-1.5 ${escura ? "text-[#ECEEF3]/70" : "text-[#2A2A22]/60"}`}>
+      <Carcara estrela={false} className="size-5 shrink-0" />
+      <span className="rotulo text-[8px] leading-tight">Plenário do Absurdo</span>
+    </span>
+  );
+}
+
 /** A pauta, sempre no palco da mesa. */
 export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; respostas?: (string | null)[] | null; alvo?: boolean; rotulo?: string }) {
   const longo = texto.length + (respostas?.join("").length ?? 0) > 110;
   return (
     <div
-      className={`flex h-[280px] w-[200px] shrink-0 flex-col justify-between border-[3px] bg-[#000001] p-4 text-[#ecddd9] transition-[outline-color] ${
-        alvo ? "border-marca outline-[6px] outline-offset-4 outline-ouro" : "border-ouro outline-0 outline-transparent"
+      className={`relative flex h-[280px] w-[200px] shrink-0 flex-col justify-between bg-[#2A2A22] p-4 text-[#ECEEF3] transition-[outline-color] ${
+        alvo ? "outline-[6px] outline-offset-4 outline-[#EB3C11]" : "outline-0 outline-transparent"
       }`}
     >
-      <p className={`font-bold leading-snug ${longo ? "text-[17px]" : "text-[21px]"}`}>
+      <Estrela className="absolute right-3 top-3 size-3.5" />
+      <p className={`pr-3 font-bold leading-snug ${longo ? "text-[17px]" : "text-[21px]"}`}>
         <TextoDaPauta texto={texto} respostas={respostas} />
       </p>
-      <p className="rotulo text-[10px] text-ouro">{rotulo ?? "Plenário do Absurdo"}</p>
+      {rotulo ? <span className="rotulo text-[10px] text-[#C7AC00]">{rotulo}</span> : <Assinatura escura />}
     </div>
   );
 }
@@ -53,21 +65,23 @@ const TAMANHO_RESPOSTA = {
 export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: string; destaque?: boolean; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
     <div
-      className={`flex shrink-0 flex-col justify-between border-2 bg-white text-left font-bold leading-tight text-[#000001] ${TAMANHO_RESPOSTA[tamanho]} ${
-        destaque ? "border-marca outline-4 outline-ouro" : "border-[#000001]"
+      className={`flex shrink-0 flex-col justify-between border-2 bg-white text-left font-bold leading-tight text-[#2A2A22] ${TAMANHO_RESPOSTA[tamanho]} ${
+        destaque ? "border-[#EB3C11] outline-4 outline-[#C7AC00]" : "border-[#2A2A22]/15"
       }`}
     >
       <span>{texto}</span>
-      <span className="rotulo text-[8px] text-[#5e5452]">Plenário do Absurdo</span>
+      <Assinatura />
     </div>
   );
 }
 
+/** Verso das cartas de resposta: branco, com o carcará e o nome do jogo. */
 export function VersoDaCarta({ quantidade, tamanho = "mesa" }: { quantidade?: number; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
-    <div className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-[#000001] bg-marca text-[#000001] ${TAMANHO_RESPOSTA[tamanho]}`}>
-      <span className="font-impacto text-3xl uppercase leading-none">P/A</span>
-      {quantidade && quantidade > 1 ? <span className="rotulo text-[9px] font-bold">{quantidade} cartas</span> : null}
+    <div className={`relative flex shrink-0 flex-col items-center justify-center gap-2 border-2 border-[#2A2A22]/15 bg-white text-[#2A2A22] ${TAMANHO_RESPOSTA[tamanho]}`}>
+      <Carcara className="w-3/5" />
+      <span className="font-impacto text-center text-[13px] uppercase leading-none tracking-wide">Plenário do Absurdo</span>
+      {quantidade && quantidade > 1 ? <span className="rotulo absolute bottom-2 bg-[#2A2A22] px-1 text-[9px] font-bold text-white">{quantidade} cartas</span> : null}
     </div>
   );
 }
