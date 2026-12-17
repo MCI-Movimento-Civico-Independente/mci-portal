@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
+import { Logo } from "@/components/ui/Logo";
 
 // As cartas do Plenário do Absurdo. Cores fixas (não mudam com o tema), como cartas de verdade:
-// pauta preta com borda amarela, resposta branca com borda preta, verso laranja.
+// pauta preta com borda amarela, resposta branca com borda preta, verso branco com o nome do jogo.
 // Tamanhos: "mao" (na mão de cartas, acompanha a tela) e "mesa" (no palco da mesa, em px do palco).
 
 const LACUNA = "____";
@@ -63,11 +64,21 @@ export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: str
   );
 }
 
+/** Verso das cartas de resposta: branco, com o nome do jogo e a assinatura do MCI. */
 export function VersoDaCarta({ quantidade, tamanho = "mesa" }: { quantidade?: number; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
-    <div className={`flex shrink-0 flex-col items-center justify-center gap-1 border-2 border-[#000001] bg-marca text-[#000001] ${TAMANHO_RESPOSTA[tamanho]}`}>
-      <span className="font-impacto text-3xl uppercase leading-none">P/A</span>
-      {quantidade && quantidade > 1 ? <span className="rotulo text-[9px] font-bold">{quantidade} cartas</span> : null}
+    <div className={`relative flex shrink-0 flex-col justify-between overflow-hidden border-2 border-[#000001] bg-white text-[#000001] ${TAMANHO_RESPOSTA[tamanho]}`}>
+      <span className="font-impacto text-[22px] uppercase leading-[0.95]">
+        Plenário
+        <br />
+        do
+        <br />
+        Absurdo
+      </span>
+      <span className="flex items-end justify-between">
+        <Logo className="text-lg" />
+        {quantidade && quantidade > 1 ? <span className="rotulo bg-[#000001] px-1 text-[9px] font-bold text-white">{quantidade} cartas</span> : null}
+      </span>
     </div>
   );
 }
