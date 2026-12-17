@@ -7,7 +7,7 @@ import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { jogarAction, lerVisaoAction, type Jogada } from "@/app/comunidade/jogos/acoes";
 import { MIN_JOGADORES, type Visao } from "@/lib/jogos/plenario/motor";
-import { useSalaAoVivo } from "../useSalaAoVivo";
+import { REACOES, useSalaAoVivo } from "../useSalaAoVivo";
 import { Maozinhas, type DonoDaMao } from "../Maozinhas";
 import { PlacaDoLugar, SalaDeJogos, TampoDaMesa } from "../Ambiente";
 import { definirMudo, destravarAudio, estaMudo, tocar } from "../sons";
@@ -153,7 +153,24 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   }, [inicial, salaId, aplicarResposta]);
 
   const temVisao = !!visao;
-  const { online, maos, conectado, moverCursor } = useSalaAoVivo({
+  // Reações (emojis que aparecem num canto qualquer da tela e somem em poucos segundos).
+  const [reacoes, setReacoes] = useState<{ chave: number; emoji: string; nome: string; cor: string; x: number; y: number }[]>([]);
+  const proximaReacao = useRef(0);
+  const mostrarReacao = useCallback(
+    (id: string, emoji: string) => {
+      const v = visaoRef.current;
+      const i = Math.max(0, v?.jogadores.findIndex((j) => j.id === id) ?? 0);
+      const j = v?.jogadores[i];
+      const nome = id === eu ? "Você" : j ? (j.bot ? j.nome.replace(/^Bot /, "") : j.nome.split(" ")[0]) : "Alguém";
+      const chave = ++proximaReacao.current;
+      const nova = { chave, emoji, nome, cor: CORES[i % CORES.length], x: 8 + Math.random() * 78, y: 18 + Math.random() * 52 };
+      setReacoes((r) => [...r.slice(-11), nova]);
+      setTimeout(() => setReacoes((r) => r.filter((x) => x.chave !== chave)), 3200);
+    },
+    [eu],
+  );
+
+  const { online, maos, conectado, moverCursor, reagir } = useSalaAoVivo({
     salaId,
     eu,
     nome: meuNome,
@@ -161,7 +178,11 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     aoMudarEstado: (versao) => {
       if (versao > versaoRef.current) void atualizar();
     },
+    aoReagir: mostrarReacao,
   });
+  const enviarReacao = (emoji: string) => {
+    if (reagir(emoji)) mostrarReacao(eu, emoji);
+  };
 
   // Sem o canal ao vivo (rede ruim), a mesa ainda se atualiza sozinha.
   useEffect(() => {
@@ -911,6 +932,27 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
             </ul>
           </section>
         )}
+
+        {/* Barra de reações */}
+        <div className="absolute left-2 top-1/2 z-40 flex -translate-y-1/2 flex-col gap-1 bg-black/55 p-1 backdrop-blur-sm" role="group" aria-label="Reagir">
+          {REACOES.map((emoji) => (
+            <button key={emoji} type="button" onClick={() => enviarReacao(emoji)} className="flex size-11 items-center justify-center text-2xl transition-transform hover:scale-125 active:scale-90" aria-label={`Reagir com ${emoji}`}>
+              {emoji}
+            </button>
+          ))}
+        </div>
+
+        {/* Reações de todo mundo */}
+        <div className="pointer-events-none absolute inset-0 z-40 overflow-hidden" aria-live="polite">
+          {reacoes.map((r) => (
+            <div key={r.chave} className="absolute flex animate-[reacao-sobe_3.2s_ease-out_forwards] flex-col items-center" style={{ left: `${r.x}%`, top: `${r.y}%` }}>
+              <span className="text-6xl drop-shadow-[0_6px_8px_rgba(0,0,0,.45)]">{r.emoji}</span>
+              <span className="mt-1 px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ background: r.cor }}>
+                {r.nome}
+              </span>
+            </div>
+          ))}
+        </div>
 
         {/* A carta que estou arrastando */}
         {arrasto && (
