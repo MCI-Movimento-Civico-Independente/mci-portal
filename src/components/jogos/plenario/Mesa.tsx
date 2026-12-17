@@ -170,6 +170,27 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     return () => clearInterval(relogio);
   }, [temVisao, conectado, atualizar]);
 
+  // No celular, a partida abre como "site para computador": a página passa a ter 1024px de largura
+  // e o navegador encolhe tudo para caber. Fica igual à tela grande e pesa bem menos para desenhar
+  // (a mesa em 3D com textura, numa tela de alta densidade, travava o celular). Ao sair, volta ao normal.
+  useEffect(() => {
+    if (Math.min(window.screen.width, window.screen.height) >= 1024) return;
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const criada = !meta;
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "viewport";
+      document.head.appendChild(meta);
+    }
+    const antes = meta.content;
+    meta.content = "width=1024, viewport-fit=cover";
+    const m = meta;
+    return () => {
+      if (criada) m.remove();
+      else m.content = antes;
+    };
+  }, []);
+
   // ---------- Palco: escala para caber na tela ----------
 
   const [palco, setPalco] = useState({ escala: 0.5, emPe: false });
