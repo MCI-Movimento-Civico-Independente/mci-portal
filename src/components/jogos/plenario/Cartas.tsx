@@ -60,6 +60,7 @@ export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; 
 const TAMANHO_RESPOSTA = {
   mao: "h-32 w-[5.5rem] p-2.5 text-[12px] @min-[768px]:h-40 @min-[768px]:w-[6.5rem] @min-[768px]:text-[13px]",
   mesa: "h-[150px] w-[108px] p-2.5 text-[13.5px]",
+  pauta: "h-[280px] w-[200px] p-4 text-[19px] leading-snug",
 };
 
 export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: string; destaque?: boolean; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
