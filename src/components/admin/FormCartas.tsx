@@ -125,13 +125,15 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
           name="texto"
           required
           maxLength={200}
-          rows={2}
+          rows={3}
           value={texto}
           onChange={(e) => mudarTexto(e.target.value)}
           placeholder={tipo === "pauta" ? "Ex.: A sessão foi suspensa por causa de ____." : "Ex.: Um carimbo muito orgulhoso de si."}
           className={`${campo} py-2`}
         />
-        {tipo === "pauta" && <p className="mt-1 text-xs text-suave">Use ____ (quatro sublinhados) para cada lacuna. Até 3 lacunas.</p>}
+        <p className="mt-1 text-xs text-suave">
+          {tipo === "pauta" ? "Use ____ (quatro sublinhados) para cada lacuna. Até 3 lacunas. " : ""}Enter quebra a linha na carta.
+        </p>
       </div>
       <Botao type="submit" disabled={pendente} className="self-start">
         <TbPlus size={16} aria-hidden="true" /> {pendente ? "Salvando…" : "Adicionar carta"}
@@ -163,7 +165,7 @@ export function TextoEditavelDaCarta({ id, texto, tipo }: { id: number; texto: s
           onClick={() => escolher(tipo, id, texto)}
           aria-pressed={naPrevia}
           title="Ver na prévia"
-          className={`min-h-11 min-w-0 flex-1 border-l-4 px-2 py-2.5 text-left text-sm transition-[transform,background-color,border-color] duration-150 hover:translate-x-1 hover:bg-ouro-suave/40 ${naPrevia ? "border-marca bg-ouro-suave/50 font-bold" : "border-transparent hover:border-ouro"}`}
+          className={`min-h-11 min-w-0 flex-1 whitespace-pre-line border-l-4 px-2 py-2.5 text-left text-sm transition-[transform,background-color,border-color] duration-150 hover:translate-x-1 hover:bg-ouro-suave/40 ${naPrevia ? "border-marca bg-ouro-suave/50 font-bold" : "border-transparent hover:border-ouro"}`}
         >
           {texto}
         </button>
@@ -177,7 +179,7 @@ export function TextoEditavelDaCarta({ id, texto, tipo }: { id: number; texto: s
       <label htmlFor={`carta-${id}`} className="sr-only">
         Texto da carta
       </label>
-      <textarea id={`carta-${id}`} name="texto" required maxLength={200} rows={2} defaultValue={texto} className={`${campo} py-2`} autoFocus />
+      <textarea id={`carta-${id}`} name="texto" required maxLength={200} rows={3} defaultValue={texto} className={`${campo} py-2`} autoFocus />
       <div className="flex gap-2">
         <Botao type="submit" variante="secundario" disabled={pendente}>
           {pendente ? "…" : "Salvar"}
