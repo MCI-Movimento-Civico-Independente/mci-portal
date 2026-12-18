@@ -69,6 +69,7 @@ export type Jogada =
   | { tipo: "iniciar" }
   | { tipo: "jogar"; cartas: number[] }
   | { tipo: "recolher" }
+  | { tipo: "nomear"; nome: string }
   | { tipo: "revelar"; indice: number }
   | { tipo: "escolher"; indice: number }
   | { tipo: "proxima" }
@@ -99,6 +100,8 @@ export async function jogarAction(salaId: string, jogada: Jogada): Promise<Respo
         return Motor.jogar(e, eu, Array.isArray(jogada.cartas) ? jogada.cartas.slice(0, 3).map(n) : []);
       case "recolher":
         return Motor.recolher(e, eu);
+      case "nomear":
+        return Motor.nomear(e, eu, typeof jogada.nome === "string" ? jogada.nome.slice(0, 200) : "");
       case "revelar":
         return Motor.revelar(e, eu, n(jogada.indice));
       case "escolher":

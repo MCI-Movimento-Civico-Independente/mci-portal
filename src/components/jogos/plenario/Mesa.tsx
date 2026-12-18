@@ -6,12 +6,12 @@ import { TbArrowLeft, TbCheck, TbClock, TbCopy, TbCrown, TbMaximize, TbMinimize,
 import { Avatar, FotosDeAvatar } from "@/components/ui/Avatar";
 import { Botao } from "@/components/ui/Botao";
 import { jogarAction, lerVisaoAction, type Jogada } from "@/app/comunidade/jogos/acoes";
-import { MIN_JOGADORES, type Visao } from "@/lib/jogos/plenario/motor";
+import { MAX_NOME, MIN_JOGADORES, comNome, type Visao } from "@/lib/jogos/plenario/motor";
 import { REACOES, useSalaAoVivo } from "../useSalaAoVivo";
 import { Maozinhas, type DonoDaMao } from "../Maozinhas";
 import { PlacaDoLugar, SalaDeJogos, TampoDaMesa } from "../Ambiente";
 import { definirMudo, destravarAudio, estaMudo, tocar } from "../sons";
-import { CartaPauta, CartaResposta, VersoDaCarta } from "./Cartas";
+import { CartaPauta, CartaResposta, VersoDaCarta, VersoDaPauta } from "./Cartas";
 import { Carcara } from "../Carcara";
 
 // A mesa do Plenário do Absurdo, em tela cheia: uma sala de jogos com a mesa no meio.
@@ -102,6 +102,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
   const [sobreAPauta, setSobreAPauta] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [placarAberto, setPlacarAberto] = useState(false);
+  const [nomeLivre, setNomeLivre] = useState("");
   const telaRef = useRef<HTMLDivElement>(null);
   const areaRef = useRef<HTMLDivElement>(null);
   const palcoRef = useRef<HTMLDivElement>(null);
@@ -633,7 +634,8 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     vencedora?.textos ?? (visao.minhaJogada ? visao.minhaJogada.map((c) => c.texto) : selecao.length ? selecao.map(textoDaCarta) : null);
 
   let aviso: string;
-  if (fase === "saguao") aviso = ativos.length < MIN_JOGADORES ? `Esperando gente: precisa de pelo menos ${MIN_JOGADORES} pessoas.` : souAnfitriao ? "Todo mundo pronto? Comece a partida." : `Esperando ${nomeDe(visao.anfitriao)} começar.`;
+  if (fase === "nomeando") aviso = souRelator ? "Esta pauta pede um nome. Escolha alguém da mesa ou escreva outro." : `${nomeDe(rodada?.relator ?? null)} está escolhendo um nome para a pauta.`;
+  else if (fase === "saguao") aviso = ativos.length < MIN_JOGADORES ? `Esperando gente: precisa de pelo menos ${MIN_JOGADORES} pessoas.` : souAnfitriao ? "Todo mundo pronto? Comece a partida." : `Esperando ${nomeDe(visao.anfitriao)} começar.`;
   else if (fase === "respondendo")
     aviso = souRelator
       ? "Você é o relator desta rodada. Espere as respostas."
@@ -737,9 +739,50 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
             {aviso}
             {fase === "resultado" && contagem !== null && <span className="font-normal"> Próxima rodada em {contagem}s.</span>}
           </p>
-          {(fase === "respondendo" || fase === "julgando") && souAnfitriao && (
+          {fase === "nomeando" && souRelator && (
+            <form
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                if (nomeLivre.trim()) jogar({ tipo: "nomear", nome: nomeLivre }, () => setNomeLivre(""));
+              }}
+              className="pointer-events-auto flex w-full max-w-md flex-col gap-2 border-2 border-ouro bg-[#000001]/90 p-3 text-white shadow-[0_10px_24px_rgba(0,0,0,.5)]"
+            >
+              <p className="rotulo text-[11px] text-ouro">Quem entra na pauta?</p>
+              <div className="flex flex-wrap gap-1.5">
+                {ativos.map((j) => (
+                  <button
+                    key={j.id}
+                    type="button"
+                    disabled={ocupado}
+                    onClick={() => jogar({ tipo: "nomear", nome: j.nome })}
+                    className="flex min-h-9 items-center gap-1.5 border-2 border-white/25 bg-white/10 px-2 text-sm font-bold transition-colors hover:border-ouro hover:bg-ouro hover:text-[#000001]"
+                  >
+                    <span className="size-2.5 shrink-0" style={{ background: corDe(j.id) }} aria-hidden="true" />
+                    {j.id === eu ? `${j.nome} (você)` : j.nome}
+                  </button>
+                ))}
+              </div>
+              <div className="flex gap-1.5">
+                <label htmlFor="nome-livre" className="sr-only">
+                  Outro nome
+                </label>
+                <input
+                  id="nome-livre"
+                  value={nomeLivre}
+                  onChange={(ev) => setNomeLivre(ev.target.value)}
+                  maxLength={MAX_NOME}
+                  placeholder="Ou escreva outro nome"
+                  className="min-h-9 min-w-0 flex-1 border-2 border-white/25 bg-white px-2 text-sm text-[#000001] outline-none focus:border-ouro"
+                />
+                <button type="submit" disabled={ocupado || !nomeLivre.trim()} className="min-h-9 shrink-0 bg-ouro px-3 text-sm font-bold text-[#000001] disabled:opacity-50">
+                  Usar
+                </button>
+              </div>
+            </form>
+          )}
+          {(fase === "nomeando" || fase === "respondendo" || fase === "julgando") && souAnfitriao && !(fase === "nomeando" && souRelator) && (
             <button type="button" disabled={ocupado} onClick={() => jogar({ tipo: "avancar" })} className="rotulo pointer-events-auto -mt-1 min-h-8 px-2 text-[10px] text-white/70 underline hover:text-white">
-              {fase === "respondendo" ? "Não esperar mais" : "Relator sumiu? Pular rodada"}
+              {fase === "nomeando" ? "Sortear um nome" : fase === "respondendo" ? "Não esperar mais" : "Relator sumiu? Pular rodada"}
             </button>
           )}
           {erro && (
@@ -802,7 +845,11 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
                 <div className={`absolute inset-[15%] flex items-center justify-center gap-10 ${palco.emPe ? "flex-col" : ""}`}>
                   {!respostasNaMesa && <PilhaDeCartas />}
                   <div ref={pautaRef} className="shrink-0 shadow-[0_18px_26px_rgba(0,0,0,.55)]">
-                    {rodada ? (
+                    {rodada && fase === "nomeando" && !souRelator ? (
+                      <VersoDaPauta texto="Escolhendo um nome…" />
+                    ) : rodada && fase === "nomeando" ? (
+                      <CartaPauta texto={nomeLivre.trim() ? comNome(rodada.pauta.texto, nomeLivre.trim()) : rodada.pauta.texto} />
+                    ) : rodada ? (
                       <CartaPauta texto={rodada.pauta.texto} respostas={naPauta} alvo={sobreAPauta} rotulo={lacunas > 1 ? `Escolha ${lacunas}` : undefined} />
                     ) : (
                       <div className="flex h-[280px] w-[200px] flex-col items-center justify-center gap-3 bg-[#2A2A22] p-4 text-center text-[#ECEEF3]">
