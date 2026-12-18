@@ -5,7 +5,7 @@ import { TbPencil, TbPlus } from "react-icons/tb";
 import { criarCartaAction, criarPacoteAction, editarCartaAction, editarPacoteAction, type EstadoCartas } from "@/app/org/admin/cartas/acoes";
 import { campo, rotulo } from "@/components/tarefas/estilos";
 import { Botao } from "@/components/ui/Botao";
-import { CartaPauta, CartaResposta } from "@/components/jogos/plenario/Cartas";
+import { usePrevia } from "./PreviaDeCartas";
 
 // Formulários da administração de cartas dos jogos.
 
@@ -86,20 +86,32 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
   const [estado, acao, pendente] = useActionState<EstadoCartas, FormData>(criarCartaAction.bind(null, pacote), {});
   const [tipo, setTipo] = useState<"pauta" | "resposta">("resposta");
   const [texto, setTexto] = useState("");
+  const { digitar } = usePrevia();
+  const mudarTexto = (t: string) => {
+    setTexto(t);
+    digitar(tipo, t);
+  };
+  const mudarTipo = (t: "pauta" | "resposta") => {
+    digitar(tipo, "");
+    setTipo(t);
+    digitar(t, texto);
+  };
   // Carta salva: o formulário recomeça vazio (o tipo fica, para adicionar várias seguidas).
   const [salvas, setSalvas] = useState(estado.n ?? 0);
   if ((estado.n ?? 0) !== salvas) {
     setSalvas(estado.n ?? 0);
-    if (estado.ok) setTexto("");
+    if (estado.ok) {
+      setTexto("");
+      digitar(tipo, "");
+    }
   }
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
     <form key={estado.n ?? 0} action={acao} className="flex flex-col gap-3">
       <fieldset className="flex flex-wrap gap-2">
         <legend className={rotulo}>Tipo</legend>
         {(["resposta", "pauta"] as const).map((t) => (
           <label key={t} className={`flex min-h-11 cursor-pointer items-center gap-2 border-2 px-3 text-sm font-bold ${tipo === t ? "border-inverso bg-ouro-suave" : "border-borda"}`}>
-            <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => setTipo(t)} className="accent-marca" />
+            <input type="radio" name="tipo" value={t} checked={tipo === t} onChange={() => mudarTipo(t)} className="accent-marca" />
             {t === "pauta" ? "Pauta (carta preta, com lacuna)" : "Resposta (carta branca)"}
           </label>
         ))}
@@ -115,7 +127,7 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
           maxLength={200}
           rows={2}
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => mudarTexto(e.target.value)}
           placeholder={tipo === "pauta" ? "Ex.: A sessão foi suspensa por causa de ____." : "Ex.: Um carimbo muito orgulhoso de si."}
           className={`${campo} py-2`}
         />
@@ -131,44 +143,13 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
         </p>
       )}
     </form>
-    <PreviaDaCarta tipo={tipo} texto={texto} />
-    </div>
   );
 }
 
-const EXEMPLO_PAUTA = "A sessão foi suspensa por causa de ____.";
-const EXEMPLO_RESPOSTA = "Uma pochete com o brasão da República.";
-
-/** Como a carta fica na partida: a preta, a branca e as duas juntas na mesa (a carta nova no lugar da de exemplo). */
-function PreviaDaCarta({ tipo, texto }: { tipo: "pauta" | "resposta"; texto: string }) {
-  const digitado = texto.replace(/\s+/g, " ").trim();
-  const pauta = tipo === "pauta" ? digitado || EXEMPLO_PAUTA : EXEMPLO_PAUTA;
-  const resposta = tipo === "resposta" ? digitado || EXEMPLO_RESPOSTA : EXEMPLO_RESPOSTA;
-  const lacunas = Math.max(1, pauta.split("____").length - 1);
-  const legenda = "rotulo text-[10px] text-suave";
-  return (
-    <aside aria-label="Prévia da carta" className="flex flex-col gap-3">
-      <p className={legenda}>Prévia · como fica na partida</p>
-      <div className="flex flex-wrap items-start gap-3">
-        <figure className={`flex flex-col gap-1 ${tipo === "pauta" ? "" : "opacity-60"}`}>
-          <CartaPauta texto={pauta} />
-          <figcaption className={legenda}>{tipo === "pauta" ? "Sua pauta" : "Pauta de exemplo"}</figcaption>
-        </figure>
-        <figure className={`flex flex-col gap-1 ${tipo === "resposta" ? "" : "opacity-60"}`}>
-          <CartaResposta texto={resposta} tamanho="mesa" />
-          <figcaption className={legenda}>{tipo === "resposta" ? "Sua resposta" : "Resposta de exemplo"}</figcaption>
-        </figure>
-      </div>
-      <figure className="flex flex-col gap-1">
-        <CartaPauta texto={pauta} respostas={Array.from({ length: lacunas }, () => resposta)} />
-        <figcaption className={legenda}>Na mesa, com a resposta na lacuna</figcaption>
-      </figure>
-    </aside>
-  );
-}
-
-export function TextoEditavelDaCarta({ id, texto }: { id: number; texto: string }) {
+export function TextoEditavelDaCarta({ id, texto, tipo }: { id: number; texto: string; tipo: "pauta" | "resposta" }) {
   const [editando, setEditando] = useState(false);
+  const { pauta, resposta, escolher } = usePrevia();
+  const naPrevia = (tipo === "pauta" ? pauta : resposta)?.id === id;
   const [estado, acao, pendente] = useActionState<EstadoCartas, FormData>(async (anterior, form) => {
     const r = await editarCartaAction(id, anterior, form);
     if (r.ok) setEditando(false);
@@ -177,7 +158,15 @@ export function TextoEditavelDaCarta({ id, texto }: { id: number; texto: string 
   if (!editando)
     return (
       <div className="flex min-w-0 flex-1 items-start gap-1">
-        <span className="min-w-0 flex-1 pt-2.5 text-sm">{texto}</span>
+        <button
+          type="button"
+          onClick={() => escolher(tipo, id, texto)}
+          aria-pressed={naPrevia}
+          title="Ver na prévia"
+          className={`min-h-11 min-w-0 flex-1 border-l-4 px-2 py-2.5 text-left text-sm transition-[transform,background-color,border-color] duration-150 hover:translate-x-1 hover:bg-ouro-suave/40 ${naPrevia ? "border-marca bg-ouro-suave/50 font-bold" : "border-transparent hover:border-ouro"}`}
+        >
+          {texto}
+        </button>
         <button type="button" onClick={() => setEditando(true)} aria-label="Editar texto" className="flex size-11 shrink-0 items-center justify-center text-suave hover:text-texto">
           <TbPencil size={16} aria-hidden="true" />
         </button>
