@@ -12,9 +12,19 @@ export type CartaAdmin = { id: number; tipo: "pauta" | "resposta"; texto: string
 export const MAX_TEXTO_CARTA = 200;
 export const MAX_LACUNAS = 3;
 
-/** "___" ou mais sublinhados viram a lacuna padrão "____"; espaços sobrando saem. */
+/**
+ * "___" ou mais sublinhados viram a lacuna padrão "____"; espaços sobrando saem.
+ * Quebras de linha ficam (aparecem na carta), com no máximo uma linha em branco seguida.
+ */
 export function normalizarTexto(texto: string) {
-  return texto.replace(/_{3,}/g, "____").replace(/\s+/g, " ").trim();
+  return texto
+    .replace(/_{3,}/g, "____")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map((linha) => linha.replace(/\s+/g, " ").trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 export const contarLacunas = (texto: string) => (texto.match(/____/g) ?? []).length;
 

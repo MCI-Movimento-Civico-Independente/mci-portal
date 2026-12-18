@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Carcara, Estrela } from "../Carcara";
 
 // As cartas do Plenário do Absurdo. Cores fixas (não mudam com o tema), como cartas de verdade:
@@ -6,6 +8,31 @@ import { Carcara, Estrela } from "../Carcara";
 // Tamanhos: "mao" (na mão de cartas, acompanha a tela) e "mesa" (no palco da mesa, em px do palco).
 
 const LACUNA = "____";
+
+/**
+ * Encolhe a fonte do texto até ele caber na carta (cartas muito longas).
+ * Parte do tamanho da classe CSS e desce de meio em meio pixel até o mínimo.
+ */
+function useCaberNaCarta<T extends HTMLElement>(chave: string, minimo = 10) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const ajustar = () => {
+      el.style.fontSize = "";
+      let tamanho = parseFloat(getComputedStyle(el).fontSize);
+      while (el.scrollHeight > el.clientHeight + 1 && tamanho > minimo) {
+        tamanho -= 0.5;
+        el.style.fontSize = `${tamanho}px`;
+      }
+    };
+    ajustar();
+    const observador = new ResizeObserver(ajustar);
+    observador.observe(el.parentElement ?? el);
+    return () => observador.disconnect();
+  }, [chave, minimo]);
+  return ref;
+}
 
 /** Texto da pauta com as lacunas; se houver respostas, entram no lugar das lacunas, destacadas. */
 export function TextoDaPauta({ texto, respostas }: { texto: string; respostas?: (string | null)[] | null }) {
@@ -42,6 +69,7 @@ function Assinatura({ escura }: { escura?: boolean }) {
 /** A pauta, sempre no palco da mesa. */
 export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; respostas?: (string | null)[] | null; alvo?: boolean; rotulo?: string }) {
   const longo = texto.length + (respostas?.join("").length ?? 0) > 110;
+  const ref = useCaberNaCarta<HTMLParagraphElement>(`${texto}|${respostas?.join("|") ?? ""}`);
   return (
     <div
       className={`relative flex h-[280px] w-[200px] shrink-0 flex-col justify-between bg-[#2A2A22] p-4 text-[#ECEEF3] transition-[outline-color] ${
@@ -49,7 +77,7 @@ export function CartaPauta({ texto, respostas, alvo, rotulo }: { texto: string; 
       }`}
     >
       <Estrela className="absolute right-3 top-3 size-3.5" />
-      <p className={`pr-3 font-bold leading-snug ${longo ? "text-[17px]" : "text-[21px]"}`}>
+      <p ref={ref} className={`min-h-0 flex-1 overflow-hidden whitespace-pre-line pr-3 font-bold leading-snug ${longo ? "text-[17px]" : "text-[21px]"}`}>
         <TextoDaPauta texto={texto} respostas={respostas} />
       </p>
       {rotulo ? <span className="rotulo text-[10px] text-[#C7AC00]">{rotulo}</span> : <Assinatura escura />}
@@ -64,13 +92,16 @@ const TAMANHO_RESPOSTA = {
 };
 
 export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: string; destaque?: boolean; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
+  const ref = useCaberNaCarta<HTMLSpanElement>(texto, 8);
   return (
     <div
       className={`flex shrink-0 flex-col justify-between border-2 bg-white text-left font-bold leading-tight text-[#2A2A22] ${TAMANHO_RESPOSTA[tamanho]} ${
         destaque ? "border-[#EB3C11] outline-4 outline-[#C7AC00]" : "border-[#2A2A22]/15"
       }`}
     >
-      <span>{texto}</span>
+      <span ref={ref} className="mb-1 min-h-0 flex-1 overflow-hidden whitespace-pre-line">
+        {texto}
+      </span>
       <Assinatura />
     </div>
   );

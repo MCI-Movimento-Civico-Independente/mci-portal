@@ -23,7 +23,12 @@ export function PreviaDeCartasProvider({ children }: { children: ReactNode }) {
   const [pauta, setPauta] = useState<Escolha>(null);
   const [resposta, setResposta] = useState<Escolha>(null);
   const digitar = useCallback((tipo: Tipo, texto: string) => {
-    const limpo = texto.replace(/\s+/g, " ").trim();
+    const limpo = texto
+      .split(/\r?\n/)
+      .map((linha) => linha.replace(/\s+/g, " ").trim())
+      .join("\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
     const valor = limpo ? { texto: limpo, id: null } : null;
     if (tipo === "pauta") setPauta(valor);
     else setResposta(valor);
