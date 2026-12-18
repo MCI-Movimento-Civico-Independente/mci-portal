@@ -49,3 +49,30 @@ export function ArteDoJabuti() {
     </div>
   );
 }
+
+/** Arte do card do Stop: a letra sorteada e uma folha de respostas. */
+export function ArteDoStop() {
+  return (
+    <div className="pointer-events-none absolute -left-3 -top-7 h-[210px] w-[170px] sm:-left-5 sm:-top-9 sm:h-[260px] sm:w-[220px]" aria-hidden="true">
+      {/* Folha, atrás */}
+      <div className="absolute left-[40%] top-[14%] flex h-[150px] w-[112px] origin-bottom-left rotate-[12deg] flex-col gap-1 border-2 border-[#2A2A22]/15 bg-[#f4efe3] p-2.5 text-[#2A2A22] shadow-[0_14px_24px_rgba(0,0,0,.35)] transition-transform duration-300 group-hover:translate-x-2 group-hover:rotate-[18deg] sm:h-[190px] sm:w-[140px] sm:p-3">
+        {[
+          ["Nome", "Mariana"],
+          ["Animal", "Macaco"],
+          ["Cor", "Marrom"],
+          ["Fruta", "Manga"],
+          ["Marca", "M"],
+        ].map(([t, r]) => (
+          <span key={t} className="flex items-baseline justify-between gap-1 border-b border-[#1f6690]/25 pb-0.5">
+            <span className="font-mono text-[7px] uppercase text-[#2A2A22]/60 sm:text-[8px]">{t}</span>
+            <span className="text-[11px] font-bold sm:text-[13px]">{r}</span>
+          </span>
+        ))}
+      </div>
+      {/* Letra, na frente */}
+      <div className="absolute left-[4%] top-[10%] flex size-[118px] origin-bottom-right -rotate-[8deg] items-center justify-center border-4 border-[#2A2A22] bg-[#EB3C11] font-impacto text-[88px] leading-none text-[#2A2A22] shadow-[0_18px_30px_rgba(0,0,0,.45)] transition-transform duration-300 group-hover:-translate-x-1 group-hover:-rotate-[13deg] sm:size-[148px] sm:text-[112px]">
+        M
+      </div>
+    </div>
+  );
+}

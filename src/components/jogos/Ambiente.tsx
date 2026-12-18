@@ -28,10 +28,11 @@ const MADEIRA_LATERAL = `${VEIOS}, linear-gradient(180deg, #5b3318, #3d210e)`;
 const MADEIRA_CLARA_LEVE = "linear-gradient(180deg, #9a6136, #7d4a26)";
 const MADEIRA_LATERAL_LEVE = "linear-gradient(180deg, #5b3318, #3d210e)";
 
-/** Cor do feltro de cada mesa (o Plenário usa o verde; o Emenda Jabuti, o azul). */
+/** Cor do feltro de cada mesa (Plenário verde, Emenda Jabuti azul, Stop roxo). */
 export const FELTROS = {
   verde: "radial-gradient(ellipse at 50% 42%, #2f7a52 0%, #1d5a3b 55%, #123d27 100%)",
   azul: "radial-gradient(ellipse at 50% 42%, #2f5f8f 0%, #1d416a 55%, #11273f 100%)",
+  roxo: "radial-gradient(ellipse at 50% 42%, #5d3f86 0%, #43295f 55%, #2a1840 100%)",
 };
 
 export const OCTOGONO = "polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%)";
