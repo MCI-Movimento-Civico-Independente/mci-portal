@@ -136,7 +136,7 @@ export async function lerVisaoAction(salaId: string): Promise<RespostaDaAcao<{ v
   if (!UUID.test(salaId)) return { ok: false, erro: "Sala inválida." };
   try {
     const sala = await salaPorId(salaId);
-    if (!sala) return { ok: false, erro: "Sala não encontrada." };
+    if (!sala || sala.jogo !== "plenario") return { ok: false, erro: "Sala não encontrada." };
     const fotos = await fotosDosJogadores(sala.estado.jogadores.filter((j) => j.ativo).map((j) => j.id));
     return { ok: true, visao: Motor.visaoDe(sala.estado, sessao.conta.id), versao: sala.versao, status: sala.status, fotos };
   } catch (erro) {

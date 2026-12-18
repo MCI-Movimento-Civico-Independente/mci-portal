@@ -5,6 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { CANAL_SALAS, canalDaSala, jogoPorSlug } from "./catalogo";
 import { ehBot, ErroDoJogo, type CartaDoBanco, type Estado } from "./plenario/motor";
 
+/** O que o servidor precisa saber do estado de qualquer jogo. */
+export type EstadoBase = { fase: string; anfitriao: string; jogadores: { id: string; ativo: boolean }[]; config: { maxJogadores: number } };
+
 // Leituras e escritas dos jogos, só no servidor. Quem chama passa a conta da SESSÃO.
 
 const db = () => createAdminClient();
@@ -24,14 +27,14 @@ export type SalaResumo = {
   atualizadaEm: string;
 };
 
-export type Sala = {
+export type Sala<E extends EstadoBase = Estado> = {
   id: string;
   jogo: string;
   codigo: string;
   nome: string;
   status: "saguao" | "jogando" | "encerrada";
   publica: boolean;
-  estado: Estado;
+  estado: E;
   versao: number;
 };
 
@@ -102,24 +105,24 @@ export async function listarSalas(contaId: string, jogo?: string): Promise<SalaR
     });
 }
 
-export async function salaPorCodigo(codigo: string): Promise<Sala | null> {
+export async function salaPorCodigo<E extends EstadoBase = Estado>(codigo: string): Promise<Sala<E> | null> {
   const { data, error } = await db().from("jogo_salas").select("id, jogo, codigo, nome, status, publica, estado, versao").eq("codigo", codigo).maybeSingle();
   if (error) throw error;
-  return data ? (data as unknown as Sala) : null;
+  return data ? (data as unknown as Sala<E>) : null;
 }
 
-export async function salaPorId(id: string): Promise<Sala | null> {
+export async function salaPorId<E extends EstadoBase = Estado>(id: string): Promise<Sala<E> | null> {
   const { data, error } = await db().from("jogo_salas").select("id, jogo, codigo, nome, status, publica, estado, versao").eq("id", id).maybeSingle();
   if (error) throw error;
-  return data ? (data as unknown as Sala) : null;
+  return data ? (data as unknown as Sala<E>) : null;
 }
 
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const novoCodigo = () => Array.from({ length: 5 }, () => ALFABETO[randomInt(ALFABETO.length)]).join("");
 
-const statusDe = (e: Estado): Sala["status"] => (e.jogadores.some((j) => j.ativo) ? (e.fase === "saguao" || e.fase === "fim" ? "saguao" : "jogando") : "encerrada");
+const statusDe = (e: EstadoBase): Sala["status"] => (e.jogadores.some((j) => j.ativo) ? (e.fase === "saguao" || e.fase === "fim" ? "saguao" : "jogando") : "encerrada");
 
-export async function criarSala(dados: { jogo: string; nome: string; publica: boolean; anfitriao: string; estado: Estado }): Promise<Sala> {
+export async function criarSala(dados: { jogo: string; nome: string; publica: boolean; anfitriao: string; estado: EstadoBase }): Promise<Sala<EstadoBase>> {
   if (!jogoPorSlug(dados.jogo)) throw new ErroDoJogo("Jogo desconhecido.");
   for (let tentativa = 0; tentativa < 5; tentativa++) {
     const { data, error } = await db()
@@ -138,7 +141,7 @@ export async function criarSala(dados: { jogo: string; nome: string; publica: bo
       .single();
     if (error?.code === "23505") continue; // código repetido: sorteia outro
     if (error) throw error;
-    const sala = data as unknown as Sala;
+    const sala = data as unknown as Sala<EstadoBase>;
     await sincronizarJogadores(sala.id, dados.estado);
     await avisarLista();
     return sala;
@@ -147,7 +150,7 @@ export async function criarSala(dados: { jogo: string; nome: string; publica: bo
 }
 
 /** Mantém a tabela de jogadores (usada pelas policies do Realtime) igual ao estado. */
-async function sincronizarJogadores(salaId: string, e: Estado) {
+async function sincronizarJogadores(salaId: string, e: EstadoBase) {
   const agora = new Date().toISOString();
   // Bots não têm conta: ficam só no estado da partida.
   const pessoas = e.jogadores.filter((j) => !ehBot(j.id));
@@ -169,10 +172,10 @@ async function sincronizarJogadores(salaId: string, e: Estado) {
  * Aplica uma jogada com controle de versão: lê, calcula, grava só se ninguém gravou antes.
  * Se outra jogada chegou primeiro, tenta de novo com o estado novo.
  */
-export async function aplicarNaSala(salaId: string, jogada: (e: Estado) => Estado): Promise<Sala> {
+export async function aplicarNaSala<E extends EstadoBase = Estado>(salaId: string, jogada: (e: E) => E, jogo = "plenario"): Promise<Sala<E>> {
   for (let tentativa = 0; tentativa < 6; tentativa++) {
-    const sala = await salaPorId(salaId);
-    if (!sala) throw new ErroDoJogo("Sala não encontrada.");
+    const sala = await salaPorId<E>(salaId);
+    if (!sala || sala.jogo !== jogo) throw new ErroDoJogo("Sala não encontrada.");
     if (sala.status === "encerrada") throw new ErroDoJogo("Esta sala já foi encerrada.");
     const antes = JSON.stringify(sala.estado);
     const novo = jogada(sala.estado);
@@ -188,7 +191,7 @@ export async function aplicarNaSala(salaId: string, jogada: (e: Estado) => Estad
       .maybeSingle();
     if (error) throw error;
     if (!data) continue; // outra jogada gravou antes
-    const salva = data as unknown as Sala;
+    const salva = data as unknown as Sala<E>;
     const mudouGente = JSON.stringify(novo.jogadores.map((j) => [j.id, j.ativo])) !== JSON.stringify(sala.estado.jogadores.map((j) => [j.id, j.ativo]));
     if (mudouGente) await sincronizarJogadores(salaId, novo);
     await Promise.all([avisarSala(salaId, salva.versao), mudouGente || status !== sala.status ? avisarLista() : null]);
