@@ -107,6 +107,17 @@ export function CartaResposta({ texto, destaque, tamanho = "mao" }: { texto: str
   );
 }
 
+/** Verso da pauta: grafite com o carcará, para quando a pauta ainda não pode ser vista. */
+export function VersoDaPauta({ texto }: { texto?: string }) {
+  return (
+    <div className="flex h-[280px] w-[200px] shrink-0 flex-col items-center justify-center gap-3 bg-[#2A2A22] p-4 text-center text-[#ECEEF3]">
+      <Carcara className="w-24" />
+      <span className="font-impacto text-2xl uppercase leading-none">Plenário do Absurdo</span>
+      {texto && <span className="animate-pulse text-[14px] text-[#C7AC00]">{texto}</span>}
+    </div>
+  );
+}
+
 /** Verso das cartas de resposta: branco, com o carcará e o nome do jogo. */
 export function VersoDaCarta({ quantidade, tamanho = "mesa" }: { quantidade?: number; tamanho?: keyof typeof TAMANHO_RESPOSTA }) {
   return (
