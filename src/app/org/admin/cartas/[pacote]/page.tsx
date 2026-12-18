@@ -46,8 +46,8 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
 
   return (
     <PreviaDeCartasProvider>
-    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,48rem)_auto]">
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex flex-col gap-6">
+    <div className="flex max-w-[48rem] flex-col gap-6">
       <Link href="/org/admin/cartas" className="inline-flex min-h-11 w-fit items-center gap-1 rotulo text-marca-texto hover:underline">
         <TbChevronLeft size={14} aria-hidden="true" />
         Cartas dos jogos
@@ -63,6 +63,9 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
         </div>
       </div>
 
+    </div>
+    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,48rem)_auto]">
+    <div className="flex min-w-0 flex-col gap-6">
       <Card>
         <h2 className="mb-3 text-lg font-bold">Nova carta</h2>
         <FormNovaCarta pacote={pacote.slug} />
@@ -77,6 +80,7 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
       </Card>
     </div>
     <PainelDaPrevia />
+    </div>
     </div>
     </PreviaDeCartasProvider>
   );

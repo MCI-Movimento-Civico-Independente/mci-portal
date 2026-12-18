@@ -39,36 +39,34 @@ export function PreviaDeCartasProvider({ children }: { children: ReactNode }) {
 const EXEMPLO_PAUTA = "A sessão foi suspensa por causa de ____.";
 const EXEMPLO_RESPOSTA = "Uma pochete com o brasão da República.";
 
-/** O painel da prévia: pauta, resposta e as duas juntas, como ficam na mesa. */
+/** Uma carta solta na prévia: levemente torta, com sombra, e vira ao mudar de texto. */
+function CartaSolta({ giro, chave, children }: { giro: string; chave: string; children: ReactNode }) {
+  return (
+    <div className={`${giro} shadow-[0_22px_40px_-14px_rgba(0,0,0,0.55)] transition-transform duration-300 hover:rotate-0`}>
+      <div key={chave} className="animate-[virar-carta_.3s_ease-out]">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A prévia: as duas cartas pretas lado a lado (a pauta e a pauta com a resposta) e a branca embaixo. */
 export function PainelDaPrevia() {
   const { pauta: p, resposta: r } = usePrevia();
   const pauta = p?.texto ?? EXEMPLO_PAUTA;
   const resposta = r?.texto ?? EXEMPLO_RESPOSTA;
   const lacunas = Math.max(1, pauta.split("____").length - 1);
-  const legenda = "rotulo text-[10px] text-suave";
-  const origem = (e: Escolha, nome: string) => (!e ? `${nome} de exemplo` : e.id === null ? `${nome} que você está escrevendo` : `${nome} da lista`);
   return (
-    <aside aria-label="Prévia das cartas" className="flex w-fit flex-col gap-3 justify-self-start border-2 border-borda bg-cartao p-4 lg:sticky lg:top-6">
-      <p className="rotulo text-[11px] font-bold">Prévia · como fica na partida</p>
-      <div className="flex items-start gap-3">
-        <figure className="flex flex-col gap-1">
-          <div key={pauta} className="animate-[virar-carta_.3s_ease-out]">
-            <CartaPauta texto={pauta} />
-          </div>
-          <figcaption className={`${legenda} max-w-[200px]`}>{origem(p, "Pauta")}</figcaption>
-        </figure>
-        <figure className="flex flex-col gap-1">
-          <div key={resposta} className="animate-[virar-carta_.3s_ease-out]">
-            <CartaResposta texto={resposta} tamanho="mesa" />
-          </div>
-          <figcaption className={`${legenda} max-w-[108px]`}>{origem(r, "Resposta")}</figcaption>
-        </figure>
-      </div>
-      <figure className="flex flex-col gap-1">
+    <aside aria-label="Prévia das cartas" className="grid w-fit grid-cols-[200px_200px] gap-x-7 gap-y-8 justify-self-start px-2 pt-1 lg:sticky lg:top-6">
+      <CartaSolta giro="-rotate-2" chave={pauta}>
+        <CartaPauta texto={pauta} />
+      </CartaSolta>
+      <CartaSolta giro="rotate-[1.5deg] translate-y-2" chave={`${pauta}|${resposta}`}>
         <CartaPauta texto={pauta} respostas={Array.from({ length: lacunas }, () => resposta)} />
-        <figcaption className={legenda}>Na mesa, com a resposta na lacuna</figcaption>
-      </figure>
-      <p className="max-w-[320px] text-xs text-suave">Clique numa carta da lista para ver como ela fica. Clique de novo para voltar ao exemplo.</p>
+      </CartaSolta>
+      <CartaSolta giro="rotate-[2.5deg] translate-x-4" chave={resposta}>
+        <CartaResposta texto={resposta} tamanho="pauta" />
+      </CartaSolta>
     </aside>
   );
 }
