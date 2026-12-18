@@ -43,6 +43,22 @@ export const JOGOS: JogoDoCatalogo[] = [
       "Três projetos aprovados: vencem os Mandatos Limpos. Três derrubados: vence a Bancada Oculta. No fim, todos os papéis aparecem.",
     ],
   },
+  {
+    slug: "stop",
+    nome: "Stop",
+    chamada: "Sorteia a letra, preenche os temas e grita STOP antes de todo mundo.",
+    descricao:
+      "O clássico Stop (ou adedanha), ao vivo. Quem cria a sala escolhe os temas (ou deixa sortear), cria temas próprios, tira as letras difíceis e define o tempo de cada rodada e da conferência.",
+    jogadores: "2 a 10 pessoas",
+    duracao: "15 a 30 min",
+    regras: [
+      "A cada rodada sai uma letra, que não se repete na partida.",
+      "Preencha cada tema com uma palavra que comece com a letra.",
+      "Quem preencher tudo pode pedir STOP: a rodada acaba para todos. Se ninguém pedir, acaba quando o tempo esgota.",
+      "Na conferência, todo mundo vê as respostas e anula as que não valem. Metade ou mais dos outros anulou, a resposta não vale.",
+      "Resposta válida e só sua vale 10 pontos; repetida vale 5; vazia ou anulada, 0. Vence quem somar mais no fim das rodadas.",
+    ],
+  },
 ];
 
 export const jogoPorSlug = (slug: string) => JOGOS.find((j) => j.slug === slug) ?? null;

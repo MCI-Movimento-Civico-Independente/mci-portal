@@ -6,6 +6,7 @@ import { Carregando, ErroDaSecao, TituloDeSecao } from "@/components/comunidade/
 import { AtualizarAoVivo } from "@/components/jogos/AtualizarAoVivo";
 import { CriarSala } from "@/components/jogos/CriarSala";
 import { CriarSalaJabuti } from "@/components/jogos/jabuti/CriarSalaJabuti";
+import { CriarSalaStop } from "@/components/jogos/stop/CriarSalaStop";
 import { ListaDeSalas } from "@/components/jogos/ListaDeSalas";
 import { getSessao } from "@/lib/auth/sessao";
 import { jogoPorSlug } from "@/lib/jogos/catalogo";
@@ -77,6 +78,7 @@ async function Salas({ contaId, jogo }: { contaId: string; jogo: string }) {
 }
 
 async function Formulario({ jogo, nomePadrao }: { jogo: string; nomePadrao: string }) {
+  if (jogo === "stop") return <CriarSalaStop nomePadrao={nomePadrao.replace(/^Sala/, "Stop")} />;
   if (jogo === "jabuti") return <CriarSalaJabuti nomePadrao={nomePadrao.replace(/^Sala/, "Sessão")} />;
   let pacotes;
   try {

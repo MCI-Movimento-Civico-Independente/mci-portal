@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { TbArrowRight, TbCards, TbClock, TbUsers } from "react-icons/tb";
 import { JOGOS } from "@/lib/jogos/catalogo";
-import { ArteDoJabuti, ArteDoPlenario } from "./ArteDoPlenario";
+import { ArteDoJabuti, ArteDoPlenario, ArteDoStop } from "./ArteDoPlenario";
 
 /** Os jogos da comunidade, cada um num card escuro com a arte saindo para fora. */
 export function CatalogoDeJogos() {
@@ -13,8 +13,8 @@ export function CatalogoDeJogos() {
             href={`/comunidade/jogos/${j.slug}`}
             className="group relative ml-3 flex min-h-[200px] flex-col justify-center gap-3 border-2 border-[#2A2A22] bg-[#2A2A22] px-5 pb-6 pt-[170px] text-[#ECEEF3] shadow-[6px_6px_0_#EB3C11] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[8px_8px_0_#C7AC00] sm:ml-5 sm:min-h-[230px] sm:py-8 sm:pl-[290px] sm:pr-8"
           >
-            {j.slug === "plenario" ? <ArteDoPlenario /> : j.slug === "jabuti" ? <ArteDoJabuti /> : null}
-            <span className="rotulo text-[10px] text-[#C7AC00]">{j.slug === "jabuti" ? "// dedução social · ao vivo" : "// cartas · ao vivo"}</span>
+            {j.slug === "plenario" ? <ArteDoPlenario /> : j.slug === "jabuti" ? <ArteDoJabuti /> : j.slug === "stop" ? <ArteDoStop /> : null}
+            <span className="rotulo text-[10px] text-[#C7AC00]">{j.slug === "jabuti" ? "// dedução social · ao vivo" : j.slug === "stop" ? "// palavras · ao vivo" : "// cartas · ao vivo"}</span>
             <span className="font-impacto text-3xl uppercase leading-[0.95] sm:text-5xl">{j.nome}</span>
             <span className="max-w-md text-sm text-[#ECEEF3]/80 sm:text-base">{j.chamada}</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-2">
