@@ -28,6 +28,12 @@ const MADEIRA_LATERAL = `${VEIOS}, linear-gradient(180deg, #5b3318, #3d210e)`;
 const MADEIRA_CLARA_LEVE = "linear-gradient(180deg, #9a6136, #7d4a26)";
 const MADEIRA_LATERAL_LEVE = "linear-gradient(180deg, #5b3318, #3d210e)";
 
+/** Cor do feltro de cada mesa (o Plenário usa o verde; o Emenda Jabuti, o azul). */
+export const FELTROS = {
+  verde: "radial-gradient(ellipse at 50% 42%, #2f7a52 0%, #1d5a3b 55%, #123d27 100%)",
+  azul: "radial-gradient(ellipse at 50% 42%, #2f5f8f 0%, #1d416a 55%, #11273f 100%)",
+};
+
 export const OCTOGONO = "polygon(29% 0, 71% 0, 100% 29%, 100% 71%, 71% 100%, 29% 100%, 0 71%, 0 29%)";
 
 /** A sala: assoalho de tábuas, um tapete sob a mesa e uma luz quente sobre ela. Ocupa a tela toda. */
@@ -63,7 +69,7 @@ export function SalaDeJogos({ leve = false }: { leve?: boolean }) {
  * Tampo da mesa: borda de madeira com chanfro, espessura (camadas para baixo) e feltro verde.
  * Os filhos ficam sobre o feltro, no mesmo plano (deitados em perspectiva).
  */
-export function TampoDaMesa({ children, rotulo, leve = false }: { children: ReactNode; rotulo?: string; leve?: boolean }) {
+export function TampoDaMesa({ children, rotulo, leve = false, feltro = FELTROS.verde }: { children: ReactNode; rotulo?: string; leve?: boolean; feltro?: string }) {
   return (
     <>
       {/* Sombra no tapete */}
@@ -85,7 +91,7 @@ export function TampoDaMesa({ children, rotulo, leve = false }: { children: Reac
         className="absolute inset-[3.8%]"
         style={{
           clipPath: OCTOGONO,
-          background: `${leve ? "" : `${GRAO}, `}radial-gradient(ellipse at 50% 42%, #2f7a52 0%, #1d5a3b 55%, #123d27 100%)`,
+          background: `${leve ? "" : `${GRAO}, `}${feltro}`,
           boxShadow: "inset 0 0 40px rgba(0,0,0,.6)",
         }}
         aria-hidden="true"

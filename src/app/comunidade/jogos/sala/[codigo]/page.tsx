@@ -4,9 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Vazio } from "@/components/comunidade/Falhas";
 import { Mesa } from "@/components/jogos/plenario/Mesa";
+import { MesaJabuti } from "@/components/jogos/jabuti/MesaJabuti";
 import { getSessao } from "@/lib/auth/sessao";
 import { jogoPorSlug } from "@/lib/jogos/catalogo";
 import { visaoDe } from "@/lib/jogos/plenario/motor";
+import * as Jabuti from "@/lib/jogos/jabuti/motor";
 import { fotosDosJogadores, salaPorCodigo } from "@/lib/jogos/servidor";
 
 export const metadata = { title: "Sala · Jogos · Comunidade MCi" };
@@ -58,6 +60,23 @@ export default async function SalaPage({ params }: { params: Promise<{ codigo: s
   const eu = sessao.conta.id;
   const souJogador = sala.estado.jogadores.some((j) => j.id === eu && j.ativo);
   const fotos = souJogador ? await fotosDosJogadores(sala.estado.jogadores.filter((j) => j.ativo).map((j) => j.id)) : {};
+
+  if (sala.jogo === "jabuti") {
+    const estado = sala.estado as unknown as Jabuti.Estado;
+    return (
+      <div className="flex flex-col gap-3">
+        {migalha}
+        <MesaJabuti
+          salaId={sala.id}
+          codigo={sala.codigo}
+          nomeDaSala={sala.nome}
+          eu={eu}
+          meuNome={sessao.primeiroNome}
+          inicial={souJogador ? { visao: Jabuti.visaoDe(estado, eu), versao: sala.versao, fotos } : null}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
