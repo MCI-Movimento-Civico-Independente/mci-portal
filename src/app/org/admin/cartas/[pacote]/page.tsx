@@ -44,7 +44,7 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
   if (!pacote) notFound();
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-5xl flex-col gap-6">
       <Link href="/org/admin/cartas" className="inline-flex min-h-11 w-fit items-center gap-1 rotulo text-marca-texto hover:underline">
         <TbChevronLeft size={14} aria-hidden="true" />
         Cartas dos jogos

@@ -5,6 +5,7 @@ import { TbPencil, TbPlus } from "react-icons/tb";
 import { criarCartaAction, criarPacoteAction, editarCartaAction, editarPacoteAction, type EstadoCartas } from "@/app/org/admin/cartas/acoes";
 import { campo, rotulo } from "@/components/tarefas/estilos";
 import { Botao } from "@/components/ui/Botao";
+import { CartaPauta, CartaResposta } from "@/components/jogos/plenario/Cartas";
 
 // Formulários da administração de cartas dos jogos.
 
@@ -84,7 +85,15 @@ export function FormEditarPacote({ slug, nome, descricao }: { slug: string; nome
 export function FormNovaCarta({ pacote }: { pacote: string }) {
   const [estado, acao, pendente] = useActionState<EstadoCartas, FormData>(criarCartaAction.bind(null, pacote), {});
   const [tipo, setTipo] = useState<"pauta" | "resposta">("resposta");
+  const [texto, setTexto] = useState("");
+  // Carta salva: o formulário recomeça vazio (o tipo fica, para adicionar várias seguidas).
+  const [salvas, setSalvas] = useState(estado.n ?? 0);
+  if ((estado.n ?? 0) !== salvas) {
+    setSalvas(estado.n ?? 0);
+    if (estado.ok) setTexto("");
+  }
   return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_auto]">
     <form key={estado.n ?? 0} action={acao} className="flex flex-col gap-3">
       <fieldset className="flex flex-wrap gap-2">
         <legend className={rotulo}>Tipo</legend>
@@ -105,6 +114,8 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
           required
           maxLength={200}
           rows={2}
+          value={texto}
+          onChange={(e) => setTexto(e.target.value)}
           placeholder={tipo === "pauta" ? "Ex.: A sessão foi suspensa por causa de ____." : "Ex.: Um carimbo muito orgulhoso de si."}
           className={`${campo} py-2`}
         />
@@ -120,6 +131,39 @@ export function FormNovaCarta({ pacote }: { pacote: string }) {
         </p>
       )}
     </form>
+    <PreviaDaCarta tipo={tipo} texto={texto} />
+    </div>
+  );
+}
+
+const EXEMPLO_PAUTA = "A sessão foi suspensa por causa de ____.";
+const EXEMPLO_RESPOSTA = "Uma pochete com o brasão da República.";
+
+/** Como a carta fica na partida: a preta, a branca e as duas juntas na mesa (a carta nova no lugar da de exemplo). */
+function PreviaDaCarta({ tipo, texto }: { tipo: "pauta" | "resposta"; texto: string }) {
+  const digitado = texto.replace(/\s+/g, " ").trim();
+  const pauta = tipo === "pauta" ? digitado || EXEMPLO_PAUTA : EXEMPLO_PAUTA;
+  const resposta = tipo === "resposta" ? digitado || EXEMPLO_RESPOSTA : EXEMPLO_RESPOSTA;
+  const lacunas = Math.max(1, pauta.split("____").length - 1);
+  const legenda = "rotulo text-[10px] text-suave";
+  return (
+    <aside aria-label="Prévia da carta" className="flex flex-col gap-3">
+      <p className={legenda}>Prévia · como fica na partida</p>
+      <div className="flex flex-wrap items-start gap-3">
+        <figure className={`flex flex-col gap-1 ${tipo === "pauta" ? "" : "opacity-60"}`}>
+          <CartaPauta texto={pauta} />
+          <figcaption className={legenda}>{tipo === "pauta" ? "Sua pauta" : "Pauta de exemplo"}</figcaption>
+        </figure>
+        <figure className={`flex flex-col gap-1 ${tipo === "resposta" ? "" : "opacity-60"}`}>
+          <CartaResposta texto={resposta} tamanho="mesa" />
+          <figcaption className={legenda}>{tipo === "resposta" ? "Sua resposta" : "Resposta de exemplo"}</figcaption>
+        </figure>
+      </div>
+      <figure className="flex flex-col gap-1">
+        <CartaPauta texto={pauta} respostas={Array.from({ length: lacunas }, () => resposta)} />
+        <figcaption className={legenda}>Na mesa, com a resposta na lacuna</figcaption>
+      </figure>
+    </aside>
   );
 }
 
