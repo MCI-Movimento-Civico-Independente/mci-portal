@@ -408,7 +408,7 @@ export function MesaStop({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: {
   if (fase === "saguao") aviso = ativos.length < MIN_JOGADORES ? `Esperando gente: precisa de pelo menos ${MIN_JOGADORES} pessoas.` : souAnfitriao ? "Todo mundo pronto? Comece a partida." : `Esperando ${nomeDe(visao.anfitriao)} começar.`;
   else if (fase === "escrevendo") aviso = `Letra ${letra}. Preencha tudo e peça STOP!`;
   else if (fase === "entregando") aviso = rodada?.quemParou ? `${nomeDe(rodada.quemParou)} pediu STOP! Recolhendo as folhas…` : "Tempo esgotado! Recolhendo as folhas…";
-  else if (fase === "votacao") aviso = euPronto ? `Esperando ${ativos.filter((j) => !j.pronto).length} pessoas terminarem de conferir.` : "Confira as respostas e anule as que não valem.";
+  else if (fase === "votacao") aviso = euPronto ? `Esperando ${ativos.filter((j) => !j.pronto).length} pessoas terminarem este tema.` : `Conferindo ${rodada?.temas[rodada.temaAtual] ?? ""}: anule as respostas que não valem.`;
   else if (fase === "resultado") aviso = `Fim da rodada ${rodada?.numero}.`;
   else aviso = visao.campeao ? `${nomeDe(visao.campeao)} venceu o Stop!` : "Partida encerrada.";
 
@@ -583,18 +583,34 @@ export function MesaStop({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: {
               ))}
           </ol>
         )}
-        {rodada.temas.map((t, i) => (
+        {rodada.temas.map((t, i) => (fase === "votacao" && i !== rodada.temaAtual ? null : (
           <section key={`${t}-${i}`} className="flex flex-col gap-1">
-            <h3 className="rotulo text-[12px] text-[#5e5452]">
-              {t} · {rodada.letra}
-            </h3>
+            {fase === "votacao" ? (
+              <div className="flex flex-col gap-1">
+                <span className="rotulo text-[11px] text-[#5e5452]">
+                  Tema {i + 1} de {rodada.temas.length}
+                </span>
+                <h3 className="font-impacto text-3xl uppercase leading-none">
+                  {t} · {rodada.letra}
+                </h3>
+                <div className="flex gap-1" aria-hidden="true">
+                  {rodada.temas.map((_, k) => (
+                    <span key={k} className={`h-1.5 flex-1 ${k < i ? "bg-[#000001]" : k === i ? "bg-marca" : "bg-[#000001]/15"}`} />
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <h3 className="rotulo text-[12px] text-[#5e5452]">
+                {t} · {rodada.letra}
+              </h3>
+            )}
             <ul className="flex flex-col gap-1">
               {respostasDosOutros(i).map(({ j, texto, contra, vazia, letraErrada, anuleiEu, valida, repetida, pts }) => (
                 <li key={j.id} className={`flex min-h-10 items-center gap-2 border-l-4 bg-white/60 py-1 pl-2 pr-1 text-sm ${valida ? "" : "opacity-60"}`} style={{ borderColor: corDe(j.id) }}>
                   <span className="w-16 shrink-0 truncate text-xs font-bold">{curto(j)}</span>
                   <span className={`min-w-0 flex-1 truncate font-mono text-[15px] ${valida ? "" : "line-through"}`}>{vazia ? "—" : texto}</span>
                   {letraErrada && <span className="rotulo text-[9px] text-[#c9300a]">outra letra</span>}
-                  {repetida && fase === "votacao" && <span className="rotulo text-[9px] text-[#5e5452]">repetida</span>}
+                  {repetida && fase === "votacao" && <span className="rotulo text-[9px] text-[#5e5452]">repetida · vale 5</span>}
                   {contra.length > 0 && <span className="rotulo text-[9px] text-[#c9300a]">{contra.length}× anulada</span>}
                   {pts !== null && <span className={`font-impacto text-lg leading-none ${pts ? "text-[#2f8f4e]" : "text-[#7a7060]"}`}>{pts}</span>}
                   {fase === "votacao" && j.id !== eu && !vazia && !letraErrada && (
@@ -612,10 +628,10 @@ export function MesaStop({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: {
               ))}
             </ul>
           </section>
-        ))}
+        )))}
         {fase === "votacao" && (
-          <Botao variante="destaque" disabled={ocupado || euPronto} onClick={() => jogar({ tipo: "pronto" })}>
-            {euPronto ? "Esperando os outros…" : "Terminei de conferir"}
+          <Botao variante="destaque" disabled={ocupado || euPronto} onClick={() => jogar({ tipo: "pronto", tema: rodada.temaAtual })}>
+            {euPronto ? "Esperando os outros…" : rodada.temaAtual + 1 < rodada.temas.length ? "Próximo tema" : "Terminar conferência"}
           </Botao>
         )}
       </div>

@@ -20,7 +20,7 @@ export function CriarSalaStop({ nomePadrao }: { nomePadrao: string }) {
   const [letras, setLetras] = useState<string[]>(LETRAS.filter((l) => !LETRAS_DIFICEIS.includes(l)));
   const [rodadas, setRodadas] = useState(5);
   const [tempo, setTempo] = useState(90);
-  const [votacao, setVotacao] = useState(60);
+  const [votacao, setVotacao] = useState(30);
   const [max, setMax] = useState(10);
   const [publica, setPublica] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
@@ -167,10 +167,10 @@ export function CriarSalaStop({ nomePadrao }: { nomePadrao: string }) {
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-bold">
-          Tempo de votação
+          Conferência, por tema
           <select value={votacao} onChange={(e) => setVotacao(Number(e.target.value))} className={campo}>
-            {[30, 60, 90, 120].map((n) => (
-              <option key={n} value={n}>{n < 120 ? `${n} s` : "2 min"}</option>
+            {[15, 20, 30, 45, 60].map((n) => (
+              <option key={n} value={n}>{n} s</option>
             ))}
           </select>
         </label>

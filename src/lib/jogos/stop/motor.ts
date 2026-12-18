@@ -71,6 +71,8 @@ export type Rodada = {
   /** Quem anulou cada resposta: chave "tema:autor". */
   anuladas: Record<string, string[]>;
   prontos: string[];
+  /** Na conferência, o tema que está sendo conferido agora (um de cada vez). */
+  temaAtual: number;
   /** Pontos de cada pessoa em cada tema (só depois da votação). */
   pontos: Record<string, number[]> | null;
 };
@@ -122,7 +124,7 @@ export function validarConfig(c: Config): Config {
     maxJogadores: n(c.maxJogadores, MIN_JOGADORES, MAX_JOGADORES),
     rodadas,
     segundosPorRodada: n(c.segundosPorRodada, 30, 300),
-    segundosDeVotacao: n(c.segundosDeVotacao, 20, 300),
+    segundosDeVotacao: n(c.segundosDeVotacao, 10, 120),
     modoDosTemas,
     temas,
     quantosTemas,
@@ -200,6 +202,7 @@ function novaRodada(e: Estado, rng: Rng, agora: number) {
     respostas: {},
     anuladas: {},
     prontos: [],
+    temaAtual: 0,
     pontos: null,
   };
   for (const j of ativos(e)) if (ehBot(j.id)) r.respostas[j.id] = folhaDoBot(r, rng);
@@ -256,12 +259,20 @@ export function avancar(estado: Estado, agora = Date.now()): Estado {
     rr.prazo = agora + SEGUNDOS_PARA_ENTREGAR * 1000;
     e.fase = "entregando";
   } else if (e.fase === "entregando") {
-    rr.prazo = agora + e.config.segundosDeVotacao * 1000;
-    rr.prontos = ativos(e).filter((j) => ehBot(j.id)).map((j) => j.id);
     e.fase = "votacao";
-    conferirProntos(e, agora);
-  } else if (e.fase === "votacao") fecharVotacao(e);
+    abrirTema(e, 0, agora);
+  } else if (e.fase === "votacao") abrirTema(e, rr.temaAtual + 1, agora);
   return e;
+}
+
+/** A conferência anda tema por tema; depois do último, fecha a rodada. */
+function abrirTema(e: Estado, tema: number, agora: number) {
+  const r = e.rodada!;
+  if (tema >= r.temas.length) return fecharVotacao(e);
+  r.temaAtual = tema;
+  r.prazo = agora + e.config.segundosDeVotacao * 1000;
+  r.prontos = ativos(e).filter((j) => ehBot(j.id)).map((j) => j.id);
+  conferirProntos(e, agora);
 }
 
 /** Anula (ou devolve) a resposta de outra pessoa num tema. */
@@ -269,7 +280,8 @@ export function anular(estado: Estado, por: string, tema: number, autor: string)
   const r = estado.rodada;
   if (estado.fase !== "votacao" || !r) throw new ErroDoJogo("Não é hora de votar.");
   if (autor === por) throw new ErroDoJogo("Você não vota nas suas próprias respostas.");
-  if (!(tema >= 0 && tema < r.temas.length) || !r.respostas[autor]?.[tema]) throw new ErroDoJogo("Resposta não encontrada.");
+  if (tema !== r.temaAtual) throw new ErroDoJogo("Esse tema já foi conferido.");
+  if (!r.respostas[autor]?.[tema]) throw new ErroDoJogo("Resposta não encontrada.");
   const e = clonar(estado);
   const chave = `${tema}:${autor}`;
   const lista = e.rodada!.anuladas[chave] ?? [];
@@ -277,8 +289,9 @@ export function anular(estado: Estado, por: string, tema: number, autor: string)
   return e;
 }
 
-export function pronto(estado: Estado, por: string, agora = Date.now()): Estado {
-  if (estado.fase !== "votacao" || !estado.rodada) return estado;
+/** Terminei de conferir o tema da vez (`tema` evita contar um clique atrasado no tema seguinte). */
+export function pronto(estado: Estado, por: string, tema: number, agora = Date.now()): Estado {
+  if (estado.fase !== "votacao" || !estado.rodada || estado.rodada.temaAtual !== tema) return estado;
   const e = clonar(estado);
   if (!e.rodada!.prontos.includes(por)) e.rodada!.prontos.push(por);
   conferirProntos(e, agora);
@@ -286,10 +299,9 @@ export function pronto(estado: Estado, por: string, agora = Date.now()): Estado 
 }
 
 function conferirProntos(e: Estado, agora: number) {
-  void agora;
   const r = e.rodada;
   if (e.fase !== "votacao" || !r) return;
-  if (ativos(e).every((j) => r.prontos.includes(j.id))) fecharVotacao(e);
+  if (ativos(e).every((j) => r.prontos.includes(j.id))) abrirTema(e, r.temaAtual + 1, agora);
 }
 
 /** Uma resposta vale se começa com a letra e se metade ou mais dos outros não a anulou. */
@@ -342,6 +354,7 @@ export type Visao = {
     temas: string[];
     prazo: number;
     quemParou: string | null;
+    temaAtual: number;
     /** Minha folha, como o servidor guardou. */
     minhaFolha: string[] | null;
     /** As folhas de todos (só na votação e depois). */
@@ -370,6 +383,7 @@ export function visaoDe(e: Estado, eu: string): Visao {
           temas: r.temas,
           prazo: r.prazo,
           quemParou: r.quemParou,
+          temaAtual: r.temaAtual,
           minhaFolha: r.respostas[eu] ?? null,
           folhas: aberta ? r.respostas : null,
           anuladas: aberta ? r.anuladas : {},

@@ -41,7 +41,7 @@ export type JogadaStop =
   | { tipo: "parar"; respostas: string[] }
   | { tipo: "avancar" }
   | { tipo: "anular"; tema: number; autor: string }
-  | { tipo: "pronto" }
+  | { tipo: "pronto"; tema: number }
   | { tipo: "proxima" }
   | { tipo: "adicionarBot" }
   | { tipo: "removerBot"; id: string };
@@ -75,7 +75,7 @@ export async function jogarStopAction(salaId: string, jogada: JogadaStop): Promi
       case "anular":
         return Motor.anular(e, eu, Number.isSafeInteger(jogada.tema) ? jogada.tema : -1, typeof jogada.autor === "string" ? jogada.autor.slice(0, 60) : "");
       case "pronto":
-        return Motor.pronto(e, eu, agora);
+        return Motor.pronto(e, eu, Number.isSafeInteger(jogada.tema) ? jogada.tema : -1, agora);
       case "proxima":
         return Motor.proximaRodada(e, Math.random, agora);
       case "adicionarBot":
