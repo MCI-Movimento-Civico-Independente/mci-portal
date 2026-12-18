@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TbChevronLeft, TbEye, TbEyeOff, TbTrash } from "react-icons/tb";
 import { FormEditarPacote, FormNovaCarta, TextoEditavelDaCarta } from "@/components/admin/FormCartas";
+import { PainelDaPrevia, PreviaDeCartasProvider } from "@/components/admin/PreviaDeCartas";
 import { BotaoAcao } from "@/components/ui/BotaoAcao";
 import { Card } from "@/components/ui/Card";
 import { exigirAdminNaPagina } from "@/lib/auth/exigir";
@@ -12,7 +13,7 @@ export const metadata = { title: "Pacote de cartas · Administração · MCi" };
 
 const SLUG = /^[a-z0-9-]{1,40}$/;
 
-function ListaDeCartas({ titulo, cartas }: { titulo: string; cartas: CartaAdmin[] }) {
+function ListaDeCartas({ titulo, cartas, tipo }: { titulo: string; cartas: CartaAdmin[]; tipo: "pauta" | "resposta" }) {
   return (
     <Card>
       <h2 className="mb-2 text-lg font-bold">
@@ -21,7 +22,7 @@ function ListaDeCartas({ titulo, cartas }: { titulo: string; cartas: CartaAdmin[
       <ul>
         {cartas.map((c) => (
           <li key={c.id} className={`flex items-start gap-1 border-b border-borda py-1 last:border-b-0 ${c.ativa ? "" : "opacity-50"}`}>
-            <TextoEditavelDaCarta id={c.id} texto={c.texto} />
+            <TextoEditavelDaCarta id={c.id} texto={c.texto} tipo={tipo} />
             <BotaoAcao acao={alternarCartaAction.bind(null, c.id, !c.ativa)} rotulo={c.ativa ? "Desativar carta" : "Ativar carta"} titulo={c.ativa ? "Desativar carta" : "Ativar carta"}>
               {c.ativa ? <TbEye size={16} aria-hidden="true" /> : <TbEyeOff size={16} aria-hidden="true" />}
             </BotaoAcao>
@@ -44,7 +45,9 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
   if (!pacote) notFound();
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <PreviaDeCartasProvider>
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,48rem)_auto]">
+    <div className="flex min-w-0 flex-col gap-6">
       <Link href="/org/admin/cartas" className="inline-flex min-h-11 w-fit items-center gap-1 rotulo text-marca-texto hover:underline">
         <TbChevronLeft size={14} aria-hidden="true" />
         Cartas dos jogos
@@ -65,13 +68,16 @@ export default async function PacoteAdminPage({ params }: { params: Promise<{ pa
         <FormNovaCarta pacote={pacote.slug} />
       </Card>
 
-      <ListaDeCartas titulo="Pautas" cartas={cartas.filter((c) => c.tipo === "pauta")} />
-      <ListaDeCartas titulo="Respostas" cartas={cartas.filter((c) => c.tipo === "resposta")} />
+      <ListaDeCartas titulo="Pautas" tipo="pauta" cartas={cartas.filter((c) => c.tipo === "pauta")} />
+      <ListaDeCartas titulo="Respostas" tipo="resposta" cartas={cartas.filter((c) => c.tipo === "resposta")} />
 
       <Card>
         <h2 className="mb-3 text-lg font-bold">Dados do pacote</h2>
         <FormEditarPacote slug={pacote.slug} nome={pacote.nome} descricao={pacote.descricao} />
       </Card>
     </div>
+    <PainelDaPrevia />
+    </div>
+    </PreviaDeCartasProvider>
   );
 }
