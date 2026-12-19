@@ -1,6 +1,7 @@
 "use server";
 
 import { getSessao } from "@/lib/auth/sessao";
+import { getJogador } from "@/lib/jogos/jogador";
 import { jogoPorSlug } from "@/lib/jogos/catalogo";
 import * as Motor from "@/lib/jogos/plenario/motor";
 import { aplicarNaSala, cartasDosPacotes, criarSala, fotosDosJogadores, salaPorId } from "@/lib/jogos/servidor";
@@ -80,10 +81,10 @@ export type Jogada =
 
 /** Faz uma jogada e devolve a visão nova de quem jogou. */
 export async function jogarAction(salaId: string, jogada: Jogada): Promise<RespostaDaAcao<{ visao: Motor.Visao; versao: number; fotos: Record<string, string> }>> {
-  const sessao = await getSessao();
-  if (!sessao) return SEM_LOGIN;
+  const jogador = await getJogador();
+  if (!jogador) return SEM_LOGIN;
   if (!UUID.test(salaId) || !jogada || typeof jogada !== "object") return { ok: false, erro: "Jogada inválida." };
-  const eu = sessao.conta.id;
+  const eu = jogador.id;
   const n = (v: unknown) => (Number.isSafeInteger(v) ? (v as number) : -1);
 
   const aplicar = (e: Motor.Estado): Motor.Estado => {
@@ -91,7 +92,7 @@ export async function jogarAction(salaId: string, jogada: Jogada): Promise<Respo
     if (jogada.tipo !== "entrar" && !dentro) throw new Motor.ErroDoJogo("Você não está nesta sala.");
     switch (jogada.tipo) {
       case "entrar":
-        return Motor.entrar(e, { id: eu, nome: nomeCurto(sessao.nome) });
+        return Motor.entrar(e, { id: eu, nome: jogador.nome });
       case "sair":
         return Motor.sair(e, eu);
       case "iniciar":
@@ -134,14 +135,14 @@ export async function jogarAction(salaId: string, jogada: Jogada): Promise<Respo
 
 /** Visão atual da sala para quem está nela (chamada quando chega o aviso "o estado mudou"). */
 export async function lerVisaoAction(salaId: string): Promise<RespostaDaAcao<{ visao: Motor.Visao; versao: number; status: string; fotos: Record<string, string> }>> {
-  const sessao = await getSessao();
-  if (!sessao) return SEM_LOGIN;
+  const jogador = await getJogador();
+  if (!jogador) return SEM_LOGIN;
   if (!UUID.test(salaId)) return { ok: false, erro: "Sala inválida." };
   try {
     const sala = await salaPorId(salaId);
     if (!sala || sala.jogo !== "plenario") return { ok: false, erro: "Sala não encontrada." };
     const fotos = await fotosDosJogadores(sala.estado.jogadores.filter((j) => j.ativo).map((j) => j.id));
-    return { ok: true, visao: Motor.visaoDe(sala.estado, sessao.conta.id), versao: sala.versao, status: sala.status, fotos };
+    return { ok: true, visao: Motor.visaoDe(sala.estado, jogador.id), versao: sala.versao, status: sala.status, fotos };
   } catch (erro) {
     return falhou(erro);
   }

@@ -89,7 +89,7 @@ function PilhaDeCartas() {
   );
 }
 
-export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { salaId: string; codigo: string; nomeDaSala: string; eu: string; meuNome: string; inicial: Inicial }) {
+export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial, voltar = "/comunidade/jogos" }: { salaId: string; codigo: string; nomeDaSala: string; eu: string; meuNome: string; inicial: Inicial; voltar?: string }) {
   const router = useRouter();
   const [visao, setVisao] = useState<Visao | null>(inicial?.visao ?? null);
   const [fotos, setFotos] = useState<Record<string, string>>(inicial?.fotos ?? {});
@@ -483,7 +483,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
   const copiarLink = async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/comunidade/jogos/sala/${codigo}`);
+      await navigator.clipboard.writeText(`${window.location.origin}/jogar/${codigo}`);
       setCopiado(true);
       setTimeout(() => setCopiado(false), 2000);
     } catch {
@@ -593,7 +593,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
     return (
       <div role="alert" className="flex flex-col items-start gap-3 border-2 border-marca bg-marca-suave p-5 text-sm">
         <p className="font-bold">{erroDeEntrada}</p>
-        <Botao href="/comunidade/jogos" variante="secundario">
+        <Botao href={voltar} variante="secundario">
           Ver outras salas
         </Botao>
       </div>
@@ -704,7 +704,7 @@ export function Mesa({ salaId, codigo, nomeDaSala, eu, meuNome, inicial }: { sal
 
         {/* Barra de cima */}
         <header style={celular ? { zoom: AUMENTO.cabecalho } : undefined} className="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 bg-black/60 px-2 @min-[640px]:gap-2 @min-[640px]:px-3">
-          <button type="button" onClick={() => jogar({ tipo: "sair" }, () => sairPara("/comunidade/jogos"))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
+          <button type="button" onClick={() => jogar({ tipo: "sair" }, () => sairPara(voltar))} className={`rotulo ${botaoDaBarra}`} aria-label="Sair da sala">
             <TbArrowLeft size={18} aria-hidden="true" /> <span className="hidden @min-[640px]:inline">Sair</span>
           </button>
           <h1 className="min-w-0 truncate font-impacto text-lg uppercase leading-none @min-[640px]:text-2xl">{nomeDaSala}</h1>
