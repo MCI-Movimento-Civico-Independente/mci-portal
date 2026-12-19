@@ -58,6 +58,13 @@ export async function proxy(request: NextRequest) {
     return resp;
   };
 
+  // Link de sala de jogo para quem não é membro (sem login ou convidado anônimo):
+  // vai para a página pública da sala, que oferece entrar com Telegram ou como convidado.
+  const sala = /^\/comunidade\/jogos\/sala\/([A-Za-z0-9]{5})\/?$/.exec(pathname);
+  if (sala && (!claims || claims.is_anonymous)) {
+    return redirecionar(NextResponse.redirect(new URL(`/jogar/${sala[1].toUpperCase()}`, request.url)));
+  }
+
   if (protegida && !claims) return redirecionar(paraLogin());
 
   // O papel NÃO é conferido aqui: o token guarda o papel da hora do login e fica

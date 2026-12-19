@@ -33,9 +33,20 @@ export type Rodada = {
   vencedor: string | null;
   /** Fim do tempo para responder, em ms desde 1970. */
   prazo: number | null;
+  /** Nome que o relator pôs no lugar do "(insira o nome...)" da pauta. */
+  nome?: string | null;
 };
 
-export type Fase = "saguao" | "respondendo" | "julgando" | "resultado" | "fim";
+export type Fase = "saguao" | "nomeando" | "respondendo" | "julgando" | "resultado" | "fim";
+
+/** O trecho da pauta que pede um nome, como "(insira o nome de algum jogador)". */
+const PEDE_NOME = /\([^()]*\b(?:insira|nome)\b[^()]*\)/gi;
+export const MAX_NOME = 40;
+
+export const pautaPedeNome = (texto: string) => new RegExp(PEDE_NOME.source, "i").test(texto);
+
+/** Troca o pedido de nome da pauta pelo nome escolhido. */
+export const comNome = (texto: string, nome: string) => texto.replace(PEDE_NOME, nome);
 
 export type Estado = {
   fase: Fase;
@@ -160,9 +171,33 @@ function novaRodada(e: Estado, rng: Rng, agora: number) {
     ordem: null,
     reveladas: [],
     vencedor: null,
-    prazo: e.config.segundosPorRodada ? agora + e.config.segundosPorRodada * 1000 : null,
+    prazo: null,
+    nome: null,
   };
+  // Pauta que pede um nome: antes de ela aparecer, o relator escolhe (ou digita) o nome.
+  if (pautaPedeNome(e.textos[pauta] ?? "")) {
+    e.fase = "nomeando";
+    return;
+  }
+  comecarRespostas(e, agora);
+}
+
+function comecarRespostas(e: Estado, agora: number) {
+  e.rodada!.prazo = e.config.segundosPorRodada ? agora + e.config.segundosPorRodada * 1000 : null;
   e.fase = "respondendo";
+}
+
+/** O relator põe um nome (de alguém da mesa ou qualquer outro) no lugar do "(insira o nome...)". */
+export function nomear(estado: Estado, por: string, nome: string, agora = Date.now()): Estado {
+  const e = clonar(estado);
+  const r = e.rodada;
+  if (e.fase !== "nomeando" || !r) throw new ErroDoJogo("Não é hora de escolher um nome.");
+  if (r.relator !== por) throw new ErroDoJogo("Quem escolhe o nome é o relator da rodada.");
+  const limpo = nome.replace(/[\s()]+/g, " ").trim().slice(0, MAX_NOME);
+  if (!limpo) throw new ErroDoJogo("Escreva um nome.");
+  r.nome = limpo;
+  comecarRespostas(e, agora);
+  return e;
 }
 
 function irParaJulgamento(e: Estado, rng: Rng, agora: number) {
@@ -224,7 +259,7 @@ export function sair(estado: Estado, id: string, rng: Rng = Math.random, agora =
   if (e.anfitriao === id) e.anfitriao = pessoas[0].id;
 
   const r = e.rodada;
-  if (e.fase === "respondendo" || e.fase === "julgando") {
+  if (e.fase === "nomeando" || e.fase === "respondendo" || e.fase === "julgando") {
     if (restantes.length < MIN_JOGADORES) {
       // Pouca gente: volta ao saguão, com os pontos guardados, até entrar mais alguém.
       devolverJogadas(e);
@@ -347,12 +382,21 @@ export function proximaRodada(estado: Estado, por: string, rng: Rng = Math.rando
 export function avancar(estado: Estado, por: string, rng: Rng = Math.random, agora = Date.now()): Estado {
   const e = clonar(estado);
   const r = e.rodada;
-  if (!r || (e.fase !== "respondendo" && e.fase !== "julgando")) throw new ErroDoJogo("Nada para avançar agora.");
+  if (!r || (e.fase !== "nomeando" && e.fase !== "respondendo" && e.fase !== "julgando")) throw new ErroDoJogo("Nada para avançar agora.");
   const venceuPrazo = r.prazo != null && agora >= r.prazo;
   if (e.anfitriao !== por && !venceuPrazo) throw new ErroDoJogo("Só quem criou a sala pode pular a espera.");
+  if (e.fase === "nomeando") return nomear(e, r.relator, nomeAoAcaso(e, rng), agora);
   if (e.fase === "respondendo") irParaJulgamento(e, rng, agora);
   else novaRodada(e, rng, agora);
   return e;
+}
+
+/** Um nome da mesa, ao acaso (menos o do relator), para quando o relator não escolhe. */
+function nomeAoAcaso(e: Estado, rng: Rng) {
+  const r = e.rodada!;
+  const opcoes = ativos(e).filter((j) => j.id !== r.relator);
+  const lista = opcoes.length ? opcoes : ativos(e);
+  return lista[Math.floor(rng() * lista.length)]?.nome ?? "Fulano";
 }
 
 // ---------- O que cada pessoa vê ----------
@@ -371,6 +415,7 @@ export type Visao = {
   rodada: null | {
     numero: number;
     relator: string;
+    /** Texto vazio enquanto o relator escolhe o nome (só ele vê a pauta antes). */
     pauta: { texto: string; lacunas: number };
     prazo: number | null;
     respostas: RespostaNaMesa[];
@@ -396,6 +441,12 @@ export function visaoDe(e: Estado, eu: string): Visao {
     }));
   }
   const mostraRodada = r && e.fase !== "saguao";
+  const textoDaPauta = () => {
+    if (!r) return "";
+    const texto = e.textos[r.pauta] ?? "";
+    if (e.fase === "nomeando") return r.relator === eu ? texto : "";
+    return r.nome ? comNome(texto, r.nome) : texto;
+  };
   return {
     fase: e.fase,
     eu,
@@ -404,7 +455,7 @@ export function visaoDe(e: Estado, eu: string): Visao {
     vezDosBots: botsTemVez(e),
     jogadores: e.jogadores.map((j) => ({ ...j, bot: ehBot(j.id), jogou: !!(r && e.fase === "respondendo" && r.jogadas[j.id]), relator: !!(mostraRodada && r.relator === j.id) })),
     rodada: mostraRodada
-      ? { numero: r.numero, relator: r.relator, pauta: { texto: e.textos[r.pauta] ?? "", lacunas: e.lacunas[r.pauta] ?? 1 }, prazo: r.prazo, respostas }
+      ? { numero: r.numero, relator: r.relator, pauta: { texto: textoDaPauta(), lacunas: e.lacunas[r.pauta] ?? 1 }, prazo: r.prazo, respostas }
       : null,
     mao: (e.maos[eu] ?? []).map(carta),
     minhaJogada: r && e.fase === "respondendo" && r.jogadas[eu] ? r.jogadas[eu].map(carta) : null,
@@ -438,7 +489,7 @@ export function botsTemVez(e: Estado): boolean {
   const r = e.rodada;
   if (!r) return false;
   if (e.fase === "respondendo") return e.jogadores.some((j) => j.ativo && ehBot(j.id) && j.id !== r.relator && !r.jogadas[j.id]);
-  if (e.fase === "julgando") return ehBot(r.relator);
+  if (e.fase === "julgando" || e.fase === "nomeando") return ehBot(r.relator);
   return false;
 }
 
@@ -456,6 +507,7 @@ export function passoDosBots(estado: Estado, rng: Rng = Math.random, agora = Dat
     if (mao.length < precisa) return estado;
     return jogar(estado, bot.id, mao.slice(0, precisa), rng, agora);
   }
+  if (estado.fase === "nomeando") return nomear(estado, r.relator, nomeAoAcaso(estado, rng), agora);
   const ordem = r.ordem ?? [];
   const falta = ordem.findIndex((_, i) => !r.reveladas.includes(i));
   if (falta >= 0) return revelar(estado, r.relator, falta);
